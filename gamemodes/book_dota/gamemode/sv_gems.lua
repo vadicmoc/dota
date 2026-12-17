@@ -409,31 +409,46 @@ if oldRestore then
         if not IsValid(ply) then return oldRestore(ply, ...) end
         EnsureEquipmentIDs(ply)
         local data = EnsureData(ply)
+        local map = data.equipmentMap
+
+        -- Snapshot the inventory's item records before the legacy restore
+        -- function removes matching class names from the string inventory.
+        local queues = {}
+        for i, classname in ipairs(ply.EquipInventory or {}) do
+            local entry = map.inventory[tostring(i)]
+            if entry and entry.class == classname then
+                queues[classname] = queues[classname] or {}
+                queues[classname][#queues[classname] + 1] = entry
+            end
+        end
+
         local restoreIDs = {}
         for slot, classname in pairs(ply.EquipSnapshot or {}) do
-            for i, c in ipairs(ply.EquipInventory or {}) do
-                if c == classname then
-                    restoreIDs[slot] = data.equipmentMap.inventory[tostring(i)]
-                    break
-                end
+            local queue = queues[classname]
+            if queue and #queue > 0 then
+                restoreIDs[slot] = table.remove(queue, 1)
             end
         end
+
         local result = oldRestore(ply, ...)
-        for slot, uid in pairs(restoreIDs) do
-            if uid and ply.Equipped and ply.Equipped[slot] then
-                data.equipmentMap.equipped[slot] = uid
-                for i, c in ipairs(ply.EquipInventory or {}) do
-                    if c == uid.class then
-                        local entry = data.equipmentMap.inventory[tostring(i)]
-                        if entry and entry.id == uid.id then
-                            data.equipmentMap.inventory[tostring(i)] = nil
-                            break
-                        end
-                    end
-                end
+
+        for slot, entry in pairs(restoreIDs) do
+            if ply.Equipped and ply.Equipped[slot] then
+                map.equipped[slot] = entry
             end
         end
+
+        -- Rebuild index keys after table.remove shifted the inventory.
+        local rebuilt = {}
+        for i, classname in ipairs(ply.EquipInventory or {}) do
+            local queue = queues[classname]
+            if queue and #queue > 0 then
+                rebuilt[tostring(i)] = table.remove(queue, 1)
+            end
+        end
+        map.inventory = rebuilt
         EnsureEquipmentIDs(ply)
+        SavePlayer(ply)
         return result
     end
 end
