@@ -323,6 +323,16 @@ local function ApplyBuffs(ply)
         newBuffs.mana   = (newBuffs.mana   or 0) + (lvlBuffs.mana   or 0)
     end
 
+    -- Самоцветы добавляются к уже рассчитанным бонусам экипировки и уровня.
+    -- Это сохраняет совместимость с существующей системой характеристик.
+    if LOTB_GEMS and LOTB_GEMS.GetBonusesForPlayer then
+        local gemBuffs = LOTB_GEMS.GetBonusesForPlayer(ply)
+        newBuffs.health = (newBuffs.health or 0) + (gemBuffs.health or 0)
+        newBuffs.armor  = (newBuffs.armor or 0) + (gemBuffs.armor or 0)
+        newBuffs.damage = (newBuffs.damage or 0) + (gemBuffs.damage or 0)
+        newBuffs.speed  = (newBuffs.speed or 0) + (gemBuffs.speed or 0)
+    end
+
     ply.EquipBuffs = newBuffs
 
     local base = GetRoleBase(ply)
