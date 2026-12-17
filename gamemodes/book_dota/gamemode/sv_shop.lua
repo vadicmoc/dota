@@ -1,0 +1,347 @@
+BOOK_DOTA = BOOK_DOTA or {}
+
+util.AddNetworkString("BookDota_OpenShop")
+util.AddNetworkString("BookDota_BuyWeapon")
+util.AddNetworkString("BookDota_ShopSync")
+-- =========================================================
+-- ХЕЛПЕР: находится ли игрок у своего фонтана
+-- =========================================================
+local function IsNearOwnFountain(ply)
+    if not IsValid(ply) then return false end
+    local myTeam = ply:Team()
+    if myTeam ~= 2 and myTeam ~= 3 then return false end
+
+    local radius = (BOOK_DOTA.CONFIG and BOOK_DOTA.CONFIG.FOUNTAIN_SHOP_RADIUS) or 400
+    local r2 = radius * radius
+    local plyPos = ply:GetPos()
+
+    for _, fountain in ipairs(ents.FindByClass("thaum_fountain")) do
+        if not IsValid(fountain) then continue end
+        if not fountain.GetTeamId then continue end
+        if fountain:GetTeamId() ~= myTeam then continue end
+        if fountain:GetPos():DistToSqr(plyPos) <= r2 then
+            return true
+        end
+    end
+    return false
+end
+-- =========================================================
+-- СБОР ВСЕХ SWEP ИЗ АДДОНА
+-- =========================================================
+function BOOK_DOTA:GetShopWeapons(shopCategories)
+    local list = {}
+
+    local normalized = {}
+    if shopCategories then
+        for k, v in pairs(shopCategories) do
+            normalized[string.lower(k)] = v
+        end
+    end
+
+    for class, data in pairs(weapons.GetList()) do
+        if not data.ClassName then continue end
+        local classname = data.ClassName
+
+        local wep = weapons.GetStored(classname)
+        if not wep then continue end
+
+        local sub = wep.SubCategory or "Misc"
+        local subLower = string.lower(sub)
+
+        local isSpecial = (subLower == "special")
+
+        -- Special берём независимо от Category/Spawnable.
+        -- Всё остальное — только из "Library of the Banished" и только Spawnable.
+        if not isSpecial then
+            if not wep.Spawnable then continue end
+            if not wep.Category then continue end
+            if wep.Category ~= "Library of the Banished" then continue end
+        end
+
+        -- Фильтр по категориям (сравнение без регистра)
+        if shopCategories and not normalized[subLower] then continue end
+
+        list[#list + 1] = {
+            class = classname,
+            name = wep.PrintName or classname,
+            category = wep.Category,
+            subcategory = sub,
+            price = BOOK_DOTA:GetWeaponPrice(classname),
+            model = wep.WorldModel or "",
+            purpose = wep.Purpose or "",
+        }
+    end
+
+    table.sort(list, function(a, b)
+        if a.subcategory ~= b.subcategory then
+            return a.subcategory < b.subcategory
+        end
+        return a.name < b.name
+    end)
+
+    return list
+end
+-- =========================================================
+-- ЦЕНА
+-- =========================================================
+-- Базовая цена по подкатегории. Можно расширить.
+BOOK_DOTA.PRICES = {
+    ["Artifacts"]    = 325,
+    ["Combat"]       = 200,
+    ["Thaumaturgy"]  = 200,
+    ["Agility"]        = 175,
+    ["Support"]      = 150,
+    ["Other"]         = 100,
+	    ["Summoning"]         = 250,
+		["Ranged"]         = 350,
+}
+
+function BOOK_DOTA:GetWeaponPrice(classname)
+    local wep = weapons.GetStored(classname)
+    if not wep then return 100 end
+
+    -- 1. Централизованная таблица
+    if BOOK_DOTA.CUSTOM_PRICES and BOOK_DOTA.CUSTOM_PRICES[classname] then
+        return BOOK_DOTA.CUSTOM_PRICES[classname]
+    end
+
+    -- 2. Индивидуальная цена из SWEP
+    if wep.Price and isnumber(wep.Price) and wep.Price > 0 then
+        return wep.Price
+    end
+
+    -- 3. По подкатегории
+    local sub = wep.SubCategory or "Misc"
+    return BOOK_DOTA.PRICES[sub] or 100
+end
+function BOOK_DOTA:GetShopForPhase(phase)
+    if phase == "battle" then
+        return BOOK_DOTA.CONFIG.SHOP_BATTLE_CATEGORIES
+    end
+    return BOOK_DOTA.CONFIG.SHOP_START_CATEGORIES
+end
+-- =========================================================
+-- ПРОВЕРКА ДОСТУПА
+-- =========================================================
+function BOOK_DOTA:CanBuy(ply, wep)
+    local data = BOOK_DOTA.State.players[ply:SteamID64()]
+    if not data or not data.role then return false, "No role" end
+
+    local phase = BOOK_DOTA.State.phase or "waiting"
+    local sub = string.lower(wep.subcategory or "")
+
+    -- В фазе battle: Special всегда, артефакты/книги — только у фонтана.
+    -- В остальных фазах: всё, что в SHOP_START_CATEGORIES.
+    local allowedCategories = {}
+    if phase == "battle" then
+        for k, v in pairs(BOOK_DOTA.CONFIG.SHOP_BATTLE_CATEGORIES or {}) do
+            allowedCategories[string.lower(k)] = v
+        end
+        for k, v in pairs(BOOK_DOTA.CONFIG.SHOP_BATTLE_FOUNTAIN_ONLY or {}) do
+            allowedCategories[string.lower(k)] = v
+        end
+    else
+        for k, v in pairs(BOOK_DOTA:GetShopForPhase(phase) or {}) do
+            allowedCategories[string.lower(k)] = v
+        end
+    end
+
+    if not allowedCategories[sub] then
+        return false, "This item is not available in the current shop."
+    end
+
+    -- Ограничение по роли (только для артефактов/книг, не для расходников)
+    if sub ~= "special" then
+        local allowed = BOOK_DOTA.ROLE_SHOP[data.role] or {}
+        local normalizedAllowed = {}
+        for k, v in pairs(allowed) do
+            normalizedAllowed[string.lower(k)] = v
+        end
+        if not normalizedAllowed[sub] then
+            return false, "Your role cannot buy this."
+        end
+    end
+
+    -- В фазе battle артефакты и книги — только у своего фонтана
+    if phase == "battle" and not BOOK_DOTA.CONFIG.SHOP_BATTLE_CATEGORIES[string.lower(wep.subcategory or "")] then
+        if not IsNearOwnFountain(ply) then
+            return false, "Buy this at your fountain."
+        end
+    end
+
+    if (data.gold or 0) < wep.price then
+        return false, "Not enough gold."
+    end
+
+    local count = 0
+
+    for _, w in ipairs(ply:GetWeapons()) do
+        local cls = w:GetClass()
+        if cls ~= "weapon_book_throwing_kniver"
+            and cls ~= "weapon_book_arcane_sword" then
+            count = count + 1
+        end
+    end
+    if count >= BOOK_DOTA.CONFIG.MAX_WEAPONS then
+        return false, "Inventory full."
+    end
+
+    return true
+end
+-- =========================================================
+function BOOK_DOTA:OpenShop(ply)
+    if not IsValid(ply) then return end
+    local data = BOOK_DOTA.State.players[ply:SteamID64()]
+    if not data then return end
+
+    local phase = BOOK_DOTA.State.phase or "waiting"
+
+    local shopCategories
+    if phase == "battle" then
+        shopCategories = table.Copy(BOOK_DOTA.CONFIG.SHOP_BATTLE_CATEGORIES or {})
+        for k, v in pairs(BOOK_DOTA.CONFIG.SHOP_BATTLE_FOUNTAIN_ONLY or {}) do
+            shopCategories[k] = v
+        end
+    else
+        shopCategories = BOOK_DOTA:GetShopForPhase(phase)
+    end
+
+    net.Start("BookDota_OpenShop")
+    net.WriteTable({
+        gold = data.gold or 0,
+        role = data.role,
+        team = data.team,
+        phase = phase,
+        shopCategories = shopCategories,
+        weapons = BOOK_DOTA:GetShopWeapons(shopCategories),
+        allowed = BOOK_DOTA.ROLE_SHOP[data.role] or {},
+        prices = BOOK_DOTA.PRICES,
+        nearFountain = IsNearOwnFountain(ply),
+        equipment = BOOK_DOTA:GetEquipmentShopList(ply),  -- <-- новое
+    })
+net.Send(ply)
+end
+-- =========================================================
+net.Receive("BookDota_BuyWeapon", function(_, ply)
+    local classname = net.ReadString()
+    if not isstring(classname) then return end
+
+    local data = BOOK_DOTA.State.players[ply:SteamID64()]
+    if not data then return end
+
+    -- Фаза: только prebattle или battle (опционально — только prebattle)
+    local phase = BOOK_DOTA.State.phase
+if phase ~= "waiting" and phase ~= "prep" and phase ~= "battle" then
+    ply:ChatPrint("Shop is closed.")
+    return
+end
+
+    local wepStored = weapons.GetStored(classname)
+    if not wepStored then return end
+    if wepStored.Category ~= "Library of the Banished" then return end
+
+    local wep = {
+        class = classname,
+        name = wepStored.PrintName or classname,
+        subcategory = wepStored.SubCategory or "Misc",
+        price = BOOK_DOTA:GetWeaponPrice(classname),
+    }
+
+    local ok, err = BOOK_DOTA:CanBuy(ply, wep)
+    if not ok then
+        ply:ChatPrint("" .. err)
+        return
+    end
+
+    -- Списываем золото
+    data.gold = data.gold - wep.price
+
+    -- Выдаём оружие
+	-- Если оружие уже есть — добавляем патроны
+if ply:HasWeapon(classname) then
+    local existing = ply:GetWeapon(classname)
+    if IsValid(existing) then
+        -- Если у оружия есть Clip1 — добавляем 1 патрон
+        if existing.Clip1 and existing.SetClip1 then
+            local maxClip = existing.Primary and existing.Primary.ClipSize or 1
+            -- Не ограничиваем сверху — пусть копится
+            existing:SetClip1(existing:Clip1() + 1)
+        end
+    end
+else
+    -- Новое оружие — выдаём
+    ply:Give(classname)
+
+    -- Устанавливаем стартовые патроны
+    local newWep = ply:GetWeapon(classname)
+    if IsValid(newWep) and newWep.Clip1 and newWep.SetClip1 then
+        local defaultClip = newWep.Primary and newWep.Primary.DefaultClip or 1
+        newWep:SetClip1(defaultClip)
+    end
+end
+
+ply:ChatPrint("Bought " .. wep.name .. " for " .. wep.price .. "g")
+ply:EmitSound("dota/ui_buy.ogg", 75, 100)
+	-- Сохраняем в data.savedWeapons, чтобы выдать после респавна
+if not data.savedWeapons then data.savedWeapons = {} end
+data.savedWeapons[#data.savedWeapons + 1] = classname
+
+    -- Обновляем магазин
+    BOOK_DOTA:OpenShop(ply)
+end)
+
+-- =========================================================
+-- ЗАКРЫТИЕ МАГАЗИНА
+-- =========================================================
+function BOOK_DOTA:CloseShop(ply)
+    if not IsValid(ply) then return end
+    net.Start("BookDota_ShopSync")
+        net.WriteBool(false)
+    net.Send(ply)
+end
+
+util.AddNetworkString("BookDota_RequestShop")
+
+net.Receive("BookDota_RequestShop", function(_, ply)
+    if not IsValid(ply) then return end
+
+    local phase = BOOK_DOTA.State.phase
+    if phase ~= "waiting" and phase ~= "prep" and phase ~= "battle" then
+        ply:ChatPrint("Shop is closed.")
+        return
+    end
+
+    BOOK_DOTA:OpenShop(ply)
+end)
+
+-- =========================================================
+-- ЭКИПИРОВКА В МАГАЗИНЕ
+-- =========================================================
+function BOOK_DOTA:GetEquipmentShopList(ply)
+    local data = BOOK_DOTA.State.players[ply:SteamID64()]
+    if not data or not data.role then return {} end
+
+    local list = {}
+       for classname, def in pairs(EQUIPMENT.Definitions) do
+        if def.neutral  then continue end  -- нейтральные не продаются
+        if def.crafted  then continue end  -- создаётся только в кузне
+        if not def.component and EQUIPMENT.CraftRecipes and EQUIPMENT.CraftRecipes[classname] then
+            continue                       -- есть рецепт и не компонент → только кузня
+        end
+        if EQUIPMENT.CanRoleBuy(data.role, def.slot) then
+        list[#list + 1] = {
+            class = classname,
+            name = def.name,
+            slot = def.slot,
+            rarity = def.rarity,
+            price = EQUIPMENT.ShopPrices[classname] or 100,
+            desc = def.desc,
+        }
+    end
+end
+    table.sort(list, function(a, b)
+        if a.slot ~= b.slot then return a.slot < b.slot end
+        return a.name < b.name
+    end)
+    return list
+end

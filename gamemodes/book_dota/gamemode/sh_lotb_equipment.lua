@@ -1,0 +1,1396 @@
+EQUIPMENT = EQUIPMENT or {}
+
+-- =========================================================
+-- СЛОТЫ
+-- =========================================================
+EQUIPMENT.Slots = {
+    helmet  = { name = "Helmet"   },
+    amulet  = { name = "Amulet"   },
+    chest   = { name = "Chest"    },
+    gloves  = { name = "Gloves"   },
+    accessory = { name = "Accessory" },
+    boots   = { name = "Boots"    },
+    weapon  = { name = "Weapon"   },
+    offhand = { name = "Off-hand" },
+    ring1   = { name = "Ring I"   },
+    ring2   = { name = "Ring II"  },
+}
+-- =========================================================
+-- ПРОДАЖА: 60% от цены магазина
+-- =========================================================
+EQUIPMENT.SELL_PERCENT = 0.60
+EQUIPMENT.LeftSlots  = { "helmet", "amulet", "chest", "gloves", "accessory", "boots" }
+EQUIPMENT.RightSlots = { "weapon", "offhand", "ring1", "ring2" }
+-- =========================================================
+-- КРАФТ: рецепты
+--   ingredients = { { class = "...", count = 1 }, ... }
+--   gold        = сколько золота списывается при крафте
+-- =========================================================
+EQUIPMENT.CraftRecipes = {
+    ["gleipnir"] = {
+        result = "gleipnir",
+        ingredients = {
+            { class = "rod_of_atos", count = 1 },
+            { class = "oblivion_staff", count = 1 },
+        },
+        gold = 100, -- 450 (gleipnir) - 250 (rod_of_atos) - 75 (javelin)
+    },
+	    ["desolator"] = {
+        result = "desolator",
+        ingredients = {
+            { class = "orb_of_blight", count = 1 },
+        },
+        gold = 250,
+    },
+		    ["butterfly"] = {
+        result = "butterfly",
+        ingredients = {
+            { class = "talisman_of_evasion", count = 1 },
+        },
+        gold = 225,
+    },
+		    ["radiance"] = {
+        result = "radiance",
+        ingredients = {
+            { class = "talisman_of_evasion", count = 1 },
+        },
+        gold = 200,
+    },
+			    ["giants_ring"] = {
+        result = "giants_ring",
+        ingredients = {
+            { class = "ring_of_aquila", count = 1 },
+        },
+        gold = 100,
+    },
+    ["orb_of_corrosion"] = {
+        result = "orb_of_corrosion",
+        ingredients = {
+            { class = "orb_of_blight", count = 1 },
+            { class = "orb_of_frost",  count = 1 },
+        },
+        gold = 25,
+    },
+	    ["sabatons_of_mordiggian"] = {
+        result = "sabatons_of_mordiggian",
+        ingredients = {
+            { class = "armlet_of_mordiggian", count = 1 },
+            { class = "phase_boots",  count = 1 },
+        },
+        gold = 100,
+    },
+    ["silver_edge"] = {
+        result      = "silver_edge",
+        ingredients = {
+            { class = "shadow_blade", count = 1 },
+        },
+        gold        = 125, -- 325 (silver_edge) - 200 (shadow_blade)
+    },
+    ["daedalus"] = {
+        result      = "daedalus",
+        ingredients = {
+            { class = "crystalys", count = 1 },
+        },
+        gold        = 200, -- 375 (daedalus) - 175 (crystalys)
+    },
+    ["guardian_greaves"] = {
+        result      = "guardian_greaves",
+        ingredients = {
+            { class = "arcane_boots", count = 1 },
+            { class = "mekansm", count = 1 },
+        },
+        gold        = 100, -- 250 (guardian_greaves) - 100 (arcane_boots)
+    },
+    ["force_boots"] = {
+        result      = "force_boots",
+        ingredients = {
+            { class = "force_staff", count = 1 },
+			{ class = "boots_of_speed", count = 1 },
+        },
+        gold        = 50, -- 200 (force_boots) - 125 (force_staff)
+    },
+	    ["crimson_guard"] = {
+        result      = "crimson_guard",
+        ingredients = {
+            { class = "vanguard", count = 1 },
+        },
+        gold        = 150, -- 200 (force_boots) - 125 (force_staff)
+    },
+    ["hurricane_pike"] = {
+        result      = "hurricane_pike",
+        ingredients = {
+            { class = "force_staff", count = 1 },
+        },
+        gold        = 100, -- 225 (hurricane_pike) - 125 (force_staff)
+    },
+    ["abyssal_blade"] = {
+        result      = "abyssal_blade",
+        ingredients = {
+            { class = "skull_basher", count = 1 },
+        },
+        gold        = 200, -- 450 (abyssal_blade) - 250 (skull_basher)
+    },
+    ["satanic"] = {
+        result      = "satanic",
+        ingredients = {
+            { class = "morbid_mask", count = 1 },
+        },
+        gold        = 250, -- 400 (satanic) - 150 (morbid_mask)
+    },
+    ["battle_fury"] = {
+        result      = "battle_fury",
+        ingredients = {
+            { class = "quelling_blade", count = 1 },
+        },
+        gold        = 275, -- 325 (battle_fury) - 50 (quelling_blade)
+    },
+	   ["arcane_boots"] = {
+        result      = "arcane_boots",
+        ingredients = {
+            { class = "arcane_ring", count = 1 },
+            { class = "boots_of_speed", count = 1 },
+        },
+        gold        = 0, -- 325 (battle_fury) - 50 (quelling_blade)
+    },
+	    ["phase_boots"] = {
+        result = "phase_boots",
+        ingredients = { { class = "boots_of_speed", count = 1 } },
+        gold = 100, -- phase (150) - boots (50)
+    },
+    ["power_treads"] = {
+        result = "power_treads",
+        ingredients = { { class = "boots_of_speed", count = 1 } },
+        gold = 100, -- treads (150) - boots (50)
+    },
+    ["tranquil_boots"] = {
+        result = "tranquil_boots",
+        ingredients = { { class = "boots_of_speed", count = 1 } },
+        gold = 75, -- tranquil (150) - boots (50)
+    },
+    ["boots_of_travel"] = {
+        result = "boots_of_travel",
+        ingredients = { { class = "boots_of_speed", count = 1 } },
+        gold = 150, -- travel (250) - boots (50)
+    },
+    ["boots_of_travel_2"] = {
+        result = "boots_of_travel_2",
+        ingredients = { { class = "boots_of_travel", count = 1 } },
+        gold = 150, -- travel2 (450) - travel (250)
+    },
+	    ["assault_cuirass"] = {
+        result = "assault_cuirass",
+        ingredients = { { class = "buckler", count = 1 } },
+        gold = 200,
+    },
+    ["disperser"] = {
+        result = "disperser",
+        ingredients = { { class = "diffusal_blade", count = 1 } },
+        gold = 125,
+    },
+    ["rod_of_atos"] = {
+        result = "rod_of_atos",
+        ingredients = { { class = "oblivion_staff", count = 1 } },
+        gold = 100,
+    },
+    ["orchid_malevolence"] = {
+        result = "orchid_malevolence",
+        ingredients = { { class = "oblivion_staff", count = 1 } },
+        gold = 150,
+    },
+    ["bloodthorn"] = {
+        result = "bloodthorn",
+        ingredients = {
+            { class = "orchid_malevolence", count = 1 },
+            { class = "javelin", count = 1 },
+        },
+        gold = 150, -- 450 (bloodthorn) - 300 (orchid) - 75 (javelin)
+    },
+	    ["monkey_king_bar"] = {
+        result = "monkey_king_bar",
+        ingredients = {
+            { class = "javelin", count = 2 },
+        },
+        gold = 175, -- 300 (mkb) - 75*2 (javelin)
+    },
+	  ["bloodstone"] = {
+        result = "bloodstone",
+        ingredients = {
+            { class = "voodoo_mask", count = 1 },
+        },
+        gold = 350, -- 450 (bloodstone) - 100 (voodoo_mask)
+    },
+    -- Сюда добавляй свои рецепты
+}
+-- =========================================================
+-- ОПРЕДЕЛЕНИЯ ПРЕДМЕТОВ
+-- slot может быть "ring" — виртуальный (ring1/ring2)
+-- =========================================================
+EQUIPMENT.Definitions = {
+	["arcane_boots"] = {
+    name = "Arcane Boots",
+    slot = "boots",
+    desc = "+10% speed, +8 mana. Restores 8 mana to all allies within radius. 45s cooldown.",
+    buffs = { speed = 10, mana = 8 },
+    active = {
+        cooldown = 45,
+        radius   = 800,
+        mana     = 8,
+        sound    = "dota/Items_dota_item_arcane_boots.ogg", -- заменено
+    },
+    rarity = "uncommon",
+	crafted = true,
+},
+    -- =========================================================
+    -- WIND LACE
+    -- =========================================================
+    ["wind_lace"] = {
+        name  = "Wind Lace",
+        slot  = "accessory",
+        desc  = "+5% movement speed.",
+        buffs = { speed = 5 },
+        rarity = "common",
+    },
+
+    -- =========================================================
+    -- ORB OF FROST
+    --   Пассивный амулет: раз в 6с атака >8 урона замедляет
+    --   цель на 12% на 3 секунды.
+    -- =========================================================
+    ["orb_of_frost"] = {
+        name  = "Orb of Frost",
+        slot  = "amulet",
+        desc  = "Passive: every 6s, an attack above 8 damage slows the target by 12% for 3s.",
+        buffs = {},
+        frost_slow = {
+            interval        = 6,
+            slow_percent    = 12,
+            duration        = 3,
+            min_damage      = 8,
+            sound           = "dota/Items_item_diffusalblade.ogg",
+        },
+        rarity = "uncommon",
+    },
+
+    -- =========================================================
+    -- ORB OF VENOM
+    --   Пассивный амулет: раз в 6с атака >12 урона травит цель
+    --   на 6 урона в секунду в течение 4 секунд.
+    -- =========================================================
+    ["orb_of_venom"] = {
+        name  = "Orb of Venom",
+        slot  = "amulet",
+        desc  = "Passive: every 6s, an attack above 12 damage poisons the target, dealing 6 damage per second for 4s.",
+        buffs = {},
+        venom = {
+            interval        = 6,
+            damage_per_sec  = 6,
+            duration        = 4,
+            min_damage      = 12,
+            sound           = "dota/Items_item_diffusalblade.ogg",
+        },
+        rarity = "uncommon",
+    },
+
+    -- =========================================================
+    -- BLAST RIG
+    --   Нейтральный амулет. +10 брони.
+    --   Пассивный эффект: при получении урона даёт на 1 секунду
+    --   100% уклонения (evasion). Срабатывает с внутренним КД,
+    --   чтобы не было имбы.
+    -- =========================================================
+    ["blast_rig"] = {
+        name  = "Blast Rig",
+        slot  = "accessory",
+        desc  = "+10 armor. Passive: when hit, gain 100% evasion for 1s (6s cooldown).",
+        buffs = { armor = 10 },
+        blast_rig = {
+            evasion_percent = 100,
+            duration        = 1,
+            cooldown        = 6,
+            sound           = "dota/Ui_magic_immune.ogg",
+        },
+        rarity = "epic",
+        neutral = true,
+    },
+    ["talisman_of_evasion"] = {
+        name  = "Talisman of Evasion",
+        slot  = "amulet",
+        desc  = "+15% evasion. Attacks have a chance to miss you.",
+        buffs = {},
+        evasion = 15,
+        rarity = "rare",
+    },
+    -- =========================================================
+    -- AVIANA FEATHER
+    --   Нейтральный амулет. +8% speed, +15% evasion.
+    -- =========================================================
+    ["aviana_feather"] = {
+        name  = "Aviana Feather",
+        slot  = "accessory",
+        desc  = "+8% movement speed, +15% evasion.",
+        buffs = { speed = 8 },
+        evasion = 15,
+        rarity = "epic",
+        neutral = true,
+    },
+    -- =========================================================
+    -- БОТИНКИ
+    -- =========================================================
+    ["boots_of_speed"] = {
+        name = "Boots of Speed",
+        slot = "boots",
+        desc = "+10% movement speed.",
+        buffs = { speed = 10 },
+        rarity = "common",
+    },
+    ["phase_boots"] = {
+        name = "Phase Boots",
+        slot = "boots",
+        desc = "+12% speed, +15 armor, +2 damage. Active: +12% speed for 2s (10s cooldown).",
+        buffs = { speed = 12, armor = 15, damage = 2 },
+        active = {
+            cooldown = 10,
+            duration = 2,
+            speed_bonus_percent = 12,
+            sound = "dota/Items_phase_boots_activate.ogg",
+        },
+        rarity = "uncommon",
+        crafted = true,
+    },
+    ["power_treads"] = {
+        name = "Power Treads",
+        slot = "boots",
+        desc = "+14% speed, +2 damage, +10 HP, +10 armor, +2 mana.",
+        buffs = { speed = 14, damage = 2, health = 10, armor = 10, mana = 2 },
+        rarity = "uncommon",
+        crafted = true,
+    },
+    ["tranquil_boots"] = {
+        name = "Tranquil Boots",
+        slot = "boots",
+        desc = "+10% speed. Passive: if you haven't taken damage in the last 6s — +4% extra speed and 2 HP/s regeneration.",
+        buffs = { speed = 10 },
+        tranquil = {
+            no_damage_window = 6,
+            bonus_speed_percent = 4,
+            regen_hp_per_sec = 2,
+        },
+        rarity = "uncommon",
+        crafted = true,
+    },
+    ["boots_of_travel"] = {
+        name = "Boots of Travel",
+        slot = "boots",
+        desc = "+15% speed. Teleport cooldown reduced by 15s. Active: opens the building teleport menu (1s cooldown, still uses teleport's own cooldown).",
+        buffs = { speed = 15 },
+        teleport_cd_reduction = 15,
+        active = {
+            cooldown = 1,
+            open_building_tp_menu = true,
+            sound = "dota/Items_teleport_scroll.ogg",
+        },
+        rarity = "rare",
+        crafted = true,
+    },
+    ["boots_of_travel_2"] = {
+        name = "Boots of Travel II",
+        slot = "boots",
+        desc = "+20% speed. Teleport cooldown reduced by 30s. Active: opens the building teleport menu (1s cooldown, still uses teleport's own cooldown).",
+        buffs = { speed = 20 },
+        teleport_cd_reduction = 30,
+        active = {
+            cooldown = 1,
+            open_building_tp_menu = true,
+            sound = "dota/Items_teleport_scroll.ogg",
+        },
+        rarity = "epic",
+        crafted = true,
+    },
+	    ["divine_rapier"] = {
+        name = "Divine Rapier",
+        slot = "weapon",
+        desc = "+50 damage. 60% chance for a True Strike. Cannot be sold. Drops on death and can be picked up by anyone.",
+        buffs = { damage = 50 },
+        true_strike = 0.60,
+        no_sell = true,       -- запрет продажи
+        drop_on_death = true, -- выпадает при смерти
+        rarity = "legendary",
+        crafted = false,
+    },
+    ["monkey_king_bar"] = {
+        name = "Monkey King Bar",
+        slot = "weapon",
+        desc = "+8 damage, +8% speed. 90% chance for a True Strike. Passive: Attacks >10 damage have a 70% chance to deal +12 bonus damage.",
+        buffs = { damage = 8, speed = 8 },
+        proc_chance = 0.70,
+		 true_strike = 0.90,
+        proc_damage = 12,
+        proc_min_damage = 10,
+        rarity = "epic",
+        crafted = true,
+    },
+    ["arcane_ring"] = {
+        name = "Arcane Ring",
+        slot = "ring",
+        desc = "Restores 4 mana to allies nearby. 45s cooldown. +15 armor, +4 mana.",
+        buffs = { armor = 5, mana = 4 },
+        active = {
+            cooldown = 45,
+            radius   = 800,
+            mana     = 4,
+            sound    = "dota/Items_arcane_ring.ogg", -- заменено
+        },
+        rarity = "uncommon",
+    },
+	    ["ring_of_aquila"] = {
+        name = "Ring of Aquila",
+        slot = "ring",
+        desc = "+1 damage, +5 armor.",
+        buffs = { damage = 1, armor = 5 },
+        rarity = "rare",
+    },
+    ["ring_of_basilius"] = {
+        name = "Ring of Basilius",
+        slot = "ring",
+        desc = "+2 mana, +5 HP, regenerates 0.5 mana per second.",
+        buffs = { mana = 2, health = 5 },
+        mana_regen_per_sec = 0.5,
+        rarity = "uncommon",
+    },
+    ["essence_ring"] = {
+        name = "Essence Ring",
+        slot = "ring",
+        desc = "+20 HP. Active: costs 4 mana — heals 20 HP and grants +20 max HP for 6s. 15s cooldown.",
+        buffs = { health = 20 },
+        active = {
+            cooldown    = 15,
+            mana_cost   = 4,
+            heal        = 20,
+            bonus_hp    = 20,
+            duration    = 6,
+            sound       = "dota/Items_arcane_ring.ogg",
+        },
+        rarity = "epic",
+    },
+    ["giants_ring"] = {
+        name = "Giant's Ring",
+        slot = "ring",
+        desc = "+3 damage, +10 HP, +5 armor.",
+        buffs = { damage = 3, health = 10, armor = 5 },
+        rarity = "epic",
+		crafted = true,
+
+    },
+    ["mekansm"] = {
+        name = "Mekansm",
+        slot = "chest",
+        desc = "Heals allies nearby for 35 HP. 60s cooldown. +15 HP, +15 armor.",
+        buffs = { health = 15, armor = 15 },
+        active = {
+            cooldown = 45,
+            radius   = 700,
+			mana_cost = 6,
+            heal     = 35,
+            sound    = "dota/Items_mek_cast.ogg", -- заменено
+        },
+        rarity = "rare",
+    },
+    ["guardian_greaves"] = {
+        name = "Guardian Greaves",
+        slot = "boots",
+        desc = "Heals allies 50 HP and gives 12 mana nearby. +25 HP, +10% speed, +25 armor, +8 mana.",
+        buffs = { health = 25, armor = 25, speed = 10, mana = 8 },
+
+        active = {
+            cooldown = 45,
+            radius   = 800,
+            heal     = 50,
+            mana     = 12,
+            sound    = "dota/Items_guardian_greaves.ogg", -- заменено
+        },
+        rarity = "epic",
+				crafted = true,
+
+    },
+    ["force_staff"] = {
+        name = "Force Staff",
+        slot = "offhand",
+        desc = "Pushes you forward 300 units. +15 HP, +6 mana.",
+        buffs = { health = 15, mana = 6 },
+        active = {
+            cooldown = 10,
+			mana_cost = 4,
+            push_self = 300,
+            sound = "dota/Items_force_staff.ogg", -- заменено
+        },
+        rarity = "rare",
+    },
+    ["force_boots"] = {
+        name = "Force Boots",
+        slot = "boots",
+        desc = "Pushes you forward 400 units. +25 HP, +15% speed, regen 2 HP/s.",
+        buffs = { health = 25, speed = 15 },
+regen_flat = 2,
+        active = {
+            cooldown = 3,
+            push_self = 400,
+			mana_cost = 6,
+            sound = "dota/Items_force_boots_cast.ogg", -- заменено
+        },
+        rarity = "epic",
+				crafted = true,
+
+    },
+	    ["heart_of_tarrasque"] = {
+        name = "Heart of Tarrasque",
+        slot = "chest",
+        desc = "+65 HP, regen 3 HP/s.",
+        buffs = { health = 65},
+regen_flat = 3,
+
+        rarity = "legendary",
+			--	crafted = true,
+
+    },
+    ["hurricane_pike"] = {
+        name = "Hurricane Pike",
+        slot = "offhand",
+        desc = "Pushes nearest enemy 150 units away, and yourself 150 units away from that enemy. +20 HP, +15 armor, +8 mana.",
+        buffs = { health = 20, armor = 15, mana = 8 },
+        active = {
+            cooldown = 10,
+            push_enemy = 250,
+            push_self_from_enemy = 250,
+			mana_cost = 6,
+            range = 400,  -- радиус поиска ближайшего врага
+            sound = "dota/Items_hurricane_pike.ogg", -- заменено
+        },
+        rarity = "epic",
+				crafted = true,
+
+    },
+	    ["crystalys"] = {
+        name = "Crystalys",
+        slot = "weapon",
+        desc = "+4 damage. 21% chance to crit for 155% damage.",
+        buffs = { damage = 4 },
+        crit = {
+            chance = 0.21,   -- шанс (0..1)
+            multi  = 1.55,   -- множитель урона
+        },
+        rarity = "rare",
+    },
+    ["daedalus"] = {
+        name = "Daedalus",
+        slot = "weapon",
+        desc = "+10 damage. 21% chance to crit for 195% damage.",
+        buffs = { damage = 10 },
+        crit = {
+            chance = 0.21,
+            multi  = 1.95,
+        },
+        rarity = "legendary",
+				crafted = true,
+
+    },
+	    ["crimson_guard"] = {
+        name = "Crimson Guard",
+        slot = "chest",
+        desc = "+25 HP, +25 armor. Passive: 50% chance to reduce incoming damage by 12. Active: +30 armor to allies nearby. 60s cooldown.",
+        buffs = { health = 25, armor = 25 },
+		 damage_block = {
+            chance   = 0.50,
+            amount   = 12,
+        },
+        active = {
+            cooldown     = 60,
+            radius       = 800,
+            bonus_armor  = 30,
+            buff_duration = 8,   -- длительность баффа (сек)
+            sound        = "dota/Items_crimson_guard.ogg", -- заменено
+        },
+        rarity = "epic",
+		        crafted = true,
+
+    },
+	    ["vanguard"] = {
+        name = "Vanguard",
+        slot = "chest",
+        desc = "+25 HP. Passive: 50% chance to reduce incoming damage by 8.",
+        buffs = { health = 25 },
+        damage_block = {
+            chance   = 0.50,
+            amount   = 8,
+        },
+        rarity = "rare",
+    },
+	    ["quelling_blade"] = {
+        name = "Quelling Blade",
+        slot = "offhand",
+        desc = "+1 damage. +5 bonus damage to creeps.",
+        buffs = { damage = 1 },
+        creep_bonus = 5,     -- доп. урон по book_dota_creep_base
+        rarity = "common",
+    },
+    ["battle_fury"] = {
+        name = "Battle Fury",
+        slot = "weapon",
+        desc = "+6 damage, +2 mana. +6 bonus damage to creeps. Attacks splash 30% damage to nearby enemies.",
+        buffs = { damage = 6, mana = 2 },
+        creep_bonus = 6,
+        cleave = {
+            radius = 125,        -- радиус AoE
+            percent = 0.30,      -- 30% урона основной атаки
+            maxTargets = 5,      -- защита от краша
+        },
+        rarity = "epic",
+				crafted = true,
+
+    },
+	    ["imp_claw"] = {
+        name = "Imp Claw",
+        slot = "offhand",
+        desc = "-6 damage. 15% chance to crit for 250% damage.",
+        damage_penalty = 6,   -- штраф к урону (вычитается)
+        crit = {
+            chance = 0.15,
+            multi  = 2.50,
+        },
+        rarity = "rare",
+        neutral = true,       -- только дроп с крипов
+    },
+	    ["armlet_of_mordiggian"] = {
+        name = "Armlet of Mordiggian",
+        slot = "gloves",
+        desc = "+15 armor, +2 damage. Passive: if you take more than 8 damage within the last 5s, Unholy Rage activates — you lose 2 HP/s, but gain +10 damage and +12% speed. Deactivates if HP drops below 10.",
+        buffs = { armor = 15, damage = 2 },
+        armlet = {
+            no_damage_window = 5,   -- сколько секунд без урона — Armlet спит
+            min_damage       = 8,   -- урон должен быть > min_damage, чтобы разбудить
+            hp_drain_per_sec = 2,   -- −2 HP/сек
+            damage_bonus     = 10,   -- +8 damage
+            speed_bonus      = 12,  -- +10% speed
+            hp_min           = 10,  -- ниже этого Armlet сам выключается
+        },
+        rarity = "epic",
+    },
+
+["sabatons_of_mordiggian"] = {
+    name = "Sabatons of Mordiggian",
+    slot = "boots",
+
+    desc = "+30 armor, +4 damage. Active: Unholy Rage — lose 3 HP/s, gain +12 damage and +20% speed. Toggle cooldown: 2 seconds. Deactivates at 5 HP.",
+
+    buffs = {
+        speed = 12,
+        armor = 30,
+        damage = 4,
+    },
+
+    -- Настройки пассивного и активного эффекта Sabatons.
+    -- Именно эту таблицу ищет GetSabatonsStats().
+    sabatons = {
+        hp_drain_per_sec = 3,
+        damage_bonus = 12,
+        speed_bonus = 20,
+        hp_min = 5,
+    },
+
+    active = {
+        cooldown = 2,
+        sabatons_toggle = true,
+        sound = "dota/Items_armlet_on.ogg",
+    },
+
+    rarity = "legendary",
+    crafted = true,
+},
+
+	    ["philosophers_stone"] = {
+        name = "Philosopher's Stone",
+        slot = "accessory",
+        desc = "-20 damage, +16 mana. Grants 1 gold per second while equipped.",
+		buffs = { mana = 16 },
+        damage_penalty = 20,      -- штраф к урону (вычитается)
+        gold_per_second = 1,      -- пассивный доход золота
+        rarity = "epic",
+        neutral = true,           -- только дроп с крипов
+    },
+	    ["radiance"] = {
+        name = "Radiance",
+        slot = "weapon",
+        desc = "+8 damage, +15% evasion. Burns nearby enemies for 8 damage every 1.5s (200 radius).",
+        buffs = { damage = 8 },
+		evasion = 15,
+        radiance = {
+            radius   = 250,   -- радиус аур
+            damage   = 8,     -- урон за тик
+            interval = 1,   -- сек между тиками
+        },
+        rarity = "legendary",
+        model = "models/props_c17/consolebox01a.mdl",
+		crafted = true,
+    },
+		    ["butterfly"] = {
+        name = "Butterfly",
+        slot = "weapon",
+        desc = "+10 damage, +35% evasion, +20 armor, +10% speed.",
+        buffs = { damage = 10, armor = 20, speed = 10, },
+		evasion = 35,
+        rarity = "legendary",
+        model = "models/props_c17/consolebox01a.mdl",
+		crafted = true,
+    },
+    ["manta_style"] = {
+        name = "Manta Style",
+        slot = "weapon",
+        desc = "+4 damage, +6% speed, +4 mana. Active: spawns 2 illusions for 10s and grants 0.15s invulnerability. 25s cooldown.",
+        buffs = { damage = 4, speed = 6, mana = 4 },
+        active = {
+            cooldown      = 25,
+            illusionCount = 2,
+            illusionLife  = 10,
+			mana_cost = 4,
+            invulnTime    = 0.15,
+            sound         = "dota/Items_manta.ogg", -- заменено
+        },
+        rarity = "epic",
+        model = "models/props_c17/consolebox01a.mdl",
+    },
+	    ["skull_basher"] = {
+        name = "Skull Basher",
+        slot = "weapon",
+        desc = "+15 HP, +4 damage. 15% chance to stun enemies for 1.2s on hits above 18 damage.",
+        buffs = { health = 15, damage = 4 },
+        bash = {
+            chance    = 0.15,
+            minDamage = 18,     -- только если урон > 18
+            duration  = 1.2,    -- длительность стана
+        },
+        rarity = "rare",
+    },
+    ["abyssal_blade"] = {
+        name = "Abyssal Blade",
+        slot = "weapon",
+        desc = "+25 HP, +6 damage. 15% chance to stun for 1.2s on hits above 18 damage. Active: guaranteed stun on the player you're looking at (range 100). 40s cooldown.",
+        buffs = { health = 25, damage = 6 },
+        bash = {
+            chance    = 0.15,
+            minDamage = 18,
+            duration  = 1.2,
+        },
+        active = {
+            cooldown = 40,
+            range    = 100,
+            duration = 1.2,
+            sound    = "dota/Items_abyssal_blade.ogg", -- заменено
+        },
+        rarity = "legendary",
+				crafted = true,
+
+    },
+	    -- =========================================================
+    -- LINKEN SPHERE
+    --   Пассивка: раз в 12с блокирует применение ЦЕЛЕВОЙ
+    --   активки врага на владельца. Атакующий теряет ману и
+    --   уходит в полный КД; Linken тоже уходит в КД.
+    -- =========================================================
+    ["linken_sphere"] = {
+        name  = "Linken Sphere",
+        slot  = "amulet",
+        desc  = "+10 HP, +15 armor, +4 mana. Passive: every 12s, blocks a single targeted active item cast on the owner. The attacker still pays mana and full cooldown.",
+        buffs = { health = 10, armor = 15, mana = 4 },
+        linken = {
+            cooldown = 12,
+            sound    = "dota/Ui_magic_immune.ogg",
+        },
+        rarity = "epic",
+    },
+	    -- =========================================================
+    -- WEIGHTED DICE
+    --   Нейтральный. +2 damage.
+    --   Пассивка: когда игрок получает >= 10 золота за один раз,
+    --   с шансом 50% добавляется ещё +2g.
+    -- =========================================================
+    ["weighted_dice"] = {
+        name  = "Weighted Dice",
+        slot  = "accessory",
+        desc  = "+2 damage. Passive: whenever you gain 10 or more gold at once, 50% chance to gain an extra +2 gold.",
+        buffs = { damage = 2 },
+        weighted_dice = {
+            min_gold  = 10,
+            chance    = 0.50,
+            bonus_gold = 2,
+        },
+        rarity = "epic",
+        neutral = true,
+    },
+    ["morbid_mask"] = {
+        name = "Morbid Mask",
+        slot = "helmet",
+        desc = "Lifesteal: 10% of all damage above 10 is returned as HP.",
+        buffs = {},
+        lifesteal = {
+            percent    = 0.10,
+            minDamage  = 10,
+        },
+        rarity = "rare",
+    },
+    ["satanic"] = {
+        name = "Satanic",
+        slot = "helmet",
+        desc = "+20 HP. Lifesteal: 25% of all damage above 10 is returned as HP. Active: ×4 lifesteal for 3s. 30s cooldown.",
+        buffs = { health = 20 },
+        lifesteal = {
+            percent    = 0.25,
+            minDamage  = 10,
+        },
+        active = {
+            cooldown = 30,
+            duration = 3,
+            multiplier = 4,
+            sound    = "dota/Items_item_satanic.ogg", -- заменено
+        },
+        rarity = "legendary",
+				crafted = true,
+
+    },
+	    -- =========================================================
+    -- ORB OF BLIGHT
+    --   +8% к урону Artifacts-оружия (аналог Desolator, но слабее).
+    --   С Desolator не стакается — берётся ЛУЧШИЙ (см. GetArtifactsBonus).
+    -- =========================================================
+    ["orb_of_blight"] = {
+        name  = "Orb of Blight",
+        slot  = "amulet",
+        desc  = "Increases all damage dealt by Artifacts weapons by 7%.",
+        buffs = {},
+        artifacts_bonus = 0.07,
+        rarity = "rare",
+    },
+
+    -- =========================================================
+    -- ORB OF DESTRUCTION
+    --   Нейтральный. +10% к урону Artifacts + 2 damage.
+    -- =========================================================
+    ["orb_of_destruction"] = {
+        name  = "Orb of Destruction",
+        slot  = "amulet",
+        desc  = "+2 damage. Increases all damage dealt by Artifacts weapons by 10%.",
+        buffs = { damage = 2 },
+        artifacts_bonus = 0.10,
+        rarity = "rare",
+        neutral = true,
+    },
+
+    -- =========================================================
+    -- ORB OF CORROSION
+    --   Крафт: Orb of Blight + Orb of Frost + 25g.
+    --   Совмещает эффекты обоих (8% artifacts + frost slow).
+    -- =========================================================
+    ["orb_of_corrosion"] = {
+        name  = "Orb of Corrosion",
+        slot  = "amulet",
+        desc  = "+10 HP. Increases all damage dealt by Artifacts weapons by 8%. Passive: every 6s, an attack above 8 damage slows the target by 12% for 3s.",
+        buffs = { health = 10 },
+        artifacts_bonus = 0.08,
+        frost_slow = {
+            interval        = 6,
+            slow_percent    = 12,
+            duration        = 3,
+            min_damage      = 8,
+            sound           = "dota/Items_item_diffusalblade.ogg",
+        },
+        rarity = "epic",
+        crafted = true,
+    },
+	    ["desolator"] = {
+        name = "Desolator",
+        slot = "weapon",
+        desc = "+5 damage. Increases all damage dealt by Artifacts weapons by 20%.",
+        buffs = { damage = 5 },
+        artifacts_bonus = 0.20,   -- +20% к урону оружием с SubCategory = "Artifacts"
+        rarity = "epic",
+		        crafted = true,
+    },
+	    ["shadow_blade"] = {
+        name = "Shadow Blade",
+        slot = "weapon",
+        desc = "+4 damage, +6% speed. Active: invisibility for 6s (24s cd). LMB/RMB/Reload breaks it. First Artifacts hit from invis deals +6 bonus damage.",
+        buffs = { damage = 4, speed = 4 },
+        active = {
+            cooldown        = 24,
+            duration        = 6,
+			mana_cost = 4,
+            invisBonus      = 6,       -- +6 урона из невидимости (Artifacts)
+            sound           = "weapons/glimmer.ogg", -- заменено
+        },
+        rarity = "rare",
+	--	crafted = true,
+    },
+    ["silver_edge"] = {
+        name = "Silver Edge",
+        slot = "weapon",
+        desc = "+6 damage, +8% speed. Active: invisibility for 6s (18s cd). LMB/RMB/Reload breaks it. First Artifacts hit from invis deals +10 bonus damage.",
+        buffs = { damage = 6, speed = 6 },
+        active = {
+            cooldown        = 18,
+            duration        = 6,
+            invisBonus      = 10,
+			mana_cost = 4,
+            sound           = "weapons/glimmer.ogg", -- заменено
+        },
+        rarity = "epic",
+		crafted = true,
+    },
+    -- =========================================================
+    -- НОВЫЕ ПРЕДМЕТЫ
+    -- =========================================================
+    ["blade_mail"] = {
+        name = "Blade Mail",
+        slot = "chest",
+        desc = "+20 armor. Active: reflects 50% of damage taken back to attackers for 4s. 30s cooldown.",
+        buffs = { armor = 20 },
+        active = {
+            cooldown = 30,
+            duration = 4,
+            reflect = 0.50,
+			mana_cost = 3,
+            sound = "dota/Items_dota_item_blade_mail.ogg", -- заменено
+        },
+        rarity = "rare",
+    },
+    ["buckler"] = {
+        name = "Buckler",
+        slot = "offhand",
+        desc = "+10 armor. If armor drops below 10, passively generates +1 armor per second (up to 10).",
+        buffs = { armor = 10 },
+        regen_armor_flat = 1,
+        regen_armor_threshold = 10,
+        rarity = "uncommon",
+    },
+    ["diffusal_blade"] = {
+        name = "Diffusal Blade",
+        slot = "offhand",
+        desc = "+2 damage, +8 max mana. Passive: Attacks >16 damage burn 2 mana and deal 2 damage per mana burned. Active: Slows target for 2s (range 350). 12s cooldown.",
+        buffs = { damage = 2, mana = 8 },
+        mana_burn = 2,
+        mana_burn_dmg = 2,
+        active = {
+            cooldown = 12,
+            range = 400,
+			mana_cost = 2,
+            duration = 2,
+            slow_amount = 0.40, -- 40% замедление
+            sound = "dota/Items_item_diffusalblade.ogg", -- заменено
+        },
+        rarity = "rare",
+    },
+    ["oblivion_staff"] = {
+        name = "Oblivion Staff",
+        slot = "weapon",
+        desc = "+2 damage, +12 max mana, +15 health.",
+        buffs = { damage = 2, mana = 12, health = 15 },
+        rarity = "rare",
+    },
+    ["javelin"] = {
+        name = "Javelin",
+        slot = "offhand",
+        desc = "+2 damage. 50% chance for a True Strike. Passive: Attacks >10 damage have a 30% chance to deal +8 bonus damage. ",
+        buffs = { damage = 2 },
+        proc_chance = 0.30,
+		true_strike = 0.30, 
+        proc_damage = 8,
+        proc_min_damage = 10,
+        rarity = "common",
+    },
+    ["assault_cuirass"] = {
+        name = "Assault Cuirass",
+        slot = "chest",
+        desc = "+30 armor, +3 damage. If armor drops below 20, passively generates +2 armor per second (up to 20). Aura: allies gain +1 armor per second (up to 20).",
+        buffs = { damage = 3, armor = 30 },
+        regen_armor_flat = 2,
+        regen_armor_threshold = 20,
+        aura_armor_regen = 1, -- для союзников
+        rarity = "legendary",
+        crafted = true,
+    },
+    ["disperser"] = {
+        name = "Disperser",
+        slot = "offhand",
+        desc = "+4 damage, +16 max mana. Passive: Attacks >16 damage burn 4 mana and deal 3 damage per mana burned. Active: Slows target for 3s and speeds self (range 350). 12s cooldown.",
+        buffs = { damage = 4, mana = 16 },
+        mana_burn = 4,
+        mana_burn_dmg = 3,
+        active = {
+            cooldown = 12,
+            range = 400,
+            duration = 3,
+			mana_cost = 3,
+            slow_amount = 0.50,
+            self_speed_bonus = 0.20, -- 20% ускорения
+            sound = "dota/Items_disperser_target_enemy.ogg", -- заменено
+        },
+        rarity = "epic",
+        crafted = true,
+    },
+    ["rod_of_atos"] = {
+        name = "Rod of Atos",
+        slot = "weapon",
+        desc = "+3 damage, +16 max mana, +25 health. Active: Root target for 1.8s (range 600). 20s cooldown.",
+        buffs = { damage = 3, mana = 16, health = 25 },
+        active = {
+            cooldown = 20,
+            range = 600,
+			mana_cost = 8,
+            duration = 1.8,
+            sound = "dota/Items_rod_of_atos.ogg", -- заменено
+        },
+        rarity = "epic",
+        crafted = true,
+    },
+	    ["gleipnir"] = {
+        name = "Gleipnir",
+        slot = "weapon",
+        desc = "+5 damage, +20 max mana, +25 health, +15 armor. Active: Root enemies for 2s. If aimed at an enemy hero, roots them and allies within 100 units. If aimed at the ground, roots all enemies within 100 units of the impact point (range 650). 20s cooldown.",
+        buffs = { damage = 5, mana = 20, health = 25, armor = 15 },
+        active = {
+            cooldown = 20,
+            range = 650,
+            duration = 2.0,
+            gleipnir_aoe = true, -- Маркер для серверной логики
+            mana_cost = 8,
+            sound = "dota/Items_rod_of_atos.ogg",
+        },
+        rarity = "legendary",
+        crafted = true,
+    },
+    ["orchid_malevolence"] = {
+        name = "Orchid Malevolence",
+        slot = "weapon",
+        desc = "+6 damage, +16 max mana, +15 health. Active: Applies a 5s debuff (range 500) — when target takes >8 damage, they take +4 bonus damage.",
+        buffs = { damage = 6, mana = 16, health = 15 },
+        active = {
+            cooldown = 20,
+            range = 500,
+            duration = 5,
+			mana_cost = 4,
+            soul_burn_damage = 4,
+            soul_burn_threshold = 8,
+            sound = "dota/Items_orchid.ogg", -- заменено
+        },
+        rarity = "epic",
+        crafted = true,
+    },
+    ["bloodthorn"] = {
+        name = "Bloodthorn",
+        slot = "weapon",
+        desc = "+6 damage, +20 max mana, +20 health. Passive: Attacks >10 damage have a 30% chance to deal +8 bonus damage. 50% chance for a True Strike. Active: Applies a 5s debuff (range 500) — when target takes >8 damage, they take +8 bonus damage + target can't evade attacks.",
+        buffs = { damage = 6, mana = 20, health = 20 },
+        proc_chance = 0.30,
+		 true_strike = 0.50,
+        proc_damage = 8,
+        proc_min_damage = 10,
+        active = {
+            cooldown = 20,
+            range = 500,
+			mana_cost = 8,
+            duration = 5,
+            soul_burn_damage = 8,
+            soul_burn_threshold = 8,
+            sound = "dota/Items_bloodthorn.ogg", -- заменено
+        },
+        rarity = "legendary",
+        crafted = true,
+    },
+	    ["voodoo_mask"] = {
+        name = "Voodoo Mask",
+        slot = "helmet",
+        desc = "+5 HP. Spell Lifesteal: 10% of all non-Artifact damage above 10 is returned as HP.",
+        buffs = { health = 5 },
+        spell_lifesteal = {
+            percent    = 0.10,
+            minDamage  = 10,
+        },
+        rarity = "rare",
+    },
+        ["bloodstone"] = {
+        name = "Bloodstone",
+        slot = "amulet",
+        desc = "+30 HP. Spell Lifesteal: 25% of all non-Artifact damage above 10 is returned as HP. Active: x4 spell lifesteal for 4s. 30s cooldown.",
+        buffs = { health = 30 },
+        spell_lifesteal = {
+            percent    = 0.25,
+            minDamage  = 10,
+        },
+        active = {
+            cooldown = 30,
+            duration = 4,
+            multiplier = 4,
+            sound = "dota/Items_bloodstone_cast.ogg", -- заменено
+            spell_lifesteal_active = true,
+        },
+        rarity = "epic",
+        crafted = true,
+    },
+}
+
+-- =========================================================
+-- УТИЛИТЫ
+-- =========================================================
+function EQUIPMENT.GetDef(classname)
+    return EQUIPMENT.Definitions[classname]
+end
+
+function EQUIPMENT.ComputeBuffs(equipped)
+    local total = {
+        health = 0, armor = 0, speed = 0, damage = 0, mana = 0,
+        -- Дополнительные агрегаты (для UI):
+        regen        = 0,   -- % от max HP в секунду
+        regen_flat   = 0,   -- плоский HP/сек
+        armor_regen  = 0,   -- armor/сек до порога
+        block        = 0,   -- средний блок (amount × chance)
+        block_flat   = 0,   -- «сырой» amount лучшего блока
+        block_chance = 0,   -- шанс лучшего блока
+		evasion      = 0,   -- % уклонения (складывается)
+        true_strike  = 0,   -- % пробития уклонения (берём лучший)
+        lifesteal    = 0,   -- % (лучший)
+        spell_lifesteal = 0,-- % (лучший)
+        crit_chance  = 0,   -- шанс лучшего крита
+        crit_multi   = 1,   -- множитель лучшего крита
+        bash_chance  = 0,   -- шанс лучшего баша
+        radiance_dmg = 0,   -- урон ауры Radiance
+        mana_burn    = 0,   -- мана-берн
+        gold_per_sec = 0,   -- пассивное золото/сек
+        tp_cd_reduce = 0,   -- сек снятия с КД телепорта
+        damage_pen   = 0,   -- штраф к урону (Imp Claw)
+        creep_bonus  = 0,   -- бонус по крипам
+		 mana_regen = 0,
+    }
+    if not equipped then return total end
+
+    for _, classname in pairs(equipped) do
+        local def = EQUIPMENT.Definitions[classname]
+        if not def then continue end
+
+        -- 1) Основные баффы (buffs.*)
+        if def.buffs then
+            for k, v in pairs(def.buffs) do
+                total[k] = (total[k] or 0) + v
+            end
+        end
+
+        -- 2) Регены
+        if def.regen and def.regen > 0 then
+            total.regen = total.regen + def.regen
+        end
+        if def.regen_flat and def.regen_flat > 0 then
+            total.regen_flat = total.regen_flat + def.regen_flat
+        end
+
+        -- 3) Восстановление брони
+        if def.regen_armor_flat and def.regen_armor_flat > 0 then
+            total.armor_regen = total.armor_regen + def.regen_armor_flat
+        end
+
+        -- 4) Damage block (Vanguard / Crimson Guard) — берём ЛУЧШИЙ,
+        --    но для сводки показываем «сырой amount × шанс»
+        if def.damage_block then
+            local b = def.damage_block
+            local a = (b.amount or 0) * (b.chance or 0)
+            if a > total.block then
+                total.block        = a
+                total.block_flat   = b.amount or 0
+                total.block_chance = b.chance or 0
+            end
+        end
+
+        -- 5) Lifesteal / spell lifesteal — лучший
+        if def.lifesteal and (def.lifesteal.percent or 0) > total.lifesteal then
+            total.lifesteal = def.lifesteal.percent
+        end
+        if def.spell_lifesteal and (def.spell_lifesteal.percent or 0) > total.spell_lifesteal then
+            total.spell_lifesteal = def.spell_lifesteal.percent
+        end
+
+        -- 6) Крит — лучший
+        if def.crit then
+            local c = def.crit.chance or 0
+            local m = def.crit.multi  or 1
+            if c > total.crit_chance
+                or (c == total.crit_chance and m > total.crit_multi) then
+                total.crit_chance = c
+                total.crit_multi  = m
+            end
+        end
+
+        -- 7) Баш
+        if def.bash and (def.bash.chance or 0) > total.bash_chance then
+            total.bash_chance = def.bash.chance
+        end
+
+        -- 8) Radiance aura
+        if def.radiance and (def.radiance.damage or 0) > total.radiance_dmg then
+            total.radiance_dmg = def.radiance.damage
+        end
+
+        -- 9) Mana burn
+        if def.mana_burn and def.mana_burn > 0 then
+            total.mana_burn = total.mana_burn + def.mana_burn
+        end
+
+        -- 10) Gold per second
+        if def.gold_per_second and def.gold_per_second > 0 then
+            total.gold_per_sec = total.gold_per_sec + def.gold_per_second
+        end
+
+        -- 11) Снижение КД телепорта
+        if def.teleport_cd_reduction and def.teleport_cd_reduction > 0 then
+            total.tp_cd_reduce = total.tp_cd_reduce + def.teleport_cd_reduction
+        end
+
+        -- 12) Штраф к урону (Imp Claw, Philosopher's Stone)
+        if def.damage_penalty and def.damage_penalty > 0 then
+            total.damage_pen = total.damage_pen + def.damage_penalty
+        end
+		        -- Уклонение (складывается по формуле 1 - (1-a)(1-b)...)
+        if def.evasion and def.evasion > 0 then
+            local cur = total.evasion / 100
+            local add = def.evasion / 100
+            total.evasion = (1 - (1 - cur) * (1 - add)) * 100
+        end
+
+        -- True Strike — берём ЛУЧШИЙ (не складываем)
+        if def.true_strike and def.true_strike > total.true_strike then
+            total.true_strike = def.true_strike
+        end
+		        -- 12) Реген маны (Ring of Basilius и т.п.)
+        if def.mana_regen_per_sec and def.mana_regen_per_sec > 0 then
+            total.mana_regen = (total.mana_regen or 0) + def.mana_regen_per_sec
+        end
+        -- 13) Бонус по крипам (Quelling Blade / Battle Fury)
+        if def.creep_bonus and def.creep_bonus > 0 then
+            total.creep_bonus = total.creep_bonus + def.creep_bonus
+        end
+    end
+
+    return total
+end
+
+EQUIPMENT.RARITY_COLORS = {
+    common    = Color(200, 200, 200),
+    uncommon  = Color(80, 200, 80),
+    rare      = Color(80, 150, 255),
+    epic      = Color(200, 100, 255),
+    legendary = Color(255, 180, 50),
+}
+
+-- =========================================================
+-- МАГАЗИН: цены предметов
+-- =========================================================
+EQUIPMENT.ShopPrices = {
+	["arcane_boots"] = 100,
+	 ["arcane_ring"]       = 50,
+    ["mekansm"]           = 150,
+    ["guardian_greaves"]  = 250,
+    ["force_staff"]       = 125,
+    ["force_boots"]       = 200,
+    ["hurricane_pike"]    = 225,
+	["crimson_guard"] = 225,
+	    ["talisman_of_evasion"] = 150,
+		  ["butterfly"] = 375,
+	["crystalys"] = 175,
+    ["daedalus"]  = 375,
+	    ["quelling_blade"] = 50,
+    ["battle_fury"]    = 325,
+	    ["radiance"]   = 350,
+    ["manta_style"] = 275,
+	    ["skull_basher"]   = 250,
+		    ["divine_rapier"] = 550,
+    ["abyssal_blade"]  = 450,
+    ["morbid_mask"]    = 150,
+    ["satanic"]        = 400,
+	    ["desolator"] = 325,
+		    ["shadow_blade"] = 200,
+    ["silver_edge"]  = 325,
+	    ["orb_of_blight"]  = 100,
+
+	    ["wind_lace"]      = 50,
+    ["orb_of_frost"]   = 100,
+    ["orb_of_venom"]   = 100,
+	    ["blade_mail"] = 200,
+    ["buckler"] = 100,
+    ["diffusal_blade"] = 200,
+    ["oblivion_staff"] = 150,
+    ["javelin"] = 75,
+    ["assault_cuirass"] = 300,
+    ["disperser"] = 300,
+    ["rod_of_atos"] = 250,
+    ["orchid_malevolence"] = 300,
+    ["bloodthorn"] = 450,
+	    ["monkey_king_bar"] = 300,
+		    ["voodoo_mask"] = 100,
+    ["bloodstone"] = 450,
+	    ["boots_of_speed"]   = 50,
+    ["phase_boots"]      = 150,
+    ["power_treads"]     = 150,
+    ["tranquil_boots"]   = 150,
+    ["boots_of_travel"]  = 250,
+    ["boots_of_travel_2"] = 450,
+	    ["vanguard"] = 100,
+		    ["ring_of_aquila"]    = 75,
+					    ["heart_of_tarrasque"]    = 350,
+						["orb_of_corrosion"]   = 125, 
+							["linken_sphere"]   = 300, 
+    ["ring_of_basilius"]  = 75,
+    ["essence_ring"]      = 125,
+    ["giants_ring"]       = 175,
+	    ["armlet_of_mordiggian"] = 200,
+		   ["sabatons_of_mordiggian"] = 450,
+}
+
+-- Какие роли могут покупать экипировку
+EQUIPMENT.RoleAllowed = {
+    carry    = { helmet = true, amulet = true, chest = true, gloves = true, accessory = true, boots = true, weapon = true, offhand = true, ring = true },
+    mid      = { helmet = true, amulet = true, chest = true, gloves = true, accessory = true, boots = true, weapon = true, offhand = true, ring = true },
+    support  = { helmet = true, amulet = true, chest = true, gloves = true, accessory = true, boots = true, weapon = true, offhand = true, ring = true },
+    hardlane = { helmet = true, amulet = true, chest = true, gloves = true, accessory = true, boots = true, weapon = true, offhand = true, ring = true },
+}
+
+-- Список для UI-магазина: { class, name, slot, rarity, price }
+function EQUIPMENT.GetShopList()
+    local list = {}
+    for classname, def in pairs(EQUIPMENT.Definitions) do
+        list[#list + 1] = {
+            class = classname,
+            name = def.name,
+            slot = def.slot,
+            rarity = def.rarity,
+            price = EQUIPMENT.ShopPrices[classname] or 100,
+            desc = def.desc,
+        }
+    end
+    table.sort(list, function(a, b)
+        if a.slot ~= b.slot then return a.slot < b.slot end
+        return a.name < b.name
+    end)
+    return list
+end
+-- Список активных предметов в equipped (только с полем active)
+function EQUIPMENT.GetActiveItems(equipped)
+    local list = {}
+    if not equipped then return list end
+    for slot, classname in pairs(equipped) do
+        local def = EQUIPMENT.Definitions[classname]
+        if def and def.active then
+            list[#list + 1] = { slot = slot, class = classname, def = def }
+        end
+    end
+    return list
+end
+function EQUIPMENT.CanRoleBuy(role, slotDef)
+    if not role then return false end
+    local allowed = EQUIPMENT.RoleAllowed[role]
+    if not allowed then return false end
+    return allowed[slotDef] == true
+end

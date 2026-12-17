@@ -1,0 +1,1199 @@
+EQUIPMENT = EQUIPMENT or {}
+
+local EquipmentData = { inventory = {}, equipped = {}, buffs = {}, activeSlot = "", activeCdEnd = 0, gold = 0 }
+local EquipmentFrame = nil
+local SellMode = false
+local cvEquipKey = CreateClientConVar(
+    "bookdota_bind_equip",
+    tostring(KEY_Q),
+    true,
+    false,
+    "Inventory Bind"
+)
+
+BOOK_DOTA = BOOK_DOTA or {}
+BOOK_DOTA.BindEquip = cvEquipKey
+
+local function GetEquipKey()
+    local code = tonumber(cvEquipKey:GetString())
+    return code or KEY_Q
+end
+
+-- =========================================================
+-- ШРИФТЫ
+-- =========================================================
+surface.CreateFont("Equip_Title", { font = "Segoe UI", size = 22, weight = 900, antialias = true })
+surface.CreateFont("Equip_Label", { font = "Segoe UI", size = 16, weight = 800, antialias = true })
+surface.CreateFont("Equip_Item",  { font = "Segoe UI", size = 16, weight = 700, antialias = true })
+surface.CreateFont("Equip_Small", { font = "Segoe UI", size = 14, weight = 700, antialias = true })
+surface.CreateFont("Equip_Stat",  { font = "Segoe UI", size = 14, weight = 900, antialias = true })
+surface.CreateFont("BookDota_ActiveNum", { font = "Segoe UI", size = 20, weight = 900, antialias = true })
+surface.CreateFont("BookDota_ActiveSmall", { font = "Segoe UI", size = 20, weight = 800, antialias = true })
+surface.CreateFont("BookDota_ActiveNavKey", {
+    font = "Segoe UI", size = 13, weight = 900, antialias = true
+})
+local THEME = {
+    shadow     = Color(0, 0, 0, 180),
+    frameOuter = Color(45, 50, 55, 255),
+    frameInner = Color(12, 14, 16, 245),
+    cornerTop  = Color(110, 120, 130, 220),
+    cornerBot  = Color(30, 35, 40, 255),
+    cornerSide = Color(70, 78, 86, 230),
+    value      = Color(235, 235, 235, 255),
+    title      = Color(255, 220, 120, 255),
+    dim        = Color(150, 150, 160, 220),
+    gold       = Color(255, 220, 120, 255),
+    ok         = Color(100, 200, 100),
+    bad        = Color(220, 100, 100),
+}
+
+local RARITY = EQUIPMENT.RARITY_COLORS or {
+    common    = Color(200, 200, 200),
+    uncommon  = Color(80, 200, 80),
+    rare      = Color(80, 150, 255),
+    epic      = Color(200, 100, 255),
+    legendary = Color(255, 180, 50),
+}
+
+-- =========================================================
+-- КЭШИ ИКОНОК
+-- =========================================================
+local EQUIP_ICON_CACHE_CLIENT = {}
+local WEAPON_ICON_CACHE_CLIENT = {}
+
+local function GetEquipIcon(class)
+    if not class or class == "" then return nil end
+    if EQUIP_ICON_CACHE_CLIENT[class] ~= nil then return EQUIP_ICON_CACHE_CLIENT[class] or nil end
+    local path = "dota/" .. class .. ".png"
+    if not file.Exists("materials/" .. path, "GAME") then
+        EQUIP_ICON_CACHE_CLIENT[class] = false
+        return nil
+    end
+    local mat = Material(path, "noclamp smooth mips")
+    if not mat or mat:IsError() then
+        EQUIP_ICON_CACHE_CLIENT[class] = false
+        return nil
+    end
+    EQUIP_ICON_CACHE_CLIENT[class] = mat
+    return mat
+end
+
+local function GetWeaponIcon(class)
+    if not class or class == "" then return nil end
+    if WEAPON_ICON_CACHE_CLIENT[class] ~= nil then return WEAPON_ICON_CACHE_CLIENT[class] or nil end
+    local path = "entities/" .. class .. ".png"
+    if not file.Exists("materials/" .. path, "GAME") then
+        WEAPON_ICON_CACHE_CLIENT[class] = false
+        return nil
+    end
+    local mat = Material(path, "noclamp smooth mips")
+    if not mat or mat:IsError() then
+        WEAPON_ICON_CACHE_CLIENT[class] = false
+        return nil
+    end
+    WEAPON_ICON_CACHE_CLIENT[class] = mat
+    return mat
+end
+
+local function DrawEquipVisual(cx, cy, size, class, def, fallbackCol)
+    local mat = GetEquipIcon(class)
+    if mat then
+        surface.SetMaterial(mat)
+        surface.SetDrawColor(255, 255, 255, 255)
+        surface.DrawTexturedRect(cx - size / 2, cy - size / 2, size, size)
+        return true
+    end
+    if def then
+        draw.SimpleTextOutlined(
+            string.sub(def.name or "?", 1, 1):upper(),
+            "BookDota_ActiveNum",
+            cx, cy,
+            fallbackCol or Color(200, 200, 200),
+            TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER,
+            1, Color(0, 0, 0, 200)
+        )
+    end
+    return false
+end
+
+local function DrawWeaponVisual(cx, cy, size, class, fallbackText, fallbackCol)
+    local mat = GetWeaponIcon(class)
+    if mat then
+        surface.SetMaterial(mat)
+        surface.SetDrawColor(255, 255, 255, 255)
+        surface.DrawTexturedRect(cx - size / 2, cy - size / 2, size, size)
+        return true
+    end
+    if fallbackText and fallbackText ~= "" then
+        draw.SimpleTextOutlined(
+            string.sub(fallbackText, 1, 1):upper(),
+            "BookDota_ActiveNum",
+            cx, cy,
+            fallbackCol or Color(200, 200, 200),
+            TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER,
+            1, Color(0, 0, 0, 200)
+        )
+    end
+    return false
+end
+
+local function DrawPanelFrame(x, y, w, h)
+    draw.RoundedBox(3, x - 3, y - 3, w + 6, h + 6, THEME.shadow)
+    draw.RoundedBox(2, x - 1, y - 1, w + 2, h + 2, THEME.frameOuter)
+    draw.RoundedBox(1, x + 2, y + 2, w - 4, h - 4, THEME.frameInner)
+    surface.SetDrawColor(THEME.cornerTop)
+    surface.DrawRect(x, y, w, 1)
+    surface.SetDrawColor(THEME.cornerBot)
+    surface.DrawRect(x, y + h - 1, w, 1)
+    surface.SetDrawColor(THEME.cornerSide)
+    surface.DrawRect(x - 5, y + 4, 3, h - 8)
+    surface.DrawRect(x + w + 2, y + 4, 3, h - 8)
+end
+
+-- =========================================================
+-- ХЕЛПЕРЫ ЦЕН
+-- =========================================================
+local function GetWeaponSellPrice(classname)
+    if not classname or classname == "" then return 0 end
+    local sellPct = (EQUIPMENT.SELL_PERCENT or 0.60)
+    local base = nil
+    if BOOK_DOTA and BOOK_DOTA.CUSTOM_PRICES and BOOK_DOTA.CUSTOM_PRICES[classname] then
+        base = BOOK_DOTA.CUSTOM_PRICES[classname]
+    end
+    if not base then
+        local stored = weapons.GetStored(classname)
+        if stored and stored.Price and isnumber(stored.Price) and stored.Price > 0 then
+            base = stored.Price
+        end
+    end
+    if not base or base <= 0 then base = 100 end
+    return math.max(math.floor(base * sellPct), 1)
+end
+
+local function GetEquipmentSellPrice(classname)
+    if not classname then return 0 end
+    local base = (EQUIPMENT.ShopPrices and EQUIPMENT.ShopPrices[classname]) or 0
+    if base <= 0 then return 0 end
+    local sellPct = (EQUIPMENT.SELL_PERCENT or 0.60)
+    return math.max(math.floor(base * sellPct), 1)
+end
+
+-- =========================================================
+-- ЛИМИТЫ
+-- =========================================================
+local function GetMaxWeapons()
+    return (BOOK_DOTA.CONFIG and BOOK_DOTA.CONFIG.MAX_WEAPONS) or 6
+end
+
+local function GetMaxEquipment()
+    -- Лимит экипировки = число слотов (надето) + вместимость инвентаря.
+    -- Если хотите строгий лимит на "надетое+инвентарь" — верните просто #EQUIPMENT.Slots.
+    local slots = 0
+    for _ in pairs(EQUIPMENT.Slots or {}) do slots = slots + 1 end
+    return slots
+end
+
+local function CountWeapons(ply)
+    if not IsValid(ply) then return 0 end
+    local n = 0
+    for _, w in ipairs(ply:GetWeapons()) do
+        if IsValid(w) then
+            local cls = w:GetClass()
+            if cls ~= "weapon_book_throwing_kniver"
+                and cls ~= "weapon_book_arcane_sword" then
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
+
+-- =========================================================
+-- СЛОТ
+-- =========================================================
+local function BuildSlotButton(parent, slotId, x, y, w, h)
+    local slotInfo = EQUIPMENT.Slots[slotId]
+    if not slotInfo then return end
+
+    local btn = vgui.Create("DButton", parent)
+    btn:SetPos(x, y)
+    btn:SetSize(w, h)
+    btn:SetText("")
+
+    local equippedClass = EquipmentData.equipped[slotId]
+    local def = equippedClass and EQUIPMENT.Definitions[equippedClass]
+    local rarityColor = def and (RARITY[def.rarity or "common"] or RARITY.common) or Color(90, 90, 90)
+
+    btn.Paint = function(self, w2, h2)
+        local bg
+        if SellMode and equippedClass and self:IsHovered() then
+            bg = Color(60, 40, 30, 240)
+        else
+            bg = self:IsHovered() and Color(40, 45, 50, 240) or Color(18, 22, 26, 240)
+        end
+        draw.RoundedBox(3, 0, 0, w2, h2, bg)
+local borderColor = (SellMode and equippedClass) and Color(200, 140, 60) or rarityColor
+surface.SetDrawColor(borderColor.r, borderColor.g, borderColor.b, 220)
+        surface.DrawOutlinedRect(0, 0, w2, h2, 2)
+
+        local iconSize = h2 - 8
+        local iconX    = 6
+        local iconY    = (h2 - iconSize) / 2
+
+        if def then
+            draw.RoundedBox(3, iconX - 1, iconY - 1, iconSize + 2, iconSize + 2, Color(0, 0, 0, 200))
+            DrawEquipVisual(iconX + iconSize / 2, iconY + iconSize / 2, iconSize - 4, equippedClass, def, rarityColor)
+            surface.SetDrawColor(rarityColor.r, rarityColor.g, rarityColor.b, 220)
+            surface.DrawOutlinedRect(iconX - 1, iconY - 1, iconSize + 2, iconSize + 2, 1)
+        else
+            draw.RoundedBox(3, iconX, iconY, iconSize, iconSize, Color(15, 18, 22, 220))
+            surface.SetDrawColor(60, 65, 70, 200)
+            surface.DrawOutlinedRect(iconX, iconY, iconSize, iconSize, 1)
+            draw.SimpleText("—", "Equip_Item",
+                iconX + iconSize / 2, iconY + iconSize / 2,
+                Color(90, 90, 100), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        end
+
+        local textLeft = iconX + iconSize + 6
+        local textRight = w2 - 6
+        local cx = (textLeft + textRight) / 2
+
+        draw.SimpleText(slotInfo.name, "Equip_Small",
+            cx, 6, THEME.dim, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+
+        local text = def and def.name or "—"
+        local col  = def and rarityColor or Color(80, 80, 80)
+        draw.SimpleText(text, "Equip_Item",
+            cx, h2 - 8, col, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+
+        if SellMode and equippedClass then
+            draw.SimpleText("UNEQUIP FIRST", "Equip_Small",
+                cx, h2 - 22, Color(220, 140, 100), TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+        end
+    end
+
+    btn.DoClick = function()
+        if not equippedClass then return end
+        if SellMode then
+            chat.AddText(Color(220, 180, 120), "[Dota] Unequip this item before selling it.")
+            surface.PlaySound("dota/ui_deny_cooldown.ogg")
+            return
+        end
+        net.Start("Equip_RequestUnequip")
+            net.WriteString(slotId)
+        net.SendToServer()
+    end
+end
+
+-- =========================================================
+-- КОНТЕНТ
+-- =========================================================
+local function BuildContent(f)
+    local w, h = f:GetWide(), f:GetTall()
+    local margin = 20
+    local topOffset = 60
+    local bottomOffset = 100
+    local contentH = h - topOffset - bottomOffset
+
+    local ply = LocalPlayer()
+
+    -- =========================================================
+    -- SELL MODE
+    -- =========================================================
+    local sellBtn = vgui.Create("DButton", f)
+    sellBtn:SetPos(margin, topOffset - 44)
+    sellBtn:SetSize(160, 32)
+    sellBtn:SetText("")
+    sellBtn.Paint = function(self, w2, h2)
+        local bg
+        if SellMode then
+            bg = self:IsHovered() and Color(180, 60, 60, 240) or Color(140, 40, 40, 230)
+        else
+            bg = self:IsHovered() and Color(60, 45, 50, 240) or Color(35, 25, 30, 230)
+        end
+        draw.RoundedBox(4, 0, 0, w2, h2, bg)
+        surface.SetDrawColor(SellMode and Color(220, 80, 80) or Color(120, 80, 100))
+        surface.DrawOutlinedRect(0, 0, w2, h2, 2)
+        draw.SimpleText(
+            SellMode and "● SELL MODE: ON" or "SELL MODE: OFF",
+            "Equip_Item",
+            w2 / 2, h2 / 2,
+            SellMode and Color(255, 200, 200) or THEME.dim,
+            TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER
+        )
+    end
+    sellBtn.DoClick = function()
+        SellMode = not SellMode
+        surface.PlaySound("dota/Ui_buttonrollover.ogg")
+        if IsValid(EquipmentFrame) then
+            EquipmentFrame:Remove()
+            EquipmentFrame = nil
+            OpenEquipment()
+        end
+    end
+
+    -- =========================================================
+    -- ЛЕВАЯ ПАНЕЛЬ
+    -- =========================================================
+    local invW = 260
+    local invPanel = vgui.Create("DPanel", f)
+    invPanel:SetPos(margin, topOffset)
+    invPanel:SetSize(invW, contentH)
+    invPanel.Paint = function(_, w2, h2)
+        DrawPanelFrame(2, 2, w2 - 4, h2 - 4)
+    end
+
+    -- =========================================================
+    -- ВЕРХНЯЯ ПЛАШКА: GOLD / WEAPONS / EQUIPMENT (не скроллится)
+    -- =========================================================
+    local statsH = 78
+    local statsPanel = vgui.Create("DPanel", invPanel)
+    statsPanel:Dock(TOP)
+    statsPanel:SetTall(statsH)
+    statsPanel:DockMargin(6, 6, 6, 0)
+    statsPanel.Paint = function(_, w2, h2)
+        -- фон-плашка с рамкой
+        draw.RoundedBox(3, 0, 0, w2, h2, Color(20, 24, 28, 230))
+        surface.SetDrawColor(THEME.frameOuter)
+        surface.DrawOutlinedRect(0, 0, w2, h2, 1)
+        surface.SetDrawColor(THEME.cornerTop)
+        surface.DrawRect(2, 2, w2 - 4, 1)
+
+        local y = 4
+        local padX = 10
+
+        -- GOLD
+        draw.SimpleText("GOLD", "Equip_Small", padX, y, THEME.dim,
+            TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText(tostring(EquipmentData.gold or 0), "Equip_Stat",
+            w2 - padX, y, THEME.gold,
+            TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP)
+
+        y = y + 22
+
+        -- WEAPONS
+        local wepCount = CountWeapons(ply)
+        local wepMax   = GetMaxWeapons()
+        local wepCol   = (wepCount >= wepMax) and THEME.bad or THEME.value
+
+        draw.SimpleText("WEAPONS", "Equip_Small", padX, y, THEME.dim,
+            TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText(wepCount .. " / " .. wepMax, "Equip_Stat",
+            w2 - padX, y, wepCol,
+            TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP)
+
+        y = y + 22
+
+        -- EQUIPMENT
+        local eqCount = #(EquipmentData.inventory or {})
+        local eqMax   = GetMaxEquipment()
+        local eqCol   = (eqCount >= eqMax) and THEME.bad or THEME.value
+
+        draw.SimpleText("EQUIPMENT", "Equip_Small", padX, y, THEME.dim,
+            TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText(eqCount .. " / " .. eqMax, "Equip_Stat",
+            w2 - padX, y, eqCol,
+            TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP)
+    end
+
+    -- =========================================================
+    -- СКРОЛЛ: список предметов
+    -- =========================================================
+    local invScroll = vgui.Create("DScrollPanel", invPanel)
+    invScroll:Dock(FILL)
+    invScroll:DockMargin(8, 8, 8, 8)
+
+    -- Секция WEAPONS
+    local wepHeader = invScroll:Add("DLabel")
+    wepHeader:Dock(TOP)
+    wepHeader:SetTall(24)
+    wepHeader:DockMargin(0, 0, 0, 4)
+    wepHeader:SetText("WEAPONS")
+    wepHeader:SetFont("Equip_Label")
+    wepHeader:SetTextColor(THEME.title)
+
+    if IsValid(ply) then
+        for _, wep in ipairs(ply:GetWeapons()) do
+            if not IsValid(wep) then continue end
+            local class = wep:GetClass()
+            local isBase = (class == "weapon_book_throwing_kniver")
+
+            local row = invScroll:Add("DButton")
+            row:Dock(TOP)
+            row:DockMargin(0, 0, 0, 2)
+            row:SetTall(30)
+            row:SetText("")
+
+            row.Paint = function(self, w2, h2)
+                if not IsValid(wep) then return end
+
+                -- подсветка «сейчас в руках»
+                local isActive = (IsValid(ply) and ply:GetActiveWeapon() == wep)
+
+                local bg
+                if isActive then
+                    bg = Color(40, 55, 70, 240)
+                elseif SellMode and self:IsHovered() and not isBase then
+                    bg = Color(80, 40, 40, 240)
+                elseif self:IsHovered() then
+                    bg = Color(40, 45, 50, 240)
+                else
+                    bg = Color(20, 24, 28, 230)
+                end
+                draw.RoundedBox(2, 0, 0, w2, h2, bg)
+
+                local borderCol
+                if isActive then
+                    borderCol = THEME.cornerTop
+                elseif SellMode and not isBase then
+                    borderCol = Color(180, 60, 60)
+                else
+                    borderCol = THEME.cornerSide
+                end
+                surface.SetDrawColor(borderCol)
+                surface.DrawOutlinedRect(0, 0, w2, h2, 1)
+
+                local iconSize = h2 - 6
+                local iconX = 4
+                local iconY = (h2 - iconSize) / 2
+
+                draw.RoundedBox(2, iconX - 1, iconY - 1, iconSize + 2, iconSize + 2, Color(0, 0, 0, 200))
+                surface.SetDrawColor(80, 55, 110, 200)
+                surface.DrawOutlinedRect(iconX - 1, iconY - 1, iconSize + 2, iconSize + 2, 1)
+
+                DrawWeaponVisual(iconX + iconSize / 2, iconY + iconSize / 2,
+                    iconSize - 2, class, class, Color(180, 180, 200))
+
+                local name = class
+                if wep.GetPrintName then
+                    local ok, n = pcall(wep.GetPrintName, wep)
+                    if ok and n and n ~= "" then name = n end
+                end
+
+                local textLeft = iconX + iconSize + 6
+                draw.SimpleText(name, "Equip_Item",
+                    textLeft, h2 / 2, isActive and THEME.title or THEME.value,
+                    TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+
+                -- пометки справа
+                local rightX = w2 - 8
+                local rightY = h2 / 2
+
+                if isBase then
+                    draw.SimpleText("base", "Equip_Small",
+                        rightX, rightY, THEME.dim,
+                        TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+                elseif isActive then
+                    draw.SimpleText("● in hand", "Equip_Small",
+                        rightX, rightY, THEME.cornerTop,
+                        TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+                elseif SellMode then
+                    local sellPrice = GetWeaponSellPrice(class)
+                    draw.SimpleText("+" .. sellPrice .. "g", "Equip_Small",
+                        rightX, rightY, THEME.gold,
+                        TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+                end
+            end
+
+            row.DoClick = function()
+                if not IsValid(ply) or not IsValid(wep) then return end
+
+                -- SellMode: продажа (только не базовый)
+                if SellMode then
+                    if isBase then
+                        chat.AddText(THEME.dim, "[Dota] The rusty knife cannot be sold.")
+                        surface.PlaySound("dota/ui_deny_cooldown.ogg")
+                        return
+                    end
+                    net.Start("Equip_SellWeapon")
+                        net.WriteString(class)
+                    net.SendToServer()
+                    return
+                end
+
+                -- Обычный режим: переключение на оружие
+                -- Обычный режим: переключение на оружие
+                if isBase or ply:GetActiveWeapon() ~= wep then
+                    RunConsoleCommand("use", class)
+                end
+            end
+        end
+    end
+
+    -- Секция EQUIPMENT
+    local eqHeader = invScroll:Add("DLabel")
+    eqHeader:Dock(TOP)
+    eqHeader:SetTall(24)
+    eqHeader:DockMargin(0, 12, 0, 4)
+    eqHeader:SetText("EQUIPMENT")
+    eqHeader:SetFont("Equip_Label")
+    eqHeader:SetTextColor(THEME.title)
+
+    for _, classname in ipairs(EquipmentData.inventory or {}) do
+        local def = EQUIPMENT.Definitions[classname]
+        if not def then continue end
+        local rarityColor = RARITY[def.rarity or "common"] or RARITY.common
+        local isNeutral  = (def.neutral == true)
+        -- Продажа разрешена ВСЕМ, но у нейтральных в SellMode показываем «Discard» вместо цены
+        local canSell    = true
+
+        local row = invScroll:Add("DButton")
+        row:Dock(TOP)
+        row:DockMargin(0, 0, 0, 2)
+        row:SetTall(32)
+        row:SetText("")
+
+        row.Paint = function(self, w2, h2)
+            local bg
+            if SellMode and canSell and self:IsHovered() then
+                bg = Color(80, 40, 40, 240)
+            elseif SellMode and not canSell then
+                bg = Color(35, 35, 40, 230)
+            else
+                bg = self:IsHovered() and Color(40, 45, 50, 240) or Color(20, 24, 28, 230)
+            end
+            draw.RoundedBox(2, 0, 0, w2, h2, bg)
+            surface.SetDrawColor(
+                SellMode and canSell and Color(180, 60, 60) or
+                (SellMode and not canSell and Color(90, 90, 90) or rarityColor.r),
+                rarityColor.g, rarityColor.b, 200
+            )
+            surface.DrawOutlinedRect(0, 0, w2, h2, 1)
+
+            local iconSize = h2 - 6
+            local iconX = 4
+            local iconY = (h2 - iconSize) / 2
+
+            draw.RoundedBox(2, iconX - 1, iconY - 1, iconSize + 2, iconSize + 2, Color(0, 0, 0, 200))
+            surface.SetDrawColor(rarityColor.r, rarityColor.g, rarityColor.b, 220)
+            surface.DrawOutlinedRect(iconX - 1, iconY - 1, iconSize + 2, iconSize + 2, 1)
+
+            DrawEquipVisual(iconX + iconSize / 2, iconY + iconSize / 2,
+                iconSize - 2, classname, def, rarityColor)
+
+            local textLeft = iconX + iconSize + 6
+            draw.SimpleText(def.name, "Equip_Item",
+                textLeft, h2 / 2, rarityColor,
+                TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            draw.SimpleText(def.slot, "Equip_Small",
+                w2 - 8, h2 / 2, THEME.dim,
+                TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+
+            if SellMode then
+                if def.no_sell then
+                    draw.SimpleText("CANNOT SELL", "Equip_Small",
+                        w2 - 8, 6, Color(220, 100, 100),
+                        TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP)
+                elseif isNeutral then
+                    draw.SimpleText("DISCARD (0g)", "Equip_Small",
+                        w2 - 8, 6, Color(180, 180, 100),
+                        TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP)
+                else
+                    local sellPrice = GetEquipmentSellPrice(classname)
+                    draw.SimpleText("+" .. sellPrice .. "g", "Equip_Small",
+                        w2 - 8, 6, THEME.gold,
+                        TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP)
+                end
+            end
+        end
+
+        row.DoClick = function()
+            if SellMode then
+                if def.no_sell then
+                    chat.AddText(Color(220, 100, 100), "[Dota] This item cannot be sold.")
+                    surface.PlaySound("dota/ui_deny_cooldown.ogg")
+                    return
+                end
+                net.Start("Equip_SellEquipment")
+                    net.WriteString(classname)
+                net.SendToServer()
+            else
+                net.Start("Equip_RequestEquip")
+                    net.WriteString(classname)
+                net.SendToServer()
+            end
+        end
+    end
+
+    -- =========================================================
+    -- АКТИВНЫЙ ПРЕДМЕТ
+    -- =========================================================
+    local actives = EQUIPMENT.GetActiveItems and EQUIPMENT.GetActiveItems(EquipmentData.equipped) or {}
+    if #actives > 0 then
+        local actHeader = invScroll:Add("DLabel")
+        actHeader:Dock(TOP)
+        actHeader:SetTall(24)
+        actHeader:DockMargin(0, 12, 0, 4)
+        actHeader:SetText("ACTIVE ITEM")
+        actHeader:SetFont("Equip_Label")
+        actHeader:SetTextColor(THEME.title)
+
+        for _, item in ipairs(actives) do
+            local def = item.def
+            local isSelected = (EquipmentData.activeSlot == item.slot)
+            local rarityColor = RARITY[def.rarity or "common"] or RARITY.common
+
+            local row = invScroll:Add("DButton")
+            row:Dock(TOP)
+            row:DockMargin(0, 0, 0, 2)
+            row:SetTall(32)
+            row:SetText("")
+
+            row.Paint = function(self, w2, h2)
+                local bg = isSelected and Color(60, 100, 60, 240)
+                    or (self:IsHovered() and Color(40, 45, 50, 240) or Color(20, 24, 28, 230))
+                draw.RoundedBox(2, 0, 0, w2, h2, bg)
+                surface.SetDrawColor(rarityColor.r, rarityColor.g, rarityColor.b, 200)
+                surface.DrawOutlinedRect(0, 0, w2, h2, 1)
+
+                local iconSize = h2 - 6
+                local iconX = 4
+                local iconY = (h2 - iconSize) / 2
+
+                draw.RoundedBox(2, iconX - 1, iconY - 1, iconSize + 2, iconSize + 2, Color(0, 0, 0, 200))
+                surface.SetDrawColor(rarityColor.r, rarityColor.g, rarityColor.b, 220)
+                surface.DrawOutlinedRect(iconX - 1, iconY - 1, iconSize + 2, iconSize + 2, 1)
+
+                DrawEquipVisual(iconX + iconSize / 2, iconY + iconSize / 2,
+                    iconSize - 2, item.class, def, rarityColor)
+
+                local textLeft = iconX + iconSize + 6
+                draw.SimpleText(def.name, "Equip_Item",
+                    textLeft, h2 / 2,
+                    isSelected and Color(200, 255, 200) or rarityColor,
+                    TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                draw.SimpleText(isSelected and "● selected" or "select",
+                    "Equip_Small", w2 - 8, h2 / 2, THEME.dim,
+                    TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+            end
+
+            row.DoClick = function()
+                net.Start("Equip_RequestSetActive")
+                    net.WriteString(isSelected and "" or item.slot)
+                net.SendToServer()
+            end
+        end
+    end
+
+    -- =========================================================
+    -- КОЛОНКИ
+    -- =========================================================
+    local slotW      = 160
+    local slotH      = 52
+    local slotGap    = 4
+    local edgeGap    = 6
+    local columnGap  = 16
+
+    local leftSlotsX  = margin + invW + columnGap
+    local rightSlotsX = w - margin - slotW
+
+    local centerX = leftSlotsX + slotW + edgeGap
+    local centerW = rightSlotsX - edgeGap - centerX
+    local centerH = contentH
+
+    local modelPanel = vgui.Create("DModelPanel", f)
+    modelPanel:SetPos(centerX/1.75, topOffset-210)
+    modelPanel:SetSize(centerW*1.75, centerH*1.75)
+    if IsValid(ply) then modelPanel:SetModel(ply:GetModel()) end
+
+    function modelPanel:LayoutEntity(ent)
+        local t = CurTime()
+        ent:SetAngles(Angle(0, math.sin(t * 0.5) * 30, 0))
+        local seq = ent:LookupSequence("Idle_all_01")
+        if seq < 0 then seq = ent:LookupSequence("idle_all_01") end
+        if seq < 0 then seq = ent:LookupSequence("Idle") end
+        if seq < 0 then seq = ent:LookupSequence("idle") end
+        if seq >= 0 then ent:SetSequence(seq) end
+    end
+
+    modelPanel:SetFOV(40)
+    do
+        local ent = modelPanel.Entity
+        if IsValid(ent) then
+            local mn, mx = ent:GetRenderBounds()
+            local size = math.max(mn:Distance(mx), 1)
+            modelPanel:SetCamPos(Vector(size * 1.6, 0, size * 0.55))
+            modelPanel:SetLookAt(Vector(0, 0, size * 0.5))
+        end
+    end
+
+    local function LayoutColumn(slotIds, colX)
+        local totalH = #slotIds * slotH + (#slotIds - 1) * slotGap
+        local startY = topOffset + (centerH - totalH) / 2
+        for i, slotId in ipairs(slotIds) do
+            local y = startY + (i - 1) * (slotH + slotGap)
+            BuildSlotButton(f, slotId, colX, y, slotW, slotH)
+        end
+    end
+
+    LayoutColumn(EQUIPMENT.LeftSlots,  leftSlotsX)
+    LayoutColumn(EQUIPMENT.RightSlots, rightSlotsX)
+
+    -- =========================================================
+    -- СВОДКА БАФФОВ (без изменений)
+    -- =========================================================
+    local buffsPanel = vgui.Create("DPanel", f)
+    buffsPanel:SetPos(margin, h - bottomOffset + 5)
+    buffsPanel:SetSize(w - margin * 2, 64)
+    buffsPanel.Paint = function(_, w2, h2)
+        DrawPanelFrame(2, 2, w2 - 4, h2 - 4)
+        local b = EquipmentData.buffs or {}
+        local dmgNet = (b.damage or 0) - (b.damage_pen or 0)
+
+        local parts1 = {}
+        if (b.health or 0) ~= 0 then parts1[#parts1+1] = "+" .. b.health .. " HP" end
+        if (b.armor  or 0) ~= 0 then parts1[#parts1+1] = "+" .. b.armor  .. " Armor" end
+        if (b.mana   or 0) ~= 0 then parts1[#parts1+1] = "+" .. b.mana   .. " Mana" end
+        if dmgNet    ~= 0 then
+            parts1[#parts1+1] = (dmgNet > 0 and "+" or "") .. dmgNet .. " Damage"
+        end
+        if (b.speed  or 0) ~= 0 then parts1[#parts1+1] = "+" .. b.speed  .. "% Speed" end
+
+        local line1 = #parts1 > 0 and table.concat(parts1, "   ") or "No bonuses."
+
+        local parts2 = {}
+        if (b.regen or 0) > 0 then parts2[#parts2+1] = string.format("Regen +%.1f%%/s", b.regen * 100) end
+        if (b.regen_flat or 0) > 0 then parts2[#parts2+1] = string.format("+%d HP/s", b.regen_flat) end
+        if (b.armor_regen or 0) > 0 then parts2[#parts2+1] = string.format("+%d Armor/s", b.armor_regen) end
+        if (b.mana_regen or 0) > 0 then parts2[#parts2+1] = string.format("Mana +%.1f/s", b.mana_regen) end
+		        if (b.evasion or 0) > 0 then
+            parts2[#parts2+1] = string.format("Evasion %.0f%%", b.evasion)
+        end
+        if (b.true_strike or 0) > 0 then
+            parts2[#parts2+1] = string.format("True Strike %.0f%%", b.true_strike * 100)
+        end
+        if (b.block_chance or 0) > 0 and (b.block_flat or 0) > 0 then
+            parts2[#parts2+1] = string.format("Block %d%% / -%d dmg",
+                math.floor((b.block_chance or 0) * 100 + 0.5), b.block_flat)
+        end
+        if (b.lifesteal or 0) > 0 then parts2[#parts2+1] = string.format("Lifesteal %.0f%%", b.lifesteal * 100) end
+        if (b.spell_lifesteal or 0) > 0 then parts2[#parts2+1] = string.format("Spell Lifesteal %.0f%%", b.spell_lifesteal * 100) end
+        if (b.crit_chance or 0) > 0 and (b.crit_multi or 1) > 1 then
+            parts2[#parts2+1] = string.format("Crit %.0f%% / x%.2f", b.crit_chance * 100, b.crit_multi)
+        end
+        if (b.bash_chance or 0) > 0 then parts2[#parts2+1] = string.format("Bash %.0f%%", b.bash_chance * 100) end
+        if (b.radiance_dmg or 0) > 0 then parts2[#parts2+1] = string.format("Radiance %d/s", b.radiance_dmg) end
+        if (b.mana_burn or 0) > 0 then parts2[#parts2+1] = string.format("Mana Burn %d", b.mana_burn) end
+        if (b.gold_per_sec or 0) > 0 then parts2[#parts2+1] = string.format("+%dg/s", b.gold_per_sec) end
+        if (b.tp_cd_reduce or 0) > 0 then parts2[#parts2+1] = string.format("TP CD -%ds", b.tp_cd_reduce) end
+        if (b.creep_bonus or 0) > 0 then parts2[#parts2+1] = string.format("+%d vs Creeps", b.creep_bonus) end
+        if (b.armlet_hp_drain or 0) > 0 then
+            parts2[#parts2+1] = string.format("Unholy Rage: -%d HP/s, +%d dmg, +%d%% spd",
+                b.armlet_hp_drain, b.armlet_potential_dmg or 0, b.armlet_potential_speed or 0)
+        end
+
+        local line2 = #parts2 > 0 and table.concat(parts2, "   ") or ""
+
+        draw.SimpleText(line1, "Equip_Label", w2 / 2, 14, THEME.title,
+            TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        if line2 ~= "" then
+            draw.SimpleText(line2, "Equip_Small", w2 / 2, 40, THEME.dim,
+                TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        end
+    end
+end
+
+-- =========================================================
+-- ОТКРЫТИЕ
+-- =========================================================
+function OpenEquipment()
+    if IsValid(EquipmentFrame) then return end
+
+    local f = vgui.Create("DFrame")
+    EquipmentFrame = f
+    f:SetSize(math.min(1150, ScrW() * 0.94), math.min(780, ScrH() * 0.94))
+    f:Center()
+    f:SetTitle("")
+    f:ShowCloseButton(false)
+    f:MakePopup()
+
+    f.Paint = function(_, w, h)
+        draw.RoundedBox(0, 0, 0, w, h, Color(10, 12, 14, 245))
+        surface.SetDrawColor(THEME.frameOuter)
+        surface.DrawOutlinedRect(0, 0, w, h, 2)
+        draw.SimpleTextOutlined(
+            "EQUIPMENT", "Equip_Title",
+            w / 2, 12, THEME.title,
+            TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP,
+            1, Color(0, 0, 0, 255)
+        )
+        surface.SetDrawColor(THEME.cornerTop)
+        surface.DrawRect(20, 46, w - 40, 1)
+    end
+
+    f.OnRemove = function()
+        if EquipmentFrame == f then EquipmentFrame = nil end
+    end
+
+    f.OnKeyCodePressed = function(self, key)
+        local equipKey = GetEquipKey()
+        if key == equipKey then
+            if CurTime() < (BOOK_DOTA._nextEquipToggle or 0) then return true end
+            BOOK_DOTA._nextEquipToggle = CurTime() + 0.2
+            self:Remove()
+            return true
+        end
+        if key == KEY_ESCAPE then
+            self:Remove()
+            return true
+        end
+    end
+
+    -- СНАЧАЛА создаем контент (панели, модель, слоты)
+    BuildContent(f)
+
+    -- ЗАТЕМ создаем крестик, чтобы он был ПОВЕРХ всех остальных элементов
+    local close = vgui.Create("DButton", f)
+    close:SetSize(30, 30)
+    close:SetPos(f:GetWide() - 38, 8)
+    close:SetText("")
+    close.Paint = function(self, w, h)
+        draw.RoundedBox(2, 0, 0, w, h, self:IsHovered() and Color(140, 50, 50, 240) or Color(60, 30, 35, 230))
+        surface.SetDrawColor(THEME.frameOuter)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+        draw.SimpleText("X", "DermaDefaultBold", w / 2, h / 2, THEME.value, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+    end
+    close.DoClick = function() 
+        f:Remove() 
+        surface.PlaySound("dota/Ui_buttonclick.ogg")
+    end
+    
+    -- Выводим крестик на передний план
+    close:MoveToFront()
+end
+-- =========================================================
+-- СЕТЬ
+-- =========================================================
+net.Receive("Equip_SyncFull", function()
+    local data = net.ReadTable()
+    if not data then return end
+    EquipmentData.inventory   = data.inventory  or {}
+    EquipmentData.equipped    = data.equipped   or {}
+    EquipmentData.buffs       = data.buffs      or {}
+	-- Экспортируем для HUD (мана, золото)
+BOOK_DOTA.EquipData = EquipmentData
+    EquipmentData.activeSlot  = data.activeSlot or ""
+    EquipmentData.activeCdEnd = data.activeCdEnd or 0
+    EquipmentData.gold        = data.gold or 0
+
+    if IsValid(EquipmentFrame) then
+        EquipmentFrame:Remove()
+        EquipmentFrame = nil
+        OpenEquipment()
+    end
+end)
+
+net.Receive("Equip_SellResult", function()
+    local success = net.ReadBool()
+    local message = net.ReadString()
+    if message and message ~= "" then
+        chat.AddText(success and Color(120, 220, 120) or Color(220, 100, 100), "[Dota] " .. message)
+    end
+    if success then
+        surface.PlaySound("dota/ui_buy.ogg")
+    else
+        surface.PlaySound("dota/ui_deny_cooldown.ogg")
+    end
+end)
+
+local function ToggleEquipment()
+    if IsValid(EquipmentFrame) then
+        EquipmentFrame:Remove()
+        SellMode = false
+        return
+    end
+    if IsValid(_G.BookDotaShopFrame) then return end
+    if IsValid(_G._BookDotaInfoFrame) then return end
+    OpenEquipment()
+end
+
+hook.Add("PlayerButtonDown", "Equip_OpenInventory", function(ply, button)
+    if ply ~= LocalPlayer() then return end
+    if button ~= GetEquipKey() then return end
+
+    local focus = vgui.GetKeyboardFocus()
+    if vgui.CursorVisible() and IsValid(focus) and focus ~= EquipmentFrame then
+        if not IsValid(EquipmentFrame) then return end
+    end
+
+    if CurTime() < (BOOK_DOTA._nextEquipToggle or 0) then return end
+    BOOK_DOTA._nextEquipToggle = CurTime() + 0.2
+    ToggleEquipment()
+end)
+
+concommand.Add("dota_equipment", function() ToggleEquipment() end)
+
+hook.Add("ShutDown", "Equip_Cleanup", function()
+    if IsValid(EquipmentFrame) then EquipmentFrame:Remove() end
+end)
+
+-- =========================================================
+-- HUD: активный предмет
+-- =========================================================
+local function GetActiveKeyName()
+    local cv = GetConVar("bookdota_bind_active")
+    if not cv then return "R" end
+    local code = tonumber(cv:GetString())
+    if not code then return "R" end
+    local name = input.GetKeyName(code)
+    if not name or name == "" then return "R" end
+    return string.upper(name)
+end
+
+local function GetBindKeyName(cvarName, fallback)
+    local cv = GetConVar(cvarName)
+    if not cv then return fallback or "?" end
+    local code = tonumber(cv:GetString())
+    if not code then return fallback or "?" end
+    local name = input.GetKeyName(code)
+    if not name or name == "" then return fallback or "?" end
+    return string.upper(name)
+end
+
+hook.Add("HUDPaint", "BookDota_ActiveItemHUD", function()
+    local ply = LocalPlayer()
+    if not IsValid(ply) or not ply:Alive() then return end
+    if ply:GetNWBool("InLobby", false) then return end
+    local t = ply:Team()
+    if t ~= 2 and t ~= 3 then return end
+
+    local BOX = 64
+    local TP_BX = 20 + 270 + 16 + 96 + 16
+    local TP_BY = ScrH() - 20 - 96 + (96 - BOX) / 2
+    local MANA_GAP = 40
+
+    local ax = TP_BX + BOX + MANA_GAP
+    local ay = TP_BY
+    local cx = ax + BOX / 2
+    local cy = ay + BOX / 2
+
+    local slot = EquipmentData.activeSlot or ""
+    local classname = (slot ~= "") and EquipmentData.equipped[slot] or nil
+    local def = classname and EQUIPMENT.Definitions[classname] or nil
+    local active = def and def.active or nil
+
+    local teamCol = t == 2 and Color(200, 40, 40) or Color(60, 200, 80)
+    local bgCol = Color(12, 14, 16, 240)
+    local frameCol = Color(45, 50, 55, 255)
+
+    draw.RoundedBox(4, ax - 3, ay - 3, BOX + 6, BOX + 6, Color(0, 0, 0, 180))
+    draw.RoundedBox(3, ax - 1, ay - 1, BOX + 2, BOX + 2, frameCol)
+    draw.RoundedBox(2, ax, ay, BOX, BOX, bgCol)
+    surface.SetDrawColor(teamCol)
+    surface.DrawRect(ax, ay, BOX, 2)
+
+    -- =====================================================
+    -- Подсказки биндов переключения под квадратом:
+    -- [ Z ]   [ X ]
+    -- =====================================================
+    local NAV_BOX = 24
+    local NAV_GAP = 6
+    local navTotalW = NAV_BOX * 2 + NAV_GAP
+    local navBaseX  = ax + (BOX - navTotalW) / 2
+    local navY      = ay + BOX + 4
+
+    local prevKey = GetBindKeyName("bookdota_bind_active_prev", "Z")
+    local nextKey = GetBindKeyName("bookdota_bind_active_next", "X")
+
+    local function DrawNavBox(nx, label)
+        -- тень + рамка в стиле остальных HUD-боксов
+        draw.RoundedBox(3, nx - 2, navY - 2, NAV_BOX + 4, NAV_BOX + 4, Color(0, 0, 0, 160))
+        draw.RoundedBox(2, nx - 1, navY - 1, NAV_BOX + 2, NAV_BOX + 2, frameCol)
+        draw.RoundedBox(1, nx,     navY,     NAV_BOX,     NAV_BOX,     bgCol)
+
+        -- цветная полоска команды сверху
+        surface.SetDrawColor(teamCol.r, teamCol.g, teamCol.b, 200)
+        surface.DrawRect(nx, navY, NAV_BOX, 2)
+
+        draw.SimpleTextOutlined(
+            label,
+            "BookDota_ActiveNavKey",
+            nx + NAV_BOX / 2, navY + NAV_BOX / 2,
+            teamCol,
+            TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER,
+            1, Color(0, 0, 0, 220)
+        )
+    end
+
+    DrawNavBox(navBaseX,                       prevKey)
+    DrawNavBox(navBaseX + NAV_BOX + NAV_GAP,   nextKey)
+
+    local keyName = GetActiveKeyName()
+
+    if not active then
+        draw.SimpleTextOutlined("—", "BookDota_ActiveNum", cx, cy - 4,
+            Color(100, 100, 100, 200), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, Color(0, 0, 0, 200))
+        draw.SimpleTextOutlined(keyName, "BookDota_ActiveSmall", cx, ay + BOX - 12,
+            Color(90, 90, 90, 200), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, Color(0, 0, 0, 200))
+        return
+    end
+
+    local now = CurTime()
+    local left = math.max(0, (EquipmentData.activeCdEnd or 0) - now)
+    local manaCost = active.mana_cost or 0
+
+    if manaCost > 0 then
+        local currentMana = ply:GetAmmoCount("book_mana")
+        local hasMana = currentMana >= manaCost
+        local manaCol = hasMana and Color(100, 200, 255, 240) or Color(255, 80, 80, 240)
+        draw.SimpleTextOutlined(manaCost, "BookDota_ActiveSmall", ax + BOX - 4, ay + 4,
+            manaCol, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP, 1, Color(0, 0, 0, 200))
+    end
+
+    if left > 0 then
+        DrawEquipVisual(cx, cy - 4, BOX * 0.55, classname, def, Color(120, 120, 130, 120))
+        draw.RoundedBox(2, ax, ay, BOX, BOX, Color(0, 0, 0, 120))
+        local text = left >= 60
+            and string.format("%d:%02d", math.floor(left/60), math.floor(left%60))
+            or tostring(math.ceil(left))
+        draw.SimpleTextOutlined(text, "BookDota_ActiveNum", cx, cy,
+            Color(255, 255, 255, 240), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, Color(0, 0, 0, 255))
+        draw.SimpleTextOutlined("COOLDOWN", "BookDota_ActiveSmall", cx, ay + 8,
+            Color(180, 180, 190, 220), TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, Color(0, 0, 0, 220))
+else
+    local rarityCol = RARITY[def.rarity or "common"] or RARITY.common
+
+    DrawEquipVisual(cx, cy - 4, BOX * 0.55, classname, def, rarityCol)
+
+    local bottomText = keyName
+    local bottomColor = teamCol
+
+    -- SABATONS OF MORDIGGIAN
+    if active.sabatons_toggle then
+        local isSabatonsActive = ply:GetNWBool(
+            "BookDota_SabatonsActive",
+            false
+        )
+
+        if isSabatonsActive then
+            bottomText = "UNHOLY RAGE"
+            bottomColor = Color(255, 80, 60)
+        else
+            bottomText = "INACTIVE"
+            bottomColor = Color(150, 150, 150)
+        end
+    end
+
+    draw.SimpleTextOutlined(
+        bottomText,
+        "BookDota_ActiveSmall",
+        cx,
+        ay + BOX - 12,
+        bottomColor,
+        TEXT_ALIGN_CENTER,
+        TEXT_ALIGN_CENTER,
+        1,
+        Color(0, 0, 0, 200)
+    )
+end
+end)
+
+net.Receive("Equip_ApplyPush", function()
+    local vel = net.ReadVector()
+    print("[Push client] GOT vel =", tostring(vel))
+end)
+
+hook.Add("Think", "Equip_RadianceFX", function()
+    for _, ply in ipairs(player.GetAll()) do
+        if not IsValid(ply) or not ply.Equipped then continue end
+        local hasRadiance = false
+        for _, c in pairs(ply.Equipped) do
+            local d = EQUIPMENT.Definitions[c]
+            if d and d.radiance then hasRadiance = true break end
+        end
+        if not hasRadiance then continue end
+
+        local emitter = ParticleEmitter(ply:GetPos())
+        if emitter then
+            local p = emitter:Add("particle/fire", ply:GetPos() + VectorRand() * 200 + Vector(0,0,20))
+            if p then
+                p:SetDieTime(0.8)
+                p:SetStartSize(20)
+                p:SetEndSize(1)
+                p:SetStartAlpha(120)
+                p:SetEndAlpha(0)
+                p:SetColor(255, 100, 30)
+                p:SetVelocity(VectorRand() * 20 + Vector(0,0,10))
+            end
+            emitter:Finish()
+        end
+    end
+end)
+
+hook.Add("CreateMove", "Equip_StunBlockMove", function(cmd)
+    local ply = LocalPlayer()
+    if not IsValid(ply) then return end
+    if not ply:GetNWBool("BookDota_Stunned", false) then return end
+    cmd:RemoveKey(IN_FORWARD) cmd:RemoveKey(IN_BACK)
+    cmd:RemoveKey(IN_MOVELEFT) cmd:RemoveKey(IN_MOVERIGHT)
+    cmd:RemoveKey(IN_JUMP) cmd:RemoveKey(IN_DUCK)
+    cmd:RemoveKey(IN_ATTACK) cmd:RemoveKey(IN_ATTACK2)
+end)
+
+hook.Add("Think", "Equip_ShadowBladeVisual", function()
+    local ply = LocalPlayer()
+    if not IsValid(ply) then return end
+    if not ply:GetNWBool("BookDota_ShadowBlade", false) then return end
+    local vm = ply:GetViewModel()
+    if IsValid(vm) then vm:SetColor(Color(255, 255, 255, 80)) end
+end)
+
+hook.Add("PostDrawViewModel", "Equip_ShadowBladeVMReset", function(vm, ply, weapon)
+    if not IsValid(ply) then return end
+    if not ply:GetNWBool("BookDota_ShadowBlade", false) then
+        if IsValid(vm) then vm:SetColor(Color(255, 255, 255, 255)) end
+    end
+end)
+
+timer.Create("Equip_GoldRefresh", 0.5, 0, function()
+    if not IsValid(EquipmentFrame) then return end
+    net.Start("Equip_RequestGold")
+    net.SendToServer()
+end)
+
+net.Receive("Equip_SyncGold", function()
+    EquipmentData.gold = net.ReadUInt(16)
+    if IsValid(EquipmentFrame) then
+        EquipmentFrame:Remove()
+        EquipmentFrame = nil
+        OpenEquipment()
+    end
+end)
+
+
+-- =========================================================
+-- SILENCE HUD: показываем «SILENCED», пока висит Orchid/Bloodthorn
+-- =========================================================
+hook.Add("HUDPaint", "BookDota_SilenceHUD", function()
+    local ply = LocalPlayer()
+    if not IsValid(ply) or not ply:Alive() then return end
+
+    local wep = ply:GetActiveWeapon()
+    if not IsValid(wep) or wep.Base ~= "weapon_book_base" then return end
+
+    -- Читаем время окончания тишины с сервера
+    local endTime = ply:GetNWFloat("BookDota_SilenceEnd", 0)
+
+    -- Если сейчас меньше endTime — тишина активна
+    if CurTime() >= endTime then return end
+
+    local left = endTime - CurTime()  -- сколько секунд осталось
+
+    -- Рисуем плашку
+    local w, h = 260, 46
+    local x = ScrW() / 2 - w / 2
+    local y = ScrH() * 0.62
+
+    draw.RoundedBox(4, x, y, w, h, Color(60, 10, 10, 220))
+    surface.SetDrawColor(200, 40, 40, 240)
+    surface.DrawOutlinedRect(x, y, w, h, 2)
+
+    draw.SimpleTextOutlined(
+        string.format("SILENCED  %.1fs", left),
+        "Equip_Title",
+        x + w / 2, y + h / 2,
+        Color(255, 120, 120),
+        TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER,
+        1, Color(0, 0, 0, 220)
+    )
+end)
