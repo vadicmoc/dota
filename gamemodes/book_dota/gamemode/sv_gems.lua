@@ -1,0 +1,504 @@
+-- =========================================================
+-- LOTB GEM / SOCKET SYSTEM
+-- Persistent per-player gems and per-item sockets.
+-- =========================================================
+LOTB_GEMS = LOTB_GEMS or {}
+
+local G = LOTB_GEMS
+local DATA_DIR = "book_dota/gems"
+local DATA_PREFIX = DATA_DIR .. "/"
+local SAVE_DELAY = 2
+
+G.Rarities = {
+    common = { name = "Common", color = Color(170, 170, 170), weight = 70 },
+    rare   = { name = "Rare",   color = Color(70, 145, 255),  weight = 25 },
+    epic   = { name = "Epic",   color = Color(190, 80, 255),  weight = 5  },
+}
+
+G.Colors = {
+    red    = { name = "Red",    stat = "damage", values = { common = 2,  rare = 5,  epic = 10 }, color = Color(235, 65, 65) },
+    blue   = { name = "Blue",   stat = "armor",  values = { common = 5,  rare = 12, epic = 25 }, color = Color(75, 145, 255) },
+    green  = { name = "Green",  stat = "health", values = { common = 10, rare = 25, epic = 50 }, color = Color(75, 205, 105) },
+    yellow = { name = "Yellow", stat = "speed",  values = { common = 2,  rare = 5,  epic = 10 }, color = Color(245, 205, 65) },
+}
+
+util.AddNetworkString("LOTB_Gems_Sync")
+util.AddNetworkString("LOTB_Gems_RequestSync")
+util.AddNetworkString("LOTB_Gems_Insert")
+
+local function GetSteamKey(ply)
+    if not IsValid(ply) or ply:IsBot() then return nil end
+    local sid = ply:SteamID64()
+    if not sid or sid == "" or sid == "0" then return nil end
+    return sid
+end
+
+local function SavePlayer(ply)
+    local sid = GetSteamKey(ply)
+    if not sid or not ply.LOTBGemData then return end
+    if not file.IsDir("book_dota", "DATA") then file.CreateDir("book_dota") end
+    if not file.IsDir(DATA_DIR, "DATA") then file.CreateDir(DATA_DIR) end
+    file.Write(DATA_PREFIX .. sid .. ".json", util.TableToJSON(ply.LOTBGemData, true) or "{}")
+end
+
+local function QueueSave(ply)
+    if not IsValid(ply) then return end
+    local sid = GetSteamKey(ply)
+    if not sid then return end
+    timer.Create("LOTB_Gems_Save_" .. sid, SAVE_DELAY, 1, function()
+        if IsValid(ply) then SavePlayer(ply) end
+    end)
+end
+
+local function NewItemID(data)
+    data.nextItemID = (tonumber(data.nextItemID) or 0) + 1
+    return "item_" .. tostring(data.nextItemID)
+end
+
+local function NewGemID(data)
+    data.nextGemID = (tonumber(data.nextGemID) or 0) + 1
+    return "gem_" .. tostring(data.nextGemID)
+end
+
+local function LoadPlayer(ply)
+    if not IsValid(ply) then return end
+    local sid = GetSteamKey(ply)
+    if not sid then
+        ply.LOTBGemData = { nextItemID = 0, nextGemID = 0, gems = {}, items = {}, equipmentMap = { inventory = {}, equipped = {} }, weaponMap = {} }
+        return
+    end
+
+    if not file.IsDir(DATA_DIR, "DATA") then file.CreateDir(DATA_DIR) end
+    local path = DATA_PREFIX .. sid .. ".json"
+    local data = file.Exists(path, "DATA") and util.JSONToTable(file.Read(path, "DATA") or "") or nil
+    if not istable(data) then data = {} end
+
+    data.nextItemID = tonumber(data.nextItemID) or 0
+    data.nextGemID = tonumber(data.nextGemID) or 0
+    data.gems = istable(data.gems) and data.gems or {}
+    data.items = istable(data.items) and data.items or {}
+    data.equipmentMap = istable(data.equipmentMap) and data.equipmentMap or {}
+    data.equipmentMap.inventory = istable(data.equipmentMap.inventory) and data.equipmentMap.inventory or {}
+    data.equipmentMap.equipped = istable(data.equipmentMap.equipped) and data.equipmentMap.equipped or {}
+    data.weaponMap = istable(data.weaponMap) and data.weaponMap or {}
+    ply.LOTBGemData = data
+end
+
+local function EnsureData(ply)
+    if not IsValid(ply) then return nil end
+    if not ply.LOTBGemData then LoadPlayer(ply) end
+    return ply.LOTBGemData
+end
+
+local function CreateGem(data, color, rarity)
+    local def = G.Colors[color]
+    local rar = G.Rarities[rarity]
+    if not def or not rar then return nil end
+    return {
+        id = NewGemID(data),
+        color = color,
+        rarity = rarity,
+        name = rar.name .. " " .. def.name .. " Gem",
+    }
+end
+
+local function RandomGem(data)
+    local colors = { "red", "blue", "green", "yellow" }
+    local roll = math.random(1, 100)
+    local rarity = roll <= 70 and "common" or (roll <= 95 and "rare" or "epic")
+    return CreateGem(data, colors[math.random(#colors)], rarity)
+end
+
+local function GetGemValue(gem)
+    if not istable(gem) then return nil end
+    local color = G.Colors[gem.color]
+    if not color then return nil end
+    local rarity = G.Rarities[gem.rarity] and gem.rarity or "common"
+    return color.stat, color.values[rarity] or 0
+end
+
+local function GetSocketCount(price, excluded)
+    if excluded then return 0 end
+    return math.Clamp(math.floor(math.max(0, tonumber(price) or 0) / 100), 0, 10)
+end
+
+local function EquipmentPrice(classname, def)
+    local price = EQUIPMENT.ShopPrices and EQUIPMENT.ShopPrices[classname]
+    if not isnumber(price) or price <= 0 then
+        price = def and (def.price or def.Price or def.cost) or 100
+    end
+    return tonumber(price) or 100
+end
+
+local function IsEquipmentExcluded(def)
+    if not istable(def) then return true end
+    return def.consumable == true or def.temporary == true or def.oneUse == true
+        or def.one_use == true or def.consumable == true or def.subcategory == "Special"
+end
+
+local function EnsureEquipmentIDs(ply)
+    local data = EnsureData(ply)
+    if not data then return end
+    local map = data.equipmentMap
+
+    for i, classname in ipairs(ply.EquipInventory or {}) do
+        local entry = map.inventory[tostring(i)]
+        if not istable(entry) or entry.class ~= classname or not entry.id then
+            map.inventory[tostring(i)] = { class = classname, id = NewItemID(data) }
+        end
+    end
+    for key in pairs(map.inventory) do
+        local idx = tonumber(key)
+        if not idx or not (ply.EquipInventory or {})[idx] then map.inventory[key] = nil end
+    end
+
+    for slot, classname in pairs(ply.Equipped or {}) do
+        local entry = map.equipped[slot]
+        if not istable(entry) or entry.class ~= classname or not entry.id then
+            map.equipped[slot] = { class = classname, id = NewItemID(data) }
+        end
+    end
+    for slot in pairs(map.equipped) do
+        if not (ply.Equipped or {})[slot] then map.equipped[slot] = nil end
+    end
+end
+
+local function GetEquipmentRecord(ply, classname, id, location, slot)
+    local data = EnsureData(ply)
+    local def = EQUIPMENT.Definitions and EQUIPMENT.Definitions[classname]
+    if not def then return nil end
+    local price = EquipmentPrice(classname, def)
+    local excluded = IsEquipmentExcluded(def)
+    local sockets = GetSocketCount(price, excluded)
+    data.items[id] = data.items[id] or { gems = {} }
+    data.items[id].gems = istable(data.items[id].gems) and data.items[id].gems or {}
+    return {
+        id = id, class = classname, name = def.name or def.PrintName or classname,
+        kind = "equipment", location = location, slot = slot or "",
+        sockets = sockets, gems = data.items[id].gems, price = price,
+    }
+end
+
+local function WeaponPrice(classname, stored)
+    if BOOK_DOTA and BOOK_DOTA.GetWeaponPrice then
+        local p = BOOK_DOTA:GetWeaponPrice(classname)
+        if isnumber(p) and p > 0 then return p end
+    end
+    return (stored and tonumber(stored.Price)) or 100
+end
+
+local function GetWeaponRecords(ply, records)
+    local data = EnsureData(ply)
+    local byClass = {}
+    local weaponsList = ply:GetWeapons()
+    table.sort(weaponsList, function(a, b)
+        if a:GetClass() == b:GetClass() then return a:EntIndex() < b:EntIndex() end
+        return a:GetClass() < b:GetClass()
+    end)
+
+    for _, wep in ipairs(weaponsList) do
+        if not IsValid(wep) then continue end
+        local classname = wep:GetClass()
+        local stored = weapons.GetStored(classname)
+        if not stored then continue end
+        byClass[classname] = (byClass[classname] or 0) + 1
+        local ordinal = byClass[classname]
+        data.weaponMap[classname] = istable(data.weaponMap[classname]) and data.weaponMap[classname] or {}
+        local id = data.weaponMap[classname][tostring(ordinal)]
+        if not id then
+            id = NewItemID(data)
+            data.weaponMap[classname][tostring(ordinal)] = id
+        end
+
+        local special = string.lower(stored.SubCategory or "") == "special"
+        local price = WeaponPrice(classname, stored)
+        local sockets = GetSocketCount(price, special)
+        data.items[id] = data.items[id] or { gems = {} }
+        data.items[id].gems = istable(data.items[id].gems) and data.items[id].gems or {}
+        records[#records + 1] = {
+            id = id, class = classname, name = stored.PrintName or classname,
+            kind = "weapon", location = "weapon", slot = "",
+            sockets = sockets, gems = data.items[id].gems, price = price,
+        }
+    end
+end
+
+local function BuildRecords(ply)
+    local records = {}
+    EnsureEquipmentIDs(ply)
+    local map = ply.LOTBGemData.equipmentMap
+
+    for i, classname in ipairs(ply.EquipInventory or {}) do
+        local entry = map.inventory[tostring(i)]
+        local rec = GetEquipmentRecord(ply, classname, entry.id, "inventory")
+        if rec then records[#records + 1] = rec end
+    end
+    for slot, classname in pairs(ply.Equipped or {}) do
+        local entry = map.equipped[slot]
+        local rec = GetEquipmentRecord(ply, classname, entry.id, "equipped", slot)
+        if rec then records[#records + 1] = rec end
+    end
+
+    GetWeaponRecords(ply, records)
+    return records
+end
+
+local function SendSync(ply)
+    if not IsValid(ply) then return end
+    local data = EnsureData(ply)
+    if not data then return end
+    local records = BuildRecords(ply)
+    net.Start("LOTB_Gems_Sync")
+        net.WriteTable({ gems = data.gems, items = records })
+    net.Send(ply)
+    QueueSave(ply)
+end
+
+function G.GetBonusesForPlayer(ply)
+    local total = { health = 0, armor = 0, speed = 0, damage = 0 }
+    if not IsValid(ply) then return total end
+    local data = EnsureData(ply)
+    if not data then return total end
+
+    local records = BuildRecords(ply)
+    for _, record in ipairs(records) do
+        local active = record.kind == "weapon" or record.location == "equipped"
+        if not active then continue end
+        for _, gem in pairs(record.gems or {}) do
+            local stat, value = GetGemValue(gem)
+            if stat and total[stat] ~= nil then total[stat] = total[stat] + value end
+        end
+    end
+    return total
+end
+
+local function FindItemRecord(ply, itemID)
+    for _, record in ipairs(BuildRecords(ply)) do
+        if record.id == itemID then return record end
+    end
+    return nil
+end
+
+net.Receive("LOTB_Gems_RequestSync", function(_, ply)
+    if not IsValid(ply) then return end
+    SendSync(ply)
+end)
+
+net.Receive("LOTB_Gems_Insert", function(_, ply)
+    if not IsValid(ply) then return end
+    local itemID = net.ReadString()
+    local socket = net.ReadUInt(8)
+    local gemID = net.ReadString()
+    if itemID == "" or gemID == "" or socket < 1 then return end
+
+    local data = EnsureData(ply)
+    local record = FindItemRecord(ply, itemID)
+    if not record or socket > (record.sockets or 0) then return end
+
+    local ownedIndex
+    for i, gem in ipairs(data.gems) do
+        if istable(gem) and gem.id == gemID then ownedIndex = i break end
+    end
+    if not ownedIndex then return end
+
+    local itemData = data.items[itemID]
+    if not itemData then return end
+    itemData.gems = istable(itemData.gems) and itemData.gems or {}
+
+    -- Старый самоцвет уничтожается при замене.
+    itemData.gems[socket] = table.remove(data.gems, ownedIndex)
+
+    if EQUIPMENT and EQUIPMENT.ApplyBuffs then EQUIPMENT.ApplyBuffs(ply) end
+    SavePlayer(ply)
+    SendSync(ply)
+end)
+
+-- Keep socket IDs attached to individual equipment instances when moving
+-- between inventory and equipment slots.
+local oldGiveItem = EQUIPMENT.GiveItem
+if oldGiveItem then
+    EQUIPMENT.GiveItem = function(ply, classname, ...)
+        if IsValid(ply) then EnsureEquipmentIDs(ply) end
+        local before = IsValid(ply) and #(ply.EquipInventory or {}) or 0
+        local result = oldGiveItem(ply, classname, ...)
+        if result and IsValid(ply) then
+            local data = EnsureData(ply)
+            data.equipmentMap.inventory[tostring(before + 1)] = { class = classname, id = NewItemID(data) }
+            SendSync(ply)
+        end
+        return result
+    end
+end
+
+local oldEquip = EQUIPMENT.Equip
+if oldEquip then
+    EQUIPMENT.Equip = function(ply, classname, ...)
+        if not IsValid(ply) then return oldEquip(ply, classname, ...) end
+        EnsureEquipmentIDs(ply)
+        local idx
+        for i, c in ipairs(ply.EquipInventory or {}) do if c == classname then idx = i break end end
+        local slot = EQUIPMENT.Definitions[classname] and EQUIPMENT.Definitions[classname].slot
+        if slot == "ring" then slot = not ply.Equipped.ring1 and "ring1" or (not ply.Equipped.ring2 and "ring2" or "ring1") end
+        local oldUID = slot and ply.LOTBGemData.equipmentMap.equipped[slot]
+        local newUID = idx and ply.LOTBGemData.equipmentMap.inventory[tostring(idx)]
+        local result = oldEquip(ply, classname, ...)
+        if result and idx and newUID then
+            local map = ply.LOTBGemData.equipmentMap
+            for i = idx, #ply.EquipInventory + 1 do map.inventory[tostring(i)] = map.inventory[tostring(i + 1)] end
+            map.inventory[tostring(#ply.EquipInventory + 1)] = nil
+            if oldUID then
+                local newIndex = #ply.EquipInventory
+                map.inventory[tostring(newIndex)] = oldUID
+            end
+            local actualSlot
+            for s, c in pairs(ply.Equipped or {}) do
+                if c == classname and (not actualSlot or s == slot) then actualSlot = s end
+            end
+            if actualSlot then map.equipped[actualSlot] = newUID end
+            SendSync(ply)
+        end
+        return result
+    end
+end
+
+local oldUnequip = EQUIPMENT.Unequip
+if oldUnequip then
+    EQUIPMENT.Unequip = function(ply, slot, ...)
+        if not IsValid(ply) then return oldUnequip(ply, slot, ...) end
+        EnsureEquipmentIDs(ply)
+        local uid = ply.LOTBGemData.equipmentMap.equipped[slot]
+        local result = oldUnequip(ply, slot, ...)
+        if result and uid then
+            local map = ply.LOTBGemData.equipmentMap
+            map.equipped[slot] = nil
+            map.inventory[tostring(#ply.EquipInventory)] = uid
+            SendSync(ply)
+        end
+        return result
+    end
+end
+
+-- Preserve the equipment IDs while the existing death/respawn code moves
+-- all equipped items into EquipInventory and later restores EquipSnapshot.
+hook.Add("PlayerDeath", "LOTB_Gems_TrackEquipmentDeath", function(ply)
+    if not IsValid(ply) then return end
+    timer.Simple(0, function()
+        if not IsValid(ply) then return end
+        local data = EnsureData(ply)
+        local map = data.equipmentMap
+        for slot, snapshotClass in pairs(ply.EquipSnapshot or {}) do
+            local old = map.equipped[slot]
+            if old and old.class == snapshotClass then
+                for i = #ply.EquipInventory, 1, -1 do
+                    if ply.EquipInventory[i] == snapshotClass and not map.inventory[tostring(i)] then
+                        map.inventory[tostring(i)] = old
+                        break
+                    end
+                end
+            end
+        end
+        map.equipped = {}
+        EnsureEquipmentIDs(ply)
+        SavePlayer(ply)
+    end)
+end)
+
+local oldRestore = EQUIPMENT.RestoreEquipmentOnSpawn
+if oldRestore then
+    EQUIPMENT.RestoreEquipmentOnSpawn = function(ply, ...)
+        if not IsValid(ply) then return oldRestore(ply, ...) end
+        EnsureEquipmentIDs(ply)
+        local data = EnsureData(ply)
+        local restoreIDs = {}
+        for slot, classname in pairs(ply.EquipSnapshot or {}) do
+            for i, c in ipairs(ply.EquipInventory or {}) do
+                if c == classname then
+                    restoreIDs[slot] = data.equipmentMap.inventory[tostring(i)]
+                    break
+                end
+            end
+        end
+        local result = oldRestore(ply, ...)
+        for slot, uid in pairs(restoreIDs) do
+            if uid and ply.Equipped and ply.Equipped[slot] then
+                data.equipmentMap.equipped[slot] = uid
+                for i, c in ipairs(ply.EquipInventory or {}) do
+                    if c == uid.class then
+                        local entry = data.equipmentMap.inventory[tostring(i)]
+                        if entry and entry.id == uid.id then
+                            data.equipmentMap.inventory[tostring(i)] = nil
+                            break
+                        end
+                    end
+                end
+            end
+        end
+        EnsureEquipmentIDs(ply)
+        return result
+    end
+end
+
+-- Give the initial test set once per Steam account, not once per respawn.
+hook.Add("PlayerInitialSpawn", "LOTB_Gems_LoadAndGrantStarter", function(ply)
+    timer.Simple(1, function()
+        if not IsValid(ply) then return end
+        local data = EnsureData(ply)
+        if not data then return end
+        if not data.starterGranted then
+            for i = 1, 3 do
+                data.gems[#data.gems + 1] = RandomGem(data)
+            end
+            data.starterGranted = true
+            SavePlayer(ply)
+        end
+        EnsureEquipmentIDs(ply)
+        SendSync(ply)
+    end)
+end)
+
+hook.Add("PlayerSpawn", "LOTB_Gems_ReapplyStats", function(ply)
+    timer.Simple(0.6, function()
+        if not IsValid(ply) then return end
+        if EQUIPMENT and EQUIPMENT.ApplyBuffs then EQUIPMENT.ApplyBuffs(ply) end
+        SendSync(ply)
+    end)
+end)
+
+-- Weapon gem stats are active while the weapon remains in the player's inventory.
+-- Refresh only when the weapon inventory signature changes.
+timer.Create("LOTB_Gems_WeaponInventoryWatch", 0.5, 0, function()
+    for _, ply in ipairs(player.GetAll()) do
+        if not IsValid(ply) or not ply.LOTBGemData then continue end
+        local classes = {}
+        for _, wep in ipairs(ply:GetWeapons()) do
+            if IsValid(wep) then classes[#classes + 1] = wep:GetClass() end
+        end
+        table.sort(classes)
+        local signature = table.concat(classes, "|")
+        if signature ~= ply._LOTBGemWeaponSignature then
+            ply._LOTBGemWeaponSignature = signature
+            if EQUIPMENT and EQUIPMENT.ApplyBuffs then EQUIPMENT.ApplyBuffs(ply) end
+            SendSync(ply)
+        end
+    end
+end)
+
+hook.Add("PlayerDisconnected", "LOTB_Gems_SaveDisconnect", function(ply)
+    SavePlayer(ply)
+end)
+
+hook.Add("ShutDown", "LOTB_Gems_SaveShutdown", function()
+    for _, ply in ipairs(player.GetAll()) do SavePlayer(ply) end
+end)
+
+concommand.Add("lotb_gems_reset_starter", function(ply)
+    if IsValid(ply) and not ply:IsSuperAdmin() then return end
+    for _, target in ipairs(IsValid(ply) and { ply } or player.GetAll()) do
+        local data = EnsureData(target)
+        data.starterGranted = false
+        SavePlayer(target)
+        target:ChatPrint("[Gems] Starter gem grant reset. Reconnect to receive three gems.")
+    end
+end)
+
+print("[LOTB] Gem and socket system loaded.")
