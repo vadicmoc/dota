@@ -119,7 +119,7 @@ end
 
 local function GetSocketCount(price, excluded)
     if excluded then return 0 end
-    return math.Clamp(math.floor(math.max(0, tonumber(price) or 0) / 100), 0, 10)
+    return math.Clamp(math.floor(math.max(0, tonumber(price) or 0) / 100), 0, 255)
 end
 
 local function EquipmentPrice(classname, def)
