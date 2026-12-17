@@ -65,7 +65,7 @@ local function MakeLabel(parent, text, x, y, w, h, font, color)
     return lbl
 end
 
-local function OpenGemMenu()
+local function OpenGemMenu(skipRequest)
     if IsValid(GemFrame) then
         GemFrame:Remove()
         GemFrame = nil
@@ -237,7 +237,7 @@ local function OpenGemMenu()
     end
 
     RefreshRight()
-    RequestSync()
+    if not skipRequest then RequestSync() end
 end
 
 net.Receive("LOTB_Gems_Sync", function()
@@ -249,7 +249,7 @@ net.Receive("LOTB_Gems_Sync", function()
         GemFrame:Remove()
         GemFrame = nil
         SelectedItem = oldSelection
-        OpenGemMenu()
+        OpenGemMenu(true)
     end
 end)
 
