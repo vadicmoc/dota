@@ -335,28 +335,41 @@ if oldEquip then
     EQUIPMENT.Equip = function(ply, classname, ...)
         if not IsValid(ply) then return oldEquip(ply, classname, ...) end
         EnsureEquipmentIDs(ply)
+        local data = EnsureData(ply)
+        local map = data.equipmentMap
         local idx
-        for i, c in ipairs(ply.EquipInventory or {}) do if c == classname then idx = i break end end
-        local slot = EQUIPMENT.Definitions[classname] and EQUIPMENT.Definitions[classname].slot
-        if slot == "ring" then slot = not ply.Equipped.ring1 and "ring1" or (not ply.Equipped.ring2 and "ring2" or "ring1") end
-        local oldUID = slot and ply.LOTBGemData.equipmentMap.equipped[slot]
-        local newUID = idx and ply.LOTBGemData.equipmentMap.inventory[tostring(idx)]
-        local result = oldEquip(ply, classname, ...)
-        if result and idx and newUID then
-            local map = ply.LOTBGemData.equipmentMap
-            for i = idx, #ply.EquipInventory + 1 do map.inventory[tostring(i)] = map.inventory[tostring(i + 1)] end
-            map.inventory[tostring(#ply.EquipInventory + 1)] = nil
-            if oldUID then
-                local newIndex = #ply.EquipInventory
-                map.inventory[tostring(newIndex)] = oldUID
-            end
-            local actualSlot
-            for s, c in pairs(ply.Equipped or {}) do
-                if c == classname and (not actualSlot or s == slot) then actualSlot = s end
-            end
-            if actualSlot then map.equipped[actualSlot] = newUID end
-            SendSync(ply)
+        for i, c in ipairs(ply.EquipInventory or {}) do
+            if c == classname then idx = i break end
         end
+        local def = EQUIPMENT.Definitions[classname]
+        local slot = def and def.slot
+        if slot == "ring" then
+            slot = not ply.Equipped.ring1 and "ring1" or (not ply.Equipped.ring2 and "ring2" or "ring1")
+        end
+        if not idx or not slot or not EQUIPMENT.Slots[slot] then
+            return oldEquip(ply, classname, ...)
+        end
+
+        local previousMap = table.Copy(map)
+        local newEntry = map.inventory[tostring(idx)]
+        local oldEntry = map.equipped[slot]
+
+        -- Move records before the legacy function calls ApplyBuffs().
+        for i = idx, #ply.EquipInventory - 1 do
+            map.inventory[tostring(i)] = map.inventory[tostring(i + 1)]
+        end
+        map.inventory[tostring(#ply.EquipInventory)] = nil
+        if oldEntry then
+            map.inventory[tostring(#ply.EquipInventory)] = oldEntry
+        end
+        map.equipped[slot] = newEntry
+
+        local result = oldEquip(ply, classname, ...)
+        if not result then
+            data.equipmentMap = previousMap
+            return result
+        end
+        SendSync(ply)
         return result
     end
 end
@@ -366,14 +379,21 @@ if oldUnequip then
     EQUIPMENT.Unequip = function(ply, slot, ...)
         if not IsValid(ply) then return oldUnequip(ply, slot, ...) end
         EnsureEquipmentIDs(ply)
-        local uid = ply.LOTBGemData.equipmentMap.equipped[slot]
+        local data = EnsureData(ply)
+        local map = data.equipmentMap
+        local entry = map.equipped[slot]
+        if not entry then return oldUnequip(ply, slot, ...) end
+
+        local previousMap = table.Copy(map)
+        map.equipped[slot] = nil
+        map.inventory[tostring(#ply.EquipInventory + 1)] = entry
+
         local result = oldUnequip(ply, slot, ...)
-        if result and uid then
-            local map = ply.LOTBGemData.equipmentMap
-            map.equipped[slot] = nil
-            map.inventory[tostring(#ply.EquipInventory)] = uid
-            SendSync(ply)
+        if not result then
+            data.equipmentMap = previousMap
+            return result
         end
+        SendSync(ply)
         return result
     end
 end
@@ -448,6 +468,7 @@ if oldRestore then
         end
         map.inventory = rebuilt
         EnsureEquipmentIDs(ply)
+        if EQUIPMENT and EQUIPMENT.ApplyBuffs then EQUIPMENT.ApplyBuffs(ply) end
         SavePlayer(ply)
         return result
     end
