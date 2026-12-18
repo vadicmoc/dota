@@ -49,10 +49,10 @@ local COLOR_NAMES = {
 }
 
 local STAT_VALUES = {
-    red = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 },
-    blue = { common = 5, uncommon = 8, rare = 12, epic = 25, legendary = 50 },
-    green = { common = 10, uncommon = 15, rare = 25, epic = 50, legendary = 100 },
-    yellow = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 },
+    red = { common = 1, uncommon = 2, rare = 4, epic = 6, legendary = 8 },
+    blue = { common = 4, uncommon = 8, rare = 12, epic = 16, legendary = 20 },
+    green = { common = 4, uncommon = 8, rare = 12, epic = 16, legendary = 20 },
+    yellow = { common = 1, uncommon = 2, rare = 3, epic = 4, legendary = 5 },
 }
 
 local STAT_NAMES = {
