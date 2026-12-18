@@ -254,6 +254,74 @@ local function TryRegisterULX()
         { type = ULib.cmds.NumArg, hint = "amount" },
     })
 
+    -- Выдать игроку самоцветы заданного цвета, редкости и количества.
+    AddCommand("givegem", function(calling_ply, target, amount, rarity, color)
+        if not IsValid(target) or not target:IsPlayer() then
+            Tell(calling_ply, "Invalid target player.")
+            return
+        end
+
+        amount = math.floor(tonumber(amount) or 0)
+        rarity = string.lower(string.Trim(tostring(rarity or "")))
+        color = string.lower(string.Trim(tostring(color or "")))
+
+        if amount < 1 or amount > 1000 then
+            Tell(calling_ply, "Amount must be between 1 and 1000.")
+            return
+        end
+
+        local rarityAliases = {
+            common = "common",
+            uncommon = "uncommon",
+            rare = "rare",
+            epic = "epic",
+            legendary = "legendary",
+        }
+        rarity = rarityAliases[rarity]
+
+        local colorAliases = {
+            red = "red", ruby = "red",
+            blue = "blue", sapphire = "blue",
+            green = "green", emerald = "green",
+            yellow = "yellow", topaz = "yellow",
+            purple = "purple", amethyst = "purple",
+            orange = "orange", citrine = "orange",
+        }
+        color = colorAliases[color]
+
+        if not rarity then
+            Tell(calling_ply, "Invalid rarity. Use: common, uncommon, rare, epic or legendary.")
+            return
+        end
+        if not color then
+            Tell(calling_ply, "Invalid gem color. Use red, blue, green, yellow, purple or orange.")
+            return
+        end
+        if not LOTB_GEMS or not LOTB_GEMS.GiveGems then
+            Tell(calling_ply, "Gem system is not ready.")
+            return
+        end
+
+        local success, given = LOTB_GEMS.GiveGems(target, color, rarity, amount)
+        if not success then
+            Tell(calling_ply, "Could not give gems. Check the target and gem parameters.")
+            return
+        end
+
+        local colorName = (LOTB_GEMS.Colors[color] and LOTB_GEMS.Colors[color].name) or color
+        local rarityName = (LOTB_GEMS.Rarities[rarity] and LOTB_GEMS.Rarities[rarity].name) or rarity
+        local message = string.format("Gave %s %d %s %s gem(s).", target:Nick(), given, rarityName, colorName)
+        Tell(calling_ply, message)
+        if target ~= calling_ply then
+            Tell(target, string.format("You received %d %s %s gem(s) from an administrator.", given, rarityName, colorName))
+        end
+    end, "Gives a player gems with the specified amount, rarity and color.", {
+        { type = ULib.cmds.PlayerArg, hint = "player" },
+        { type = ULib.cmds.NumArg, hint = "amount" },
+        { type = ULib.cmds.StringArg, hint = "rarity" },
+        { type = ULib.cmds.StringArg, hint = "color" },
+    })
+
     -- Принудительно возродить игрока.
     AddCommand("respawn", function(calling_ply, target)
         if not IsValid(target) then
