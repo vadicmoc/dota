@@ -96,12 +96,13 @@ function ENT:OnTakeDamage(dmi)
         dmg = dmg * 2
     end
 
-    -- Every 80 damage dealt by a player grants a gem.
+    -- Gem Rocks grant a gem every 80 damage; ordinary rocks do so three times less often.
     -- On Gem Rocks, the Pickaxe has a 20% chance to upgrade this gem to Uncommon.
     if IsValid(attacker) and attacker:IsPlayer() then
+        local damagePerGem = self.IsGemRock and 80 or 240
         self._gemDamageProgress = (self._gemDamageProgress or 0) + dmg
-        while self._gemDamageProgress >= 80 do
-            self._gemDamageProgress = self._gemDamageProgress - 80
+        while self._gemDamageProgress >= damagePerGem do
+            self._gemDamageProgress = self._gemDamageProgress - damagePerGem
             local colors = { "red", "blue", "green", "yellow" }
             local color = colors[math.random(#colors)]
             local rarity = "common"
@@ -141,18 +142,22 @@ function ENT:_Destruct()
     self:EmitSound("physics/concrete/concrete_block_break1.wav",
         75, math.random(95, 105))
 
-    -- Drop 1-5 collectible Uncommon gems at the destroyed rock's position.
-    local colors = { "red", "blue", "green", "yellow" }
-    local origin = self:WorldSpaceCenter()
-    for i = 1, math.random(1, 5) do
-        local pickup = ents.Create("book_dota_gem_pickup")
-        if IsValid(pickup) then
-            pickup:SetPos(origin + VectorRand() * 18 + Vector(0, 0, 12))
-            pickup:SetAngles(Angle(0, math.random(0, 359), 0))
-            pickup.GemColor = colors[math.random(#colors)]
-            pickup.GemRarity = "uncommon"
-            pickup:Spawn()
-            pickup:Activate()
+    -- Gem Rocks always drop 1-5 Uncommon gems.
+    -- Ordinary rocks have only a 1-in-3 chance to produce this drop.
+    local shouldDropGems = self.IsGemRock or math.random(1, 3) == 1
+    if shouldDropGems then
+        local colors = { "red", "blue", "green", "yellow" }
+        local origin = self:WorldSpaceCenter()
+        for i = 1, math.random(1, 5) do
+            local pickup = ents.Create("book_dota_gem_pickup")
+            if IsValid(pickup) then
+                pickup:SetPos(origin + VectorRand() * 18 + Vector(0, 0, 12))
+                pickup:SetAngles(Angle(0, math.random(0, 359), 0))
+                pickup.GemColor = colors[math.random(#colors)]
+                pickup.GemRarity = "uncommon"
+                pickup:Spawn()
+                pickup:Activate()
+            end
         end
     end
 
