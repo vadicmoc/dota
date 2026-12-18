@@ -118,7 +118,7 @@ function ENT:_Destruct()
     self:EmitSound("physics/concrete/concrete_block_break1.wav",
         75, math.random(95, 105))
 
-    -- Drop 1-5 collectible Common gems at the destroyed rock's position.
+    -- Drop 1-5 collectible Uncommon gems at the destroyed rock's position.
     local colors = { "red", "blue", "green", "yellow" }
     local origin = self:WorldSpaceCenter()
     for i = 1, math.random(1, 5) do
@@ -127,7 +127,7 @@ function ENT:_Destruct()
             pickup:SetPos(origin + VectorRand() * 18 + Vector(0, 0, 12))
             pickup:SetAngles(Angle(0, math.random(0, 359), 0))
             pickup.GemColor = colors[math.random(#colors)]
-            pickup.GemRarity = "common"
+            pickup.GemRarity = "uncommon"
             pickup:Spawn()
             pickup:Activate()
         end
