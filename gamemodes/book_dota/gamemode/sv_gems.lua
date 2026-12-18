@@ -260,7 +260,7 @@ local function GetEquipmentRecord(ply, classname, id, location, slot, inventoryI
     return {
         id = id, class = classname, name = def.name or def.PrintName or classname,
         kind = "equipment", location = location, slot = slot or "", index = inventoryIndex,
-        sockets = sockets, gems = itemData.gems, copycat = itemData.copycat == true, socketCellUsed = itemData.socketCellUsed == true, price = price,
+        sockets = sockets, gems = itemData.gems, copycat = itemData.copycat == true, copycatCount = tonumber(itemData.copycatCount) or (itemData.copycat and 1 or 0), socketCellUsed = itemData.socketCellUsed == true, price = price,
     }
 end
 
@@ -391,9 +391,10 @@ function G.GetBonusesForPlayer(ply)
         for _, gem in pairs(record.gems or {}) do
             AddGemBonus(gem, 1)
         end
-        if record.copycat then
+        local copierCount = math.max(0, tonumber(record.copycatCount) or (record.copycat and 1 or 0))
+        if copierCount > 0 then
             for _, gem in pairs(record.gems or {}) do
-                AddGemBonus(gem, 0.4)
+                AddGemBonus(gem, 0.4 * copierCount)
             end
         end
     end
@@ -596,10 +597,6 @@ net.Receive("LOTB_Gems_UseTool", function(_, ply)
         itemData.gems[socket] = nil
         data.gems[#data.gems + 1] = gem
     elseif tool == "copier" then
-        if itemData.copycat then
-            ply:ChatPrint("[Gems] This item already has a Gem Copier.")
-            return
-        end
         local hasGem = false
         for _, gem in pairs(itemData.gems) do
             if istable(gem) then hasGem = true break end
@@ -609,6 +606,7 @@ net.Receive("LOTB_Gems_UseTool", function(_, ply)
             return
         end
         itemData.copycat = true
+        itemData.copycatCount = (tonumber(itemData.copycatCount) or 0) + 1
     elseif tool == "socket_cell" then
         if itemData.socketCellUsed then
             ply:ChatPrint("[Gems] A Socket Cell has already been used on this item.")
