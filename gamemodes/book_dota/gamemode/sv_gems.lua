@@ -329,43 +329,6 @@ function G.GetCooldownReduction(ply)
     return bonuses.cooldownReduction or 0
 end
 
--- Apply cooldown reduction when the active weapon starts a new cooldown.
--- Each cooldown is scaled once at the SetNext*Fire call, avoiding per-frame compounding.
-local weaponMeta = FindMetaTable("Weapon")
-if weaponMeta and not weaponMeta._LOTBGemCooldownWrapped then
-    weaponMeta._LOTBGemCooldownWrapped = true
-
-    local oldSetNextPrimaryFire = weaponMeta.SetNextPrimaryFire
-    if oldSetNextPrimaryFire then
-        weaponMeta.SetNextPrimaryFire = function(wep, nextFire)
-            local owner = IsValid(wep) and wep:GetOwner() or nil
-            if IsValid(owner) and owner:IsPlayer() and owner:GetActiveWeapon() == wep then
-                local remaining = (tonumber(nextFire) or CurTime()) - CurTime()
-                if remaining > 0 then
-                    local reduction = G.GetCooldownReduction(owner)
-                    nextFire = CurTime() + remaining * (1 - reduction)
-                end
-            end
-            return oldSetNextPrimaryFire(wep, nextFire)
-        end
-    end
-
-    local oldSetNextSecondaryFire = weaponMeta.SetNextSecondaryFire
-    if oldSetNextSecondaryFire then
-        weaponMeta.SetNextSecondaryFire = function(wep, nextFire)
-            local owner = IsValid(wep) and wep:GetOwner() or nil
-            if IsValid(owner) and owner:IsPlayer() and owner:GetActiveWeapon() == wep then
-                local remaining = (tonumber(nextFire) or CurTime()) - CurTime()
-                if remaining > 0 then
-                    local reduction = G.GetCooldownReduction(owner)
-                    nextFire = CurTime() + remaining * (1 - reduction)
-                end
-            end
-            return oldSetNextSecondaryFire(wep, nextFire)
-        end
-    end
-end
-
 local function FindItemRecord(ply, itemID)
     for _, record in ipairs(BuildRecords(ply)) do
         if record.id == itemID then return record end
