@@ -655,6 +655,26 @@ concommand.Add("dota_time", CmdTime)
 concommand.Add("bookdota_time", CmdTime)
 
 function BOOK_DOTA:StartBattle()
+    -- Один бесплатный Common-самоцвет каждому игроку в начале каждого раунда.
+    -- Защита от повторного вызова StartBattle в рамках того же раунда.
+    if S.gemStartRewardRound ~= S.roundNumber then
+        S.gemStartRewardRound = S.roundNumber
+
+        if LOTB_GEMS and LOTB_GEMS.GiveGem then
+            local basicColors = { "red", "blue", "green", "yellow" }
+            for _, ply in ipairs(player.GetAll()) do
+                if IsValid(ply) and ply:IsPlayer() then
+                    local color = basicColors[math.random(#basicColors)]
+                    if LOTB_GEMS.GiveGem(ply, color, "common") then
+                        ply:ChatPrint("[Gems] You received a free Common gem for the new round!")
+                    end
+                end
+            end
+        else
+            print("[Dota] LOTB_GEMS is not available; round-start gem reward skipped.")
+        end
+    end
+
     S.phase = "battle"
     S.phaseEnd = CurTime() + BOOK_DOTA.CONFIG.MATCH_TIME
     S.matchStart = CurTime()
