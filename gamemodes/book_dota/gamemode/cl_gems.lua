@@ -850,6 +850,27 @@ net.Receive("LOTB_Gems_Sync", function()
     GemData.items = data.items or {}
     LOTB_GEMS.ClientData = GemData
 
+    local pendingInsert = _G.LOTB_GemPendingInsert
+    if pendingInsert then
+        _G.LOTB_GemPendingInsert = nil
+        for _, record in ipairs(GemData.items) do
+            if record.id == pendingInsert.itemID then
+                local socketCount = tonumber(record.sockets) or 0
+                local startSocket = tonumber(pendingInsert.socket) or 0
+                local nextSocket
+                for offset = 1, socketCount do
+                    local candidate = ((startSocket + offset - 1) % socketCount) + 1
+                    if not (record.gems and record.gems[candidate]) then
+                        nextSocket = candidate
+                        break
+                    end
+                end
+                if nextSocket then SelectedSocket = nextSocket end
+                break
+            end
+        end
+    end
+
     -- Keep modal windows on top. Rebuilding the parent here would call
     -- MakePopup() and place the gem menu over the craft/upgrade dialog.
     if IsValid(GemFrame) and not IsValid(CraftFrame) and not IsValid(UpgradeFrame) then
