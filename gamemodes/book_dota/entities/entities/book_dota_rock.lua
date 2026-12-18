@@ -86,14 +86,17 @@ function ENT:OnTakeDamage(dmi)
     local dmg = math.max(dmi:GetDamage() or 0, 0)
     if dmg <= 0 then return 0 end
 
-    -- Every 80 points of damage dealt to a rock grants one Common gem.
-    self._gemDamageProgress = (self._gemDamageProgress or 0) + dmg
-    while self._gemDamageProgress >= 80 do
-        self._gemDamageProgress = self._gemDamageProgress - 80
-        local colors = { "red", "blue", "green", "yellow" }
-        local color = colors[math.random(#colors)]
-        if LOTB_GEMS and LOTB_GEMS.GiveGem then
-            LOTB_GEMS.GiveGem(dmi:GetAttacker(), color, "common")
+    -- Every 80 points of player damage grants one Common gem.
+    local attacker = dmi:GetAttacker()
+    if IsValid(attacker) and attacker:IsPlayer() then
+        self._gemDamageProgress = (self._gemDamageProgress or 0) + dmg
+        while self._gemDamageProgress >= 80 do
+            self._gemDamageProgress = self._gemDamageProgress - 80
+            local colors = { "red", "blue", "green", "yellow" }
+            local color = colors[math.random(#colors)]
+            if LOTB_GEMS and LOTB_GEMS.GiveGem then
+                LOTB_GEMS.GiveGem(attacker, color, "common")
+            end
         end
     end
 
