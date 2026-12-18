@@ -83,10 +83,10 @@ local function GetGemTooltip(classname, kind, location, slot, instanceID)
     if not data or not data.items then return nil end
     local parts = {}
     local values = {
-        red={common=2,uncommon=3,rare=5,epic=10,legendary=20},
-        blue={common=5,uncommon=8,rare=12,epic=25,legendary=50},
-        green={common=10,uncommon=15,rare=25,epic=50,legendary=100},
-        yellow={common=2,uncommon=3,rare=5,epic=10,legendary=20}
+        red={common=2,uncommon=4,rare=6,epic=8,legendary=10},
+        blue={common=5,uncommon=10,rare=15,epic=20,legendary=25},
+        green={common=5,uncommon=10,rare=15,epic=20,legendary=25},
+        yellow={common=2,uncommon=4,rare=6,epic=8,legendary=10}
     }
     local specialValues = {
         purple = { evasion={common=5,uncommon=7,rare=10,epic=14,legendary=20}, mana={common=2,uncommon=3,rare=4,epic=6,legendary=8} },
