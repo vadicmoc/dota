@@ -19,6 +19,10 @@ local function Tell(ply, message)
     end
 end
 
+local function ActorName(ply)
+    return IsValid(ply) and ply:Nick() or "Console"
+end
+
 local function Broadcast(message)
     for _, target in ipairs(player.GetAll()) do
         if IsValid(target) then
@@ -124,7 +128,7 @@ local function TryRegisterULX()
         end
 
         BOOK_DOTA:StartPrep()
-        Broadcast(calling_ply:Nick() .. " started the match preparation.")
+        Broadcast(ActorName(calling_ply) .. " started the match preparation.")
     end, "Starts the match preparation phase.")
 
     -- Немедленно начать бой, минуя оставшееся время подготовки.
@@ -143,7 +147,7 @@ local function TryRegisterULX()
         timer.Remove("BookDota_PrepSiren")
         timer.Remove("BookDota_PrepEnd")
         BOOK_DOTA:StartBattle()
-        Broadcast(calling_ply:Nick() .. " forced the battle to begin.")
+        Broadcast(ActorName(calling_ply) .. " forced the battle to begin.")
     end, "Immediately starts the battle.")
 
     -- Завершить матч, победитель определяется штатной логикой режима.
@@ -159,7 +163,7 @@ local function TryRegisterULX()
         end
 
         BOOK_DOTA:EndMatch(nil)
-        Broadcast(calling_ply:Nick() .. " ended the match.")
+        Broadcast(ActorName(calling_ply) .. " ended the match.")
     end, "Ends the current match.")
 
     -- Перезапустить текущий раунд.
@@ -170,7 +174,7 @@ local function TryRegisterULX()
         end
 
         BOOK_DOTA:RestartRound()
-        Broadcast(calling_ply:Nick() .. " restarted the round.")
+        Broadcast(ActorName(calling_ply) .. " restarted the round.")
     end, "Restarts the current round and resets round progress.")
 
     -- Сменить карту на случайную из MAP_POOL.
@@ -186,7 +190,7 @@ local function TryRegisterULX()
             return
         end
 
-        Broadcast(calling_ply:Nick() .. " is changing the map.")
+        Broadcast(ActorName(calling_ply) .. " is changing the map.")
         BOOK_DOTA:ChangeToRandomMap()
     end, "Changes to a random map from the gamemode map pool.")
 
