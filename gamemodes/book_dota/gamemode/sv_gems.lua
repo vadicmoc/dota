@@ -25,6 +25,10 @@ G.Colors = {
     yellow = { name = "Topaz", stat = "speed",  values = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 }, color = Color(245, 205, 65) },
     purple = { name = "Amethyst", stat = "special", values = {}, color = Color(175, 95, 235), special = true },
     orange = { name = "Citrine", stat = "special", values = {}, color = Color(245, 145, 55), special = true },
+    brown = { name = "Jasper", stat = "special", values = {}, color = Color(135, 85, 55), special = true },
+    lime = { name = "Peridot", stat = "special", values = {}, color = Color(175, 225, 75), special = true },
+    turquoise = { name = "Turquoise", stat = "special", values = {}, color = Color(55, 205, 185), special = true },
+    cyan = { name = "Aquamarine", stat = "special", values = {}, color = Color(105, 205, 245), special = true },
 }
 
 -- Common values are the baseline; higher rarities improve the special effect.
@@ -35,6 +39,13 @@ G.SpecialValues = {
     },
     orange = {
         cooldown = { common = 6, uncommon = 8, rare = 10, epic = 12, legendary = 15 },
+    },
+    brown = { armor_regen = { common = 1, uncommon = 1.5, rare = 2, epic = 3, legendary = 4 } },
+    lime = { health_regen = { common = 1, uncommon = 1.5, rare = 2, epic = 3, legendary = 4 } },
+    turquoise = { mana_regen = { common = 1, uncommon = 1.5, rare = 2, epic = 3, legendary = 4 } },
+    cyan = {
+        lifesteal = { common = 1, uncommon = 1.5, rare = 2, epic = 3, legendary = 4 },
+        spell_lifesteal = { common = 1, uncommon = 1.5, rare = 2, epic = 3, legendary = 4 },
     },
 }
 
@@ -117,7 +128,7 @@ local function CreateGem(data, color, rarity)
 end
 
 local function RandomGem(data, forcedRarity, forcedColor)
-    local colors = { "red", "blue", "green", "yellow" }
+    local colors = { "red", "blue", "green", "yellow", "purple", "orange", "brown", "lime", "turquoise", "cyan" }
     local color = forcedColor or colors[math.random(#colors)]
     local roll = math.random(1, 100)
     local rarity = forcedRarity or (roll <= 60 and "common"
@@ -312,6 +323,8 @@ function G.GetBonusesForPlayer(ply)
     local total = {
         health = 0, armor = 0, speed = 0, damage = 0, mana = 0,
         gemEvasion = 0, cooldownReduction = 0,
+        gemArmorRegen = 0, gemHealthRegen = 0, gemManaRegen = 0,
+        gemLifesteal = 0, gemSpellLifesteal = 0,
     }
     if not IsValid(ply) then return total end
     local data = EnsureData(ply)
@@ -337,6 +350,15 @@ function G.GetBonusesForPlayer(ply)
                 elseif gem.color == "orange" then
                     local reduction = (G.SpecialValues.orange.cooldown[rarity] or 0) / 100
                     cooldownRemaining = cooldownRemaining * (1 - reduction)
+                elseif gem.color == "brown" then
+                    total.gemArmorRegen = total.gemArmorRegen + (G.SpecialValues.brown.armor_regen[rarity] or 0) / 4
+                elseif gem.color == "lime" then
+                    total.gemHealthRegen = total.gemHealthRegen + (G.SpecialValues.lime.health_regen[rarity] or 0) / 4
+                elseif gem.color == "turquoise" then
+                    total.gemManaRegen = total.gemManaRegen + (G.SpecialValues.turquoise.mana_regen[rarity] or 0) / 4
+                elseif gem.color == "cyan" then
+                    total.gemLifesteal = total.gemLifesteal + (G.SpecialValues.cyan.lifesteal[rarity] or 0) / 100
+                    total.gemSpellLifesteal = total.gemSpellLifesteal + (G.SpecialValues.cyan.spell_lifesteal[rarity] or 0) / 100
                 end
             end
         end
