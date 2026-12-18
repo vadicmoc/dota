@@ -77,6 +77,46 @@ local function GemValue(gem)
     return values[gem.color] and values[gem.color][gem.rarity] or 0
 end
 
+-- Иконки используются теми же путями, что и в основном инвентаре.
+local GEM_EQUIP_ICON_CACHE = {}
+local GEM_WEAPON_ICON_CACHE = {}
+
+local function GetGemItemIcon(class, isWeapon)
+    if not class or class == "" then return nil end
+    local cache = isWeapon and GEM_WEAPON_ICON_CACHE or GEM_EQUIP_ICON_CACHE
+    if cache[class] ~= nil then return cache[class] or nil end
+
+    local path = isWeapon and ("entities/" .. class .. ".png") or ("dota/" .. class .. ".png")
+    if not file.Exists("materials/" .. path, "GAME") then
+        cache[class] = false
+        return nil
+    end
+
+    local mat = Material(path, "noclamp smooth mips")
+    if not mat or mat:IsError() then
+        cache[class] = false
+        return nil
+    end
+    cache[class] = mat
+    return mat
+end
+
+local function DrawGemItemIcon(class, isWeapon, x, y, size, fallback)
+    local mat = GetGemItemIcon(class, isWeapon)
+    if mat then
+        surface.SetMaterial(mat)
+        surface.SetDrawColor(255, 255, 255, 255)
+        surface.DrawTexturedRect(x, y, size, size)
+    else
+        draw.SimpleTextOutlined(
+            string.sub(fallback or class or "?", 1, 1):upper(),
+            "Gem_Label", x + size / 2, y + size / 2,
+            Color(205, 205, 215), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER,
+            1, Color(0, 0, 0, 220)
+        )
+    end
+end
+
 local function PrettyName(record)
     return record.name or record.class or "Unknown item"
 end
@@ -268,9 +308,17 @@ local function OpenGemMenu(skipRequest)
             draw.RoundedBox(2, 0, 0, w, h, active and Color(55, 58, 48) or (self:IsHovered() and Color(38, 42, 40) or Color(18, 21, 22)))
             surface.SetDrawColor(active and THEME.gold or THEME.frameOuter)
             surface.DrawOutlinedRect(0, 0, w, h, 1)
-            draw.SimpleText(PrettyName(record), "Gem_Item", 10, 9, THEME.value)
+            local iconSize = 34
+            local iconX, iconY = 7, (h - iconSize) / 2
+            draw.RoundedBox(2, iconX - 1, iconY - 1, iconSize + 2, iconSize + 2, Color(0, 0, 0, 210))
+            surface.SetDrawColor(record.kind == "weapon" and Color(95, 70, 125) or Color(80, 95, 75))
+            surface.DrawOutlinedRect(iconX - 1, iconY - 1, iconSize + 2, iconSize + 2, 1)
+            DrawGemItemIcon(record.class, record.kind == "weapon", iconX + 1, iconY + 1, iconSize - 2, PrettyName(record))
+
+            local textX = iconX + iconSize + 8
+            draw.SimpleText(PrettyName(record), "Gem_Item", textX, 9, THEME.value)
             local location = record.kind == "weapon" and "Weapon" or (record.location == "equipped" and "Equipped" or "Inventory")
-            draw.SimpleText(location .. "  ·  " .. tostring(record.sockets or 0) .. " sockets", "Gem_Small", 10, 28, THEME.dim)
+            draw.SimpleText(location .. "  ·  " .. tostring(record.sockets or 0) .. " sockets", "Gem_Small", textX, 28, THEME.dim)
         end
         btn.DoClick = function()
             SelectedItem = record.id
