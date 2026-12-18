@@ -23,6 +23,19 @@ G.Colors = {
     blue   = { name = "Sapphire",   stat = "armor",  values = { common = 5, uncommon = 8, rare = 12, epic = 25, legendary = 50 }, color = Color(75, 145, 255) },
     green  = { name = "Emerald",  stat = "health", values = { common = 10, uncommon = 15, rare = 25, epic = 50, legendary = 100 }, color = Color(75, 205, 105) },
     yellow = { name = "Topaz", stat = "speed",  values = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 }, color = Color(245, 205, 65) },
+    purple = { name = "Amethyst", stat = "special", values = {}, color = Color(175, 95, 235), special = true },
+    orange = { name = "Citrine", stat = "special", values = {}, color = Color(245, 145, 55), special = true },
+}
+
+-- Common values are the baseline; higher rarities improve the special effect.
+G.SpecialValues = {
+    purple = {
+        evasion = { common = 5, uncommon = 7, rare = 10, epic = 14, legendary = 20 },
+        mana = { common = 2, uncommon = 3, rare = 4, epic = 6, legendary = 8 },
+    },
+    orange = {
+        cooldown = { common = 6, uncommon = 8, rare = 10, epic = 12, legendary = 15 },
+    },
 }
 
 util.AddNetworkString("LOTB_Gems_Sync")
@@ -30,6 +43,8 @@ util.AddNetworkString("LOTB_Gems_RequestSync")
 util.AddNetworkString("LOTB_Gems_Insert")
 util.AddNetworkString("LOTB_Gems_Upgrade")
 util.AddNetworkString("LOTB_Gems_UpgradeResult")
+util.AddNetworkString("LOTB_Gems_Craft")
+util.AddNetworkString("LOTB_Gems_CraftResult")
 
 local function GetSteamKey(ply)
     if not IsValid(ply) or ply:IsBot() then return nil end
@@ -127,7 +142,7 @@ end
 local function GetGemValue(gem)
     if not istable(gem) then return nil end
     local color = G.Colors[gem.color]
-    if not color then return nil end
+    if not color or color.special then return nil end
     local rarity = G.Rarities[gem.rarity] and gem.rarity or "common"
     return color.stat, color.values[rarity] or 0
 end
@@ -271,21 +286,84 @@ SendSync = function(ply)
 end
 
 function G.GetBonusesForPlayer(ply)
-    local total = { health = 0, armor = 0, speed = 0, damage = 0 }
+    local total = {
+        health = 0, armor = 0, speed = 0, damage = 0, mana = 0,
+        gemEvasion = 0, cooldownReduction = 0,
+    }
     if not IsValid(ply) then return total end
     local data = EnsureData(ply)
     if not data then return total end
 
+    local evasionRemaining = 1
+    local cooldownRemaining = 1
     local records = BuildRecords(ply)
     for _, record in ipairs(records) do
         local active = record.kind == "weapon" or record.location == "equipped"
         if not active then continue end
+
         for _, gem in pairs(record.gems or {}) do
             local stat, value = GetGemValue(gem)
-            if stat and total[stat] ~= nil then total[stat] = total[stat] + value end
+            if stat and total[stat] ~= nil then
+                total[stat] = total[stat] + value
+            elseif istable(gem) and G.SpecialValues then
+                local rarity = G.Rarities[gem.rarity] and gem.rarity or "common"
+                if gem.color == "purple" then
+                    local evasion = (G.SpecialValues.purple.evasion[rarity] or 0) / 100
+                    evasionRemaining = evasionRemaining * (1 - evasion)
+                    total.mana = total.mana + (G.SpecialValues.purple.mana[rarity] or 0)
+                elseif gem.color == "orange" then
+                    local reduction = (G.SpecialValues.orange.cooldown[rarity] or 0) / 100
+                    cooldownRemaining = cooldownRemaining * (1 - reduction)
+                end
+            end
         end
     end
+
+    total.gemEvasion = (1 - evasionRemaining) * 100
+    total.cooldownReduction = math.Clamp(1 - cooldownRemaining, 0, 0.75)
     return total
+end
+
+function G.GetCooldownReduction(ply)
+    local bonuses = G.GetBonusesForPlayer(ply)
+    return bonuses.cooldownReduction or 0
+end
+
+-- Apply cooldown reduction when the active weapon starts a new cooldown.
+-- Each cooldown is scaled once at the SetNext*Fire call, avoiding per-frame compounding.
+local weaponMeta = FindMetaTable("Weapon")
+if weaponMeta and not weaponMeta._LOTBGemCooldownWrapped then
+    weaponMeta._LOTBGemCooldownWrapped = true
+
+    local oldSetNextPrimaryFire = weaponMeta.SetNextPrimaryFire
+    if oldSetNextPrimaryFire then
+        weaponMeta.SetNextPrimaryFire = function(wep, nextFire)
+            local owner = IsValid(wep) and wep:GetOwner() or nil
+            if IsValid(owner) and owner:IsPlayer() and owner:GetActiveWeapon() == wep then
+                local remaining = (tonumber(nextFire) or CurTime()) - CurTime()
+                if remaining > 0 then
+                    local reduction = G.GetCooldownReduction(owner)
+                    nextFire = CurTime() + remaining * (1 - reduction)
+                end
+            end
+            return oldSetNextPrimaryFire(wep, nextFire)
+        end
+    end
+
+    local oldSetNextSecondaryFire = weaponMeta.SetNextSecondaryFire
+    if oldSetNextSecondaryFire then
+        weaponMeta.SetNextSecondaryFire = function(wep, nextFire)
+            local owner = IsValid(wep) and wep:GetOwner() or nil
+            if IsValid(owner) and owner:IsPlayer() and owner:GetActiveWeapon() == wep then
+                local remaining = (tonumber(nextFire) or CurTime()) - CurTime()
+                if remaining > 0 then
+                    local reduction = G.GetCooldownReduction(owner)
+                    nextFire = CurTime() + remaining * (1 - reduction)
+                end
+            end
+            return oldSetNextSecondaryFire(wep, nextFire)
+        end
+    end
 end
 
 local function FindItemRecord(ply, itemID)
@@ -340,6 +418,60 @@ net.Receive("LOTB_Gems_Upgrade", function(_, ply)
     net.Start("LOTB_Gems_UpgradeResult")
         net.WriteBool(true)
     net.Send(ply)
+end)
+
+net.Receive("LOTB_Gems_Craft", function(_, ply)
+    if not IsValid(ply) then return end
+    local recipe = net.ReadString()
+    local rarity = net.ReadString()
+    local ingredients = ({
+        purple = { "red", "blue" },
+        orange = { "red", "yellow" },
+    })[recipe]
+
+    if not ingredients or not G.Rarities[rarity] then
+        net.Start("LOTB_Gems_CraftResult") net.WriteBool(false) net.Send(ply)
+        return
+    end
+
+    local data = EnsureData(ply)
+    local found = {}
+    for _, color in ipairs(ingredients) do
+        local index
+        for i, gem in ipairs(data.gems) do
+            if istable(gem) and gem.color == color and gem.rarity == rarity and not found[i] then
+                index = i
+                break
+            end
+        end
+        if not index then
+            net.Start("LOTB_Gems_CraftResult") net.WriteBool(false) net.Send(ply)
+            return
+        end
+        found[index] = true
+    end
+
+    local indices = {}
+    for index in pairs(found) do indices[#indices + 1] = index end
+    table.sort(indices, function(a, b) return a > b end)
+    for _, index in ipairs(indices) do table.remove(data.gems, index) end
+
+    local crafted = CreateGem(data, recipe, rarity)
+    if not crafted then
+        net.Start("LOTB_Gems_CraftResult") net.WriteBool(false) net.Send(ply)
+        return
+    end
+    data.gems[#data.gems + 1] = crafted
+
+    -- Amethyst has a 50% chance to produce one additional gem.
+    if recipe == "purple" and math.random(1, 100) <= 50 then
+        local extra = CreateGem(data, "purple", rarity)
+        if extra then data.gems[#data.gems + 1] = extra end
+    end
+
+    SavePlayer(ply)
+    SendSync(ply)
+    net.Start("LOTB_Gems_CraftResult") net.WriteBool(true) net.Send(ply)
 end)
 
 net.Receive("LOTB_Gems_Insert", function(_, ply)
