@@ -309,8 +309,9 @@ local function OpenGemMenu(skipRequest)
             local summaryScroll = vgui.Create("DScrollPanel", right)
             summaryScroll:SetPos(12, 48)
             summaryScroll:SetSize(right:GetWide() - 24, right:GetTall() - 136)
+            local summaryCanvas = summaryScroll:GetCanvas()
             local y = 4
-            MakeLabel(summaryScroll, "Bonuses from equipped gear and all owned weapons:", 8, y, summaryScroll:GetWide()-16, 20, "DermaDefaultBold", THEME.value)
+            MakeLabel(summaryCanvas, "Bonuses from equipped gear and all owned weapons:", 8, y, summaryScroll:GetWide()-16, 20, "DermaDefaultBold", THEME.value)
             y = y + 24
             for _, item in ipairs(GemData.items or {}) do
                 local active = item.kind == "weapon" or item.location == "equipped"
@@ -338,9 +339,9 @@ local function OpenGemMenu(skipRequest)
                     effects[#effects+1] = GemEffectText(gem)
                 end
                 if #effects > 0 then
-                    MakeLabel(summaryScroll, PrettyName(item) .. (active and "  [ACTIVE]" or "  [inactive]"), 8, y, summaryScroll:GetWide()-16, 18, "DermaDefaultBold", active and Color(175,220,175) or THEME.dim)
+                    MakeLabel(summaryCanvas, PrettyName(item) .. (active and "  [ACTIVE]" or "  [inactive]"), 8, y, summaryScroll:GetWide()-16, 18, "DermaDefaultBold", active and Color(175,220,175) or THEME.dim)
                     y = y + 17
-                    MakeLabel(summaryScroll, table.concat(effects, "  ·  "), 20, y, summaryScroll:GetWide()-28, 32, "DermaDefault", Color(195,190,210))
+                    MakeLabel(summaryCanvas, table.concat(effects, "  ·  "), 20, y, summaryScroll:GetWide()-28, 32, "DermaDefault", Color(195,190,210))
                     y = y + 34
                 end
             end
