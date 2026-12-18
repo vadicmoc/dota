@@ -66,7 +66,7 @@ function ENT:Initialize()
 
     -- 25% chance: this remains a mineable rock, but gets the HL2
     -- Combine portal/energy material to distinguish a Gem Rock visually.
-    self.IsGemRock = math.random(1, 100) <= 25
+    self.IsGemRock = math.random(1, 100) <= 10
     if self.IsGemRock then
         self:SetMaterial("models/shadertest/shader5")
         self:SetColor(Color(255, 255, 255, 255))
@@ -96,10 +96,10 @@ function ENT:OnTakeDamage(dmi)
         dmg = dmg * 2
     end
 
-    -- Gem Rocks grant a gem every 80 damage; ordinary rocks do so three times less often.
+    -- Gem Rocks grant a gem every 125 damage; ordinary rocks do so every 250 damage.
     -- On Gem Rocks, the Pickaxe has a 20% chance to upgrade this gem to Uncommon.
     if IsValid(attacker) and attacker:IsPlayer() then
-        local damagePerGem = self.IsGemRock and 80 or 240
+        local damagePerGem = self.IsGemRock and 125 or 250
         self._gemDamageProgress = (self._gemDamageProgress or 0) + dmg
         while self._gemDamageProgress >= damagePerGem do
             self._gemDamageProgress = self._gemDamageProgress - damagePerGem
