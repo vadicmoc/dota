@@ -158,6 +158,17 @@ function G.GiveGem(ply, color, rarity)
     return true
 end
 
+function G.AddTool(ply, tool, amount)
+    if not IsValid(ply) then return false end
+    if tool ~= "extractor" and tool ~= "copier" and tool ~= "socket_cell" then return false end
+    local data = EnsureData(ply)
+    if not data then return false end
+    amount = math.max(1, math.floor(tonumber(amount) or 1))
+    data.tools[tool] = (data.tools[tool] or 0) + amount
+    SendSync(ply)
+    return true
+end
+
 -- Bulk grant used by administrative commands. Sync once after all gems are created.
 function G.GiveGems(ply, color, rarity, amount)
     if not IsValid(ply) then return false, 0 end
@@ -345,33 +356,44 @@ function G.GetBonusesForPlayer(ply)
     local evasionRemaining = 1
     local cooldownRemaining = 1
     local records = BuildRecords(ply)
+
+    local function AddGemBonus(gem, scale)
+        local stat, value = GetGemValue(gem)
+        if stat and total[stat] ~= nil then
+            total[stat] = total[stat] + value * scale
+            return
+        end
+        if not istable(gem) or not G.SpecialValues then return end
+        local rarity = G.Rarities[gem.rarity] and gem.rarity or "common"
+        if gem.color == "purple" then
+            local evasion = ((G.SpecialValues.purple.evasion[rarity] or 0) * scale) / 100
+            evasionRemaining = evasionRemaining * (1 - evasion)
+            total.mana = total.mana + (G.SpecialValues.purple.mana[rarity] or 0) * scale
+        elseif gem.color == "orange" then
+            local reduction = ((G.SpecialValues.orange.cooldown[rarity] or 0) * scale) / 100
+            cooldownRemaining = cooldownRemaining * (1 - reduction)
+        elseif gem.color == "brown" then
+            total.gemArmorRegen = total.gemArmorRegen + (G.SpecialValues.brown.armor_regen[rarity] or 0) * scale / 4
+        elseif gem.color == "lime" then
+            total.gemHealthRegen = total.gemHealthRegen + (G.SpecialValues.lime.health_regen[rarity] or 0) * scale / 4
+        elseif gem.color == "turquoise" then
+            total.gemManaRegen = total.gemManaRegen + (G.SpecialValues.turquoise.mana_regen[rarity] or 0) * scale / 4
+        elseif gem.color == "cyan" then
+            total.gemLifesteal = total.gemLifesteal + (G.SpecialValues.cyan.lifesteal[rarity] or 0) * scale / 100
+            total.gemSpellLifesteal = total.gemSpellLifesteal + (G.SpecialValues.cyan.spell_lifesteal[rarity] or 0) * scale / 100
+        end
+    end
+
     for _, record in ipairs(records) do
         local active = record.kind == "weapon" or record.location == "equipped"
         if not active then continue end
 
         for _, gem in pairs(record.gems or {}) do
-            local stat, value = GetGemValue(gem)
-            if stat and total[stat] ~= nil then
-                total[stat] = total[stat] + value
-            elseif istable(gem) and G.SpecialValues then
-                local rarity = G.Rarities[gem.rarity] and gem.rarity or "common"
-                if gem.color == "purple" then
-                    local evasion = (G.SpecialValues.purple.evasion[rarity] or 0) / 100
-                    evasionRemaining = evasionRemaining * (1 - evasion)
-                    total.mana = total.mana + (G.SpecialValues.purple.mana[rarity] or 0)
-                elseif gem.color == "orange" then
-                    local reduction = (G.SpecialValues.orange.cooldown[rarity] or 0) / 100
-                    cooldownRemaining = cooldownRemaining * (1 - reduction)
-                elseif gem.color == "brown" then
-                    total.gemArmorRegen = total.gemArmorRegen + (G.SpecialValues.brown.armor_regen[rarity] or 0) / 4
-                elseif gem.color == "lime" then
-                    total.gemHealthRegen = total.gemHealthRegen + (G.SpecialValues.lime.health_regen[rarity] or 0) / 4
-                elseif gem.color == "turquoise" then
-                    total.gemManaRegen = total.gemManaRegen + (G.SpecialValues.turquoise.mana_regen[rarity] or 0) / 4
-                elseif gem.color == "cyan" then
-                    total.gemLifesteal = total.gemLifesteal + (G.SpecialValues.cyan.lifesteal[rarity] or 0) / 100
-                    total.gemSpellLifesteal = total.gemSpellLifesteal + (G.SpecialValues.cyan.spell_lifesteal[rarity] or 0) / 100
-                end
+            AddGemBonus(gem, 1)
+        end
+        if record.copycat then
+            for _, gem in pairs(record.gems or {}) do
+                AddGemBonus(gem, 0.4)
             end
         end
     end
@@ -380,7 +402,6 @@ function G.GetBonusesForPlayer(ply)
     total.cooldownReduction = math.Clamp(1 - cooldownRemaining, 0, 0.75)
     return total
 end
-
 function G.GetCooldownReduction(ply)
     local bonuses = G.GetBonusesForPlayer(ply)
     return bonuses.cooldownReduction or 0
