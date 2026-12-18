@@ -235,10 +235,10 @@ local function BuildGems(parent)
 
     AddLine(parent, "Mining", "BookDota_Info_Head", THEME.gold, 4)
     AddLine(parent, "Deal 80 valid damage to a mineable rock to receive 1 Common gem of a random color. Progress is shared by everyone hitting the same rock.", nil, THEME.dim, 3)
-    AddLine(parent, "When a rock is destroyed, it drops 1–5 Uncommon gems. A rock has a 25% chance to be a Gem Rock; mining it follows the same rules, with a chance to improve a gem from Common to Uncommon.", nil, THEME.dim, 8)
+    AddLine(parent, "When a rock is destroyed, it drops 1–5 Uncommon gems. A rock has a 25% chance to be a Gem Rock; mining it follows the same rules, with a 20% chance to upgrade a mined Common gem to Uncommon.", nil, THEME.dim, 8)
 
     AddLine(parent, "Gem Merchant", "BookDota_Info_Head", THEME.gold, 4)
-    AddLine(parent, "The merchant appears at a random tree location for a limited time. Its stock is shared by all players; buying a gem removes that stock slot for everyone. Stock refreshes every 3 minutes.", nil, THEME.dim, 3)
+    AddLine(parent, "The merchant appears at a random tree location, stays there for 60 seconds, then moves. Its stock is shared by all players; buying a gem removes that stock slot for everyone. Stock refreshes every 3 minutes.", nil, THEME.dim, 3)
     AddLine(parent, "Prices: Common 25g · Uncommon 50g · Rare 100g · Epic 200g · Legendary 400g.", nil, THEME.dim, 8)
 
     local openButton = vgui.Create("DButton", parent)
