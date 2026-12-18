@@ -238,7 +238,7 @@ function GMER.MoveToRandomTree()
     GMER.CurrentTree = tree
     merchant:SetNoDraw(false)
     merchant:SetNotSolid(false)
-    merchant:SetPos(tree:GetPos() + Vector(0, 0, 35))
+    merchant:SetPos(tree:GetPos())
     merchant:SetAngles(Angle(0, math.random(0, 359), 0))
 
     GMER.NextMove = CurTime() + GMER.MOVE_INTERVAL
