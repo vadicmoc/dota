@@ -19,10 +19,10 @@ G.Rarities = {
 }
 
 G.Colors = {
-    red    = { name = "Ruby",    stat = "damage", values = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 }, color = Color(235, 65, 65) },
-    blue   = { name = "Sapphire",   stat = "armor",  values = { common = 5, uncommon = 8, rare = 12, epic = 25, legendary = 50 }, color = Color(75, 145, 255) },
-    green  = { name = "Emerald",  stat = "health", values = { common = 10, uncommon = 15, rare = 25, epic = 50, legendary = 100 }, color = Color(75, 205, 105) },
-    yellow = { name = "Topaz", stat = "speed",  values = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 }, color = Color(245, 205, 65) },
+    red    = { name = "Ruby",    stat = "damage", values = { common = 2, uncommon = 4, rare = 6, epic = 8, legendary = 10 }, color = Color(235, 65, 65) },
+    blue   = { name = "Sapphire", stat = "armor",  values = { common = 5, uncommon = 10, rare = 15, epic = 20, legendary = 25 }, color = Color(75, 145, 255) },
+    green  = { name = "Emerald",  stat = "health", values = { common = 5, uncommon = 10, rare = 15, epic = 20, legendary = 25 }, color = Color(75, 205, 105) },
+    yellow = { name = "Topaz",    stat = "speed",  values = { common = 2, uncommon = 4, rare = 6, epic = 8, legendary = 10 }, color = Color(245, 205, 65) },
     purple = { name = "Amethyst", stat = "special", values = {}, color = Color(175, 95, 235), special = true },
     orange = { name = "Citrine", stat = "special", values = {}, color = Color(245, 145, 55), special = true },
     brown = { name = "Jasper", stat = "special", values = {}, color = Color(135, 85, 55), special = true },
