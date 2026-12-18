@@ -42,10 +42,10 @@ local RARITY_NAMES = {
 }
 
 local COLOR_NAMES = {
-    red = "RED",
-    blue = "BLUE",
-    green = "GREEN",
-    yellow = "YELLOW",
+    red = "RUBY",
+    blue = "SAPPHIRE",
+    green = "EMERALD",
+    yellow = "TOPAZ",
 }
 
 local STAT_VALUES = {
