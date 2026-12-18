@@ -11,16 +11,18 @@ local SAVE_DELAY = 2
 local SendSync
 
 G.Rarities = {
-    common = { name = "Common", color = Color(170, 170, 170), weight = 70 },
-    rare   = { name = "Rare",   color = Color(70, 145, 255),  weight = 25 },
-    epic   = { name = "Epic",   color = Color(190, 80, 255),  weight = 5  },
+    common    = { name = "Common",    color = Color(170, 170, 170), weight = 60 },
+    uncommon  = { name = "Uncommon",  color = Color(105, 190, 125), weight = 25 },
+    rare      = { name = "Rare",      color = Color(70, 145, 255),  weight = 10 },
+    epic      = { name = "Epic",      color = Color(190, 80, 255),  weight = 4  },
+    legendary = { name = "Legendary", color = Color(255, 190, 65),  weight = 1  },
 }
 
 G.Colors = {
-    red    = { name = "Red",    stat = "damage", values = { common = 2,  rare = 5,  epic = 10 }, color = Color(235, 65, 65) },
-    blue   = { name = "Blue",   stat = "armor",  values = { common = 5,  rare = 12, epic = 25 }, color = Color(75, 145, 255) },
-    green  = { name = "Green",  stat = "health", values = { common = 10, rare = 25, epic = 50 }, color = Color(75, 205, 105) },
-    yellow = { name = "Yellow", stat = "speed",  values = { common = 2,  rare = 5,  epic = 10 }, color = Color(245, 205, 65) },
+    red    = { name = "Red",    stat = "damage", values = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 }, color = Color(235, 65, 65) },
+    blue   = { name = "Blue",   stat = "armor",  values = { common = 5, uncommon = 8, rare = 12, epic = 25, legendary = 50 }, color = Color(75, 145, 255) },
+    green  = { name = "Green",  stat = "health", values = { common = 10, uncommon = 15, rare = 25, epic = 50, legendary = 100 }, color = Color(75, 205, 105) },
+    yellow = { name = "Yellow", stat = "speed",  values = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 }, color = Color(245, 205, 65) },
 }
 
 util.AddNetworkString("LOTB_Gems_Sync")
@@ -108,7 +110,10 @@ local function RandomGem(data, forcedRarity, forcedColor)
     local colors = { "red", "blue", "green", "yellow" }
     local color = forcedColor or colors[math.random(#colors)]
     local roll = math.random(1, 100)
-    local rarity = forcedRarity or (roll <= 70 and "common" or (roll <= 95 and "rare" or "epic"))
+    local rarity = forcedRarity or (roll <= 60 and "common"
+        or (roll <= 85 and "uncommon"
+        or (roll <= 95 and "rare"
+        or (roll <= 99 and "epic" or "legendary"))))
     return CreateGem(data, color, rarity)
 end
 
@@ -226,6 +231,7 @@ local function GetWeaponRecords(ply, records)
         end
 
         local special = string.lower(stored.SubCategory or "") == "special"
+            or classname == "weapon_book_throwing_kniver"
         local price = WeaponPrice(classname, stored)
         local sockets = GetSocketCount(price, special)
         data.items[id] = data.items[id] or { gems = {} }
@@ -303,7 +309,12 @@ net.Receive("LOTB_Gems_Upgrade", function(_, ply)
     if not IsValid(ply) then return end
     local color = net.ReadString()
     local rarity = net.ReadString()
-    local nextRarity = rarity == "common" and "rare" or (rarity == "rare" and "epic" or nil)
+    local nextRarity = ({
+        common = "uncommon",
+        uncommon = "rare",
+        rare = "epic",
+        epic = "legendary",
+    })[rarity]
     if not G.Colors[color] or not nextRarity then return end
 
     local data = EnsureData(ply)
