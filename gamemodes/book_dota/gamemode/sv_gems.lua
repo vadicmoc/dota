@@ -394,7 +394,7 @@ function G.GetBonusesForPlayer(ply)
         local copierCount = math.max(0, tonumber(record.copycatCount) or (record.copycat and 1 or 0))
         if copierCount > 0 then
             for _, gem in pairs(record.gems or {}) do
-                AddGemBonus(gem, 0.4 * copierCount)
+                AddGemBonus(gem, 0.3 * copierCount)
             end
         end
     end
