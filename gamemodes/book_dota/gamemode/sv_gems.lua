@@ -8,6 +8,7 @@ local G = LOTB_GEMS
 local DATA_DIR = "book_dota/gems"
 local DATA_PREFIX = DATA_DIR .. "/"
 local SAVE_DELAY = 2
+local SendSync
 
 G.Rarities = {
     common = { name = "Common", color = Color(170, 170, 170), weight = 70 },
@@ -257,7 +258,7 @@ local function BuildRecords(ply)
     return records
 end
 
-local function SendSync(ply)
+SendSync = function(ply)
     if not IsValid(ply) then return end
     local data = EnsureData(ply)
     if not data then return end
