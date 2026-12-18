@@ -581,7 +581,6 @@ local function OpenGemMenu(skipRequest)
             DrawPanelFrame(2, 2, w - 4, h - 4)
             draw.SimpleTextOutlined("SPECIAL GEM CRAFTING", "Gem_Title", w / 2, 14, THEME.title, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, Color(0,0,0,255))
             draw.SimpleText("Combine two gems of the same rarity.", "Gem_Small", w / 2, 44, THEME.dim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-            draw.SimpleText("Amethyst: 50% chance to create an extra gem.", "Gem_Small", w / 2, 63, Color(205, 155, 245), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
         end
 
         local closeCraft = vgui.Create("DButton", craftFrame)
