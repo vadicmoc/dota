@@ -79,16 +79,33 @@ function ENT:OnTakeDamage(dmi)
     local dmg = math.max(dmi:GetDamage() or 0, 0)
     if dmg <= 0 then return 0 end
 
-    -- Every 80 points of player damage grants one Common gem.
     local attacker = dmi:GetAttacker()
+    local usingPickaxe = IsValid(attacker)
+        and attacker:IsPlayer()
+        and IsValid(attacker:GetActiveWeapon())
+        and attacker:GetActiveWeapon():GetClass() == "weapon_book_pickaxe"
+
+    -- Pickaxe deals double damage to rocks, accelerating mining and gem farming.
+    if usingPickaxe then
+        dmg = dmg * 2
+    end
+
+    -- Every 80 damage dealt by a player grants a gem.
+    -- On Gem Rocks, the Pickaxe has a 20% chance to upgrade this gem to Uncommon.
     if IsValid(attacker) and attacker:IsPlayer() then
         self._gemDamageProgress = (self._gemDamageProgress or 0) + dmg
         while self._gemDamageProgress >= 80 do
             self._gemDamageProgress = self._gemDamageProgress - 80
             local colors = { "red", "blue", "green", "yellow" }
             local color = colors[math.random(#colors)]
+            local rarity = "common"
+
+            if self.IsGemRock and usingPickaxe and math.random(1, 100) <= 20 then
+                rarity = "uncommon"
+            end
+
             if LOTB_GEMS and LOTB_GEMS.GiveGem then
-                LOTB_GEMS.GiveGem(attacker, color, "common")
+                LOTB_GEMS.GiveGem(attacker, color, rarity)
             end
         end
     end
