@@ -292,6 +292,12 @@ end
 
 dmg = dmg * attackerDmgMult
 
+        -- Звук попадания по башне; не чаще одного раза за 0.18 сек.
+        if dmg > 0 and CurTime() >= (self._NextDamageSound or 0) then
+            self._NextDamageSound = CurTime() + 0.18
+            self:EmitSound("physics/concrete/concrete_impact_hard" .. math.random(1, 3) .. ".wav", 75, math.random(95, 105), 0.75)
+        end
+
 self:SetHealth(self:Health() - dmg)
 	        -- Накопление урона для оповещения
         self._damageWindow = self._damageWindow or {}
