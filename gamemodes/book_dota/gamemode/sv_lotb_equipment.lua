@@ -2115,6 +2115,9 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
     local chance, multi   = GetCritStats(attacker)
     local hasCrit         = chance > 0 and multi > 1
     local hasProc         = false
+    if attacker.EquipBuffs and ((attacker.EquipBuffs.gemLifesteal or 0) > 0 or (attacker.EquipBuffs.gemSpellLifesteal or 0) > 0) then
+        hasProc = true
+    end
     if attacker.Equipped then
         for _, classname in pairs(attacker.Equipped) do
             local d = EQUIPMENT.Definitions[classname]
