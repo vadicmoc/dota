@@ -53,7 +53,6 @@ function ENT:Touch(ent)
 
     self._PickedUp = true
     if LOTB_GEMS.GiveGem(ent, self.GemColor, self.GemRarity) then
-        ent:EmitSound("items/ammo_pickup.wav", 65, 115)
         self:Remove()
     else
         self._PickedUp = false
