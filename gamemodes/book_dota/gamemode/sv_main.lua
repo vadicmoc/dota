@@ -1576,7 +1576,16 @@ hook.Add("PlayerSpawn", "BookDota_Spawn", function(ply)
 
     ply:SetMaxHealth(stats.health or 100)
     ply:SetHealth(stats.health or 100)
-	if data._hadFirstSpawn then
+    if not data._receivedFirstGem then
+        data._receivedFirstGem = true
+        if LOTB_GEMS and LOTB_GEMS.GiveGem then
+            local basicColors = { "red", "blue", "green", "yellow" }
+            local color = basicColors[math.random(#basicColors)]
+            LOTB_GEMS.GiveGem(ply, color, "common")
+        end
+    end
+
+    if data._hadFirstSpawn then
         ply:EmitSound("dota/respawn.ogg", 100, 100)
     else
         data._hadFirstSpawn = true
