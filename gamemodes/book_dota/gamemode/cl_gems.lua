@@ -113,7 +113,7 @@ local STAT_NAMES = {
     green = "Maximum HP",
     yellow = "Movement speed",
     purple = "Evasion + Mana",
-    orange = "Cooldown reduction",
+    orange = "Active item cooldown",
 }
 
 local function GemValue(gem)
@@ -142,7 +142,7 @@ local function GemEffectText(gem)
         local v = SPECIAL_GEM_VALUES.purple
         return string.format("Evasion +%d%%  ·  Mana +%d", v.evasion[rarity] or 0, v.mana[rarity] or 0)
     elseif gem.color == "orange" then
-        return string.format("Cooldown -%d%%", SPECIAL_GEM_VALUES.orange.cooldown[rarity] or 0)
+        return string.format("Active item cooldown -%d%%", SPECIAL_GEM_VALUES.orange.cooldown[rarity] or 0)
     end
     return (STAT_NAMES[gem.color] or "Stat") .. " +" .. GemValue(gem)
 end
