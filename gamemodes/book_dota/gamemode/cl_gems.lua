@@ -11,6 +11,8 @@ local GemData = { gems = {}, items = {} }
 local GemFrame
 local UpgradeFrame
 local UpgradePending = false
+local CraftFrame
+local CraftPending = false
 local SelectedItem
 local SelectedSocket = 1
 local SelectedGemColor = "all"
@@ -56,6 +58,13 @@ local function UpgradeGems(color, rarity)
     net.SendToServer()
 end
 
+local function CraftGem(recipe, rarity)
+    net.Start("LOTB_Gems_Craft")
+        net.WriteString(recipe)
+        net.WriteString(rarity)
+    net.SendToServer()
+end
+
 local function CountGemSet(color, rarity)
     local count = 0
     for _, gem in ipairs(GemData.gems or {}) do
@@ -68,7 +77,7 @@ end
 
 local function CanUpgradeAnyGem()
     for _, rarity in ipairs({"common", "uncommon", "rare", "epic"}) do
-        for _, color in ipairs({"red", "blue", "green", "yellow"}) do
+        for _, color in ipairs({"red", "blue", "green", "yellow", "purple", "orange"}) do
             if CountGemSet(color, rarity) >= 3 then return true end
         end
     end
@@ -80,6 +89,8 @@ local COLORS = {
     blue = Color(75, 145, 255),
     green = Color(75, 205, 105),
     yellow = Color(245, 205, 65),
+    purple = Color(175, 95, 235),
+    orange = Color(245, 145, 55),
 }
 local RARITIES = {
     common = { name = "Common", color = Color(175, 175, 175) },
@@ -93,12 +104,16 @@ local GEM_NAMES = {
     blue = "SAPPHIRE",
     green = "EMERALD",
     yellow = "TOPAZ",
+    purple = "AMETHYST",
+    orange = "CITRINE",
 }
 local STAT_NAMES = {
     red = "Damage",
     blue = "Armor",
     green = "Maximum HP",
     yellow = "Movement speed",
+    purple = "Evasion + Mana",
+    orange = "Cooldown reduction",
 }
 
 local function GemValue(gem)
@@ -109,6 +124,27 @@ local function GemValue(gem)
         yellow = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 },
     }
     return values[gem.color] and values[gem.color][gem.rarity] or 0
+end
+
+local SPECIAL_GEM_VALUES = {
+    purple = {
+        evasion = { common = 5, uncommon = 7, rare = 10, epic = 14, legendary = 20 },
+        mana = { common = 2, uncommon = 3, rare = 4, epic = 6, legendary = 8 },
+    },
+    orange = {
+        cooldown = { common = 6, uncommon = 8, rare = 10, epic = 12, legendary = 15 },
+    },
+}
+
+local function GemEffectText(gem)
+    local rarity = gem.rarity or "common"
+    if gem.color == "purple" then
+        local v = SPECIAL_GEM_VALUES.purple
+        return string.format("Evasion +%d%%  ·  Mana +%d", v.evasion[rarity] or 0, v.mana[rarity] or 0)
+    elseif gem.color == "orange" then
+        return string.format("Cooldown -%d%%", SPECIAL_GEM_VALUES.orange.cooldown[rarity] or 0)
+    end
+    return (STAT_NAMES[gem.color] or "Stat") .. " +" .. GemValue(gem)
 end
 
 -- Иконки используются теми же путями, что и в основном инвентаре.
@@ -281,7 +317,7 @@ local function OpenGemMenu(skipRequest)
                 if gem then
                     draw.RoundedBox(3, 10, 9, 22, 22, COLORS[gem.color] or color_white)
                     draw.SimpleText("Socket " .. i .. "  ·  " .. (gem.name or "Gem"), "DermaDefaultBold", 44, 13, Color(230, 230, 240))
-                    draw.SimpleText((STAT_NAMES[gem.color] or "Stat") .. " +" .. GemValue(gem) .. "  ·  " .. ((RARITIES[gem.rarity] or {}).name or "Common"), "DermaDefault", 44, 28, (RARITIES[gem.rarity] or {}).color or color_white)
+                    draw.SimpleText(GemEffectText(gem) .. "  ·  " .. ((RARITIES[gem.rarity] or {}).name or "Common"), "DermaDefault", 44, 28, (RARITIES[gem.rarity] or {}).color or color_white)
                 else
                     draw.SimpleText("Socket " .. i .. "  ·  Empty", "DermaDefaultBold", 14, 21, Color(160, 165, 185), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
                 end
@@ -300,7 +336,7 @@ local function OpenGemMenu(skipRequest)
         colorFilter:SetSize(190, 28)
         colorFilter:SetValue(SelectedGemColor == "all" and "All colors" or ((GEM_NAMES[SelectedGemColor] or SelectedGemColor:upper())))
         colorFilter:AddChoice("All colors", "all")
-        for _, colorName in ipairs({"red", "blue", "green", "yellow"}) do
+        for _, colorName in ipairs({"red", "blue", "green", "yellow", "purple", "orange"}) do
             colorFilter:AddChoice(GEM_NAMES[colorName] or colorName:upper(), colorName)
         end
         colorFilter.OnSelect = function(_, _, _, data)
@@ -343,7 +379,7 @@ local function OpenGemMenu(skipRequest)
                 surface.DrawOutlinedRect(0, 0, w, h, 1)
                 draw.RoundedBox(3, 9, 9, 22, 22, COLORS[gem.color] or color_white)
                 draw.SimpleText(gem.name or "Gem", "DermaDefaultBold", 42, 12, Color(230, 230, 240))
-                draw.SimpleText((STAT_NAMES[gem.color] or "Stat") .. " +" .. GemValue(gem), "DermaDefault", 42, 27, (RARITIES[gem.rarity] or {}).color or color_white)
+                draw.SimpleText(GemEffectText(gem), "DermaDefault", 42, 27, (RARITIES[gem.rarity] or {}).color or color_white)
             end
             button.DoClick = function()
                 if not SelectedSocket or SelectedSocket < 1 or SelectedSocket > (record.sockets or 0) then
@@ -408,6 +444,85 @@ local function OpenGemMenu(skipRequest)
         surface.DrawOutlinedRect(0, 0, w, h, 1)
         draw.SimpleText("UPGRADE GEMS  ·  3 TO 1", "Gem_Label", w / 2, h / 2, THEME.gold, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end
+    local craftButton = vgui.Create("DButton", left)
+    craftButton:SetPos(8, left:GetTall() - 92)
+    craftButton:SetSize(left:GetWide() - 16, 38)
+    craftButton:SetText("")
+    craftButton.Paint = function(self, w, h)
+        draw.RoundedBox(2, 0, 0, w, h, self:IsHovered() and Color(65, 43, 31) or Color(37, 27, 22))
+        surface.SetDrawColor(Color(245, 145, 55))
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+        draw.SimpleText("CRAFT SPECIAL GEMS", "Gem_Label", w / 2, h / 2, Color(255, 180, 105), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+    end
+    craftButton.DoClick = function()
+        if IsValid(CraftFrame) then CraftFrame:MakePopup() return end
+
+        local craftFrame = vgui.Create("DFrame")
+        CraftFrame = craftFrame
+        CraftPending = false
+        craftFrame:SetSize(470, 440)
+        craftFrame:Center()
+        craftFrame:SetTitle("")
+        craftFrame:MakePopup()
+        craftFrame:ShowCloseButton(false)
+        craftFrame.Paint = function(self, w, h)
+            draw.RoundedBox(0, 0, 0, w, h, Color(10, 12, 14, 250))
+            DrawPanelFrame(2, 2, w - 4, h - 4)
+            draw.SimpleTextOutlined("SPECIAL GEM CRAFTING", "Gem_Title", w / 2, 14, THEME.title, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, Color(0,0,0,255))
+            draw.SimpleText("Combine two gems of the same rarity.", "Gem_Small", w / 2, 44, THEME.dim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw.SimpleText("Amethyst: 50% chance to create an extra gem.", "Gem_Small", w / 2, 63, Color(205, 155, 245), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        end
+
+        local closeCraft = vgui.Create("DButton", craftFrame)
+        closeCraft:SetPos(430, 8)
+        closeCraft:SetSize(30, 28)
+        closeCraft:SetText("X")
+        closeCraft.DoClick = function()
+            CraftPending = false
+            CraftFrame = nil
+            craftFrame:Remove()
+        end
+        craftFrame.OnRemove = function()
+            if CraftFrame == craftFrame then
+                CraftFrame = nil
+                CraftPending = false
+            end
+        end
+
+        local rarities = {"common", "uncommon", "rare", "epic", "legendary"}
+        for row, rarity in ipairs(rarities) do
+            local y = 94 + (row - 1) * 64
+            for col, recipe in ipairs({"purple", "orange"}) do
+                local ingredients = recipe == "purple" and {"red", "blue"} or {"red", "yellow"}
+                local countA = CountGemSet(ingredients[1], rarity)
+                local countB = CountGemSet(ingredients[2], rarity)
+                local btn = vgui.Create("DButton", craftFrame)
+                btn:SetPos(16 + (col - 1) * 220, y)
+                btn:SetSize(210, 54)
+                btn:SetText("")
+                btn.Paint = function(self, w, h)
+                    local a = CountGemSet(ingredients[1], rarity)
+                    local b = CountGemSet(ingredients[2], rarity)
+                    local canCraft = a >= 1 and b >= 1 and not CraftPending
+                    self:SetEnabled(canCraft)
+                    draw.RoundedBox(2, 0, 0, w, h, canCraft and (self:IsHovered() and Color(55, 48, 42) or Color(30, 28, 27)) or Color(20, 21, 21))
+                    surface.SetDrawColor(canCraft and COLORS[recipe] or THEME.frameOuter)
+                    surface.DrawOutlinedRect(0, 0, w, h, 1)
+                    local title = (RARITIES[rarity].name .. " " .. GEM_NAMES[recipe])
+                    draw.SimpleText(title, "Gem_Small", 8, 8, COLORS[recipe])
+                    local inputs = recipe == "purple" and "Ruby + Sapphire" or "Ruby + Topaz"
+                    draw.SimpleText(inputs .. "  (" .. a .. "/1, " .. b .. "/1)", "DermaDefault", 8, 29, canCraft and THEME.value or THEME.dim)
+                end
+                btn.DoClick = function()
+                    if CraftPending then return end
+                    if CountGemSet(ingredients[1], rarity) < 1 or CountGemSet(ingredients[2], rarity) < 1 then return end
+                    CraftPending = true
+                    CraftGem(recipe, rarity)
+                end
+            end
+        end
+    end
+
     upgradeButton.DoClick = function()
         if IsValid(UpgradeFrame) then
             UpgradeFrame:MakePopup()
@@ -447,7 +562,7 @@ local function OpenGemMenu(skipRequest)
 
         local upgradeRarities = {"common", "uncommon", "rare", "epic"}
         for rarityIndex, rarity in ipairs(upgradeRarities) do
-            for colorIndex, color in ipairs({"red", "blue", "green", "yellow"}) do
+            for colorIndex, color in ipairs({"red", "blue", "green", "yellow", "purple", "orange"}) do
                 local count = CountGemSet(color, rarity)
                 local nextRarity = ({
                     common = "uncommon",
@@ -456,10 +571,10 @@ local function OpenGemMenu(skipRequest)
                     epic = "legendary",
                 })[rarity]
                 local btn = vgui.Create("DButton", upgradeFrame)
-                local col = (colorIndex - 1) % 2
-                local row = math.floor((colorIndex - 1) / 2)
-                btn:SetPos(18 + col * 200, 100 + (rarityIndex - 1) * 92 + row * 44)
-                btn:SetSize(190, 42)
+                local col = (colorIndex - 1) % 3
+                local row = math.floor((colorIndex - 1) / 3)
+                btn:SetPos(14 + col * 134, 100 + (rarityIndex - 1) * 92 + row * 44)
+                btn:SetSize(126, 42)
                 btn:SetText("")
                 btn:SetEnabled(count >= 3)
                 btn.Paint = function(self, w, h)
@@ -495,6 +610,14 @@ net.Receive("LOTB_Gems_UpgradeResult", function()
     UpgradePending = false
     if success and not CanUpgradeAnyGem() then
         UpgradeFrame:Remove()
+    end
+end)
+
+net.Receive("LOTB_Gems_CraftResult", function()
+    local success = net.ReadBool()
+    CraftPending = false
+    if not success then
+        chat.AddText(Color(240, 150, 100), "[Gems] Not enough matching gems to craft this recipe.")
     end
 end)
 
