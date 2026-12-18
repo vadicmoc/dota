@@ -18,6 +18,10 @@ local SelectedSocket = 1
 local SelectedGemColor = "all"
 local SelectedGemRarity = "all"
 
+local function PlayGemUISound()
+    surface.PlaySound("menus/jar" .. math.random(1, 4) .. ".ogg")
+end
+
 surface.CreateFont("Gem_Title", { font = "Segoe UI", size = 22, weight = 900, antialias = true })
 surface.CreateFont("Gem_Label", { font = "Segoe UI", size = 16, weight = 800, antialias = true })
 surface.CreateFont("Gem_Item", { font = "Segoe UI", size = 16, weight = 700, antialias = true })
@@ -109,8 +113,8 @@ local GEM_NAMES = {
     green = "EMERALD",
     yellow = "TOPAZ",
     purple = "AMETHYST",
-    orange = "CITRINE",
-    brown = "JASPER",
+    orange = "AMBER",
+    brown = "CITRINE",
     lime = "PERIDOT",
     turquoise = "TURQUOISE",
     cyan = "AQUAMARINE",
@@ -130,17 +134,17 @@ local STAT_NAMES = {
 
 local function GemValue(gem)
     local values = {
-        red = { common = 2, uncommon = 4, rare = 6, epic = 8, legendary = 10 },
-        blue = { common = 5, uncommon = 10, rare = 15, epic = 20, legendary = 25 },
-        green = { common = 5, uncommon = 10, rare = 15, epic = 20, legendary = 25 },
-        yellow = { common = 2, uncommon = 4, rare = 6, epic = 8, legendary = 10 },
+        red = { common = 1, uncommon = 2, rare = 4, epic = 6, legendary = 8 },
+        blue = { common = 4, uncommon = 8, rare = 12, epic = 16, legendary = 20 },
+        green = { common = 4, uncommon = 8, rare = 12, epic = 16, legendary = 20 },
+        yellow = { common = 1, uncommon = 2, rare = 3, epic = 4, legendary = 5 },
     }
     return values[gem.color] and values[gem.color][gem.rarity] or 0
 end
 
 local SPECIAL_GEM_VALUES = {
     purple = {
-        evasion = { common = 5, uncommon = 7, rare = 10, epic = 14, legendary = 20 },
+        evasion = { common = 2, uncommon = 4, rare = 6, epic = 8, legendary = 10 },
         mana = { common = 2, uncommon = 3, rare = 4, epic = 6, legendary = 8 },
     },
     orange = {
@@ -163,11 +167,11 @@ local function GemEffectText(gem)
     elseif gem.color == "orange" then
         return string.format("Active item cooldown -%d%%", SPECIAL_GEM_VALUES.orange.cooldown[rarity] or 0)
     elseif gem.color == "brown" then
-        return string.format("Armor regen +%g per 4s", SPECIAL_GEM_VALUES.brown.armor_regen[rarity] or 1)
+        return string.format("Armor regen +%g per 8s", SPECIAL_GEM_VALUES.brown.armor_regen[rarity] or 1)
     elseif gem.color == "lime" then
-        return string.format("Health regen +%g per 4s", SPECIAL_GEM_VALUES.lime.health_regen[rarity] or 1)
+        return string.format("Health regen +%g per 8s", SPECIAL_GEM_VALUES.lime.health_regen[rarity] or 1)
     elseif gem.color == "turquoise" then
-        return string.format("Mana regen +%g per 4s", SPECIAL_GEM_VALUES.turquoise.mana_regen[rarity] or 1)
+        return string.format("Mana regen +%g per 8s", SPECIAL_GEM_VALUES.turquoise.mana_regen[rarity] or 1)
     elseif gem.color == "cyan" then
         local v = SPECIAL_GEM_VALUES.cyan
         return string.format("Lifesteal +%g%% / Spell +%g%%", v.lifesteal[rarity] or 1, v.spell_lifesteal[rarity] or 1)
@@ -390,7 +394,7 @@ local function OpenGemMenu(skipRequest)
                 end
             end
             summaryScroll:GetCanvas():SetTall(y + 8)
-            local summary = string.format("DMG +%d | Armor +%d | HP +%d | Speed +%d%% | Mana +%d | Armor regen %.1f/4s | HP regen %.1f/4s | Mana regen %.1f/4s | Lifesteal %.1f%% / Spell %.1f%% | Evasion %.1f%% | Active CD -%.1f%%",
+            local summary = string.format("DMG +%d | Armor +%d | HP +%d | Speed +%d%% | Mana +%d | Armor regen %.1f/8s | HP regen %.1f/8s | Mana regen %.1f/8s | Lifesteal %.1f%% / Spell %.1f%% | Evasion %.1f%% | Active CD -%.1f%%",
                 totals.damage, totals.armor, totals.health, totals.speed, totals.mana, totals.armorRegen, totals.healthRegen, totals.manaRegen, totals.life, totals.spell, (1-totals.evasionLeft)*100, (1-totals.cooldownLeft)*100)
             local summaryLabel = MakeLabel(right, summary, 22, right:GetTall()-76, right:GetWide()-44, 68, "DermaDefaultBold", Color(175,215,180))
             summaryLabel:SetWrap(true)
@@ -438,6 +442,7 @@ local function OpenGemMenu(skipRequest)
                 draw.SimpleText(tostring(i), "DermaDefaultBold", w / 2, h / 2, gem and Color(20, 20, 20) or Color(155, 160, 170), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             end
             socket.DoClick = function()
+                PlayGemUISound()
                 SelectedSocket = i
                 RefreshRight()
             end
@@ -542,6 +547,7 @@ local function OpenGemMenu(skipRequest)
                     chat.AddText(Color(240, 190, 90), "[Gems] Select a socket first.")
                     return
                 end
+                PlayGemUISound()
                 InsertGem(record.id, SelectedSocket, gem.id)
             end
         end
@@ -615,15 +621,15 @@ local function OpenGemMenu(skipRequest)
         guideScroll:SetSize(592, 466)
 
         local guideEntries = {
-            { color = "red", name = "RUBY", effect = "Increases attack damage.", values = "+2 / +4 / +6 / +8 / +10 damage" },
-            { color = "blue", name = "SAPPHIRE", effect = "Increases armor.", values = "+5 / +10 / +15 / +20 / +25 armor" },
-            { color = "green", name = "EMERALD", effect = "Increases maximum health.", values = "+5 / +10 / +15 / +20 / +25 max HP" },
-            { color = "yellow", name = "TOPAZ", effect = "Increases movement speed.", values = "+2% / +4% / +6% / +8% / +10% speed" },
-            { color = "purple", name = "AMETHYST", effect = "Grants evasion and increases maximum mana.", values = "Evasion: 5% / 7% / 10% / 14% / 20%; Mana: +2 / +3 / +4 / +6 / +8" },
-            { color = "orange", name = "CITRINE", effect = "Reduces the cooldown of the active item slot.", values = "Cooldown reduction: 6% / 8% / 10% / 12% / 15%" },
-            { color = "brown", name = "JASPER", effect = "Regenerates armor over time.", values = "+1 / +1.5 / +2 / +3 / +4 armor per 4 sec" },
-            { color = "lime", name = "PERIDOT", effect = "Regenerates health over time.", values = "+1 / +1.5 / +2 / +3 / +4 HP per 4 sec" },
-            { color = "turquoise", name = "TURQUOISE", effect = "Regenerates mana over time.", values = "+1 / +1.5 / +2 / +3 / +4 mana per 4 sec" },
+            { color = "red", name = "RUBY", effect = "Increases attack damage.", values = "+1 / +2 / +4 / +6 / +8 damage" },
+            { color = "blue", name = "SAPPHIRE", effect = "Increases armor.", values = "+4 / +8 / +12 / +16 / +20 armor" },
+            { color = "green", name = "EMERALD", effect = "Increases maximum health.", values = "+4 / +8 / +12 / +16 / +20 max HP" },
+            { color = "yellow", name = "TOPAZ", effect = "Increases movement speed.", values = "+1% / +2% / +3% / +4% / +5% speed" },
+            { color = "purple", name = "AMETHYST", effect = "Grants evasion and increases maximum mana.", values = "Evasion: 2% / 4% / 6% / 8% / 10%; Mana: +2 / +3 / +4 / +6 / +8" },
+            { color = "orange", name = "AMBER", effect = "Reduces the cooldown of the active item slot.", values = "Cooldown reduction: 6% / 8% / 10% / 12% / 15%" },
+            { color = "brown", name = "CITRINE", effect = "Regenerates armor over time.", values = "+1 / +1.5 / +2 / +3 / +4 armor per 8 sec" },
+            { color = "lime", name = "PERIDOT", effect = "Regenerates health over time.", values = "+1 / +1.5 / +2 / +3 / +4 HP per 8 sec" },
+            { color = "turquoise", name = "TURQUOISE", effect = "Regenerates mana over time.", values = "+1 / +1.5 / +2 / +3 / +4 mana per 8 sec" },
             { color = "cyan", name = "AQUAMARINE", effect = "Grants physical and magical lifesteal.", values = "Physical and spell lifesteal: 1% / 1.5% / 2% / 3% / 4% each" },
         }
 
@@ -891,6 +897,7 @@ net.Receive("LOTB_Gems_UpgradeResult", function()
     if not IsValid(UpgradeFrame) or not UpgradePending then return end
 
     UpgradePending = false
+    if success then PlayGemUISound() end
     if IsValid(UpgradeFrame) then
         -- Keep the upgrade window open after the operation. The next sync
         -- updates gem counts while this dialog remains above the socket menu.
@@ -903,6 +910,7 @@ end)
 net.Receive("LOTB_Gems_CraftResult", function()
     local success = net.ReadBool()
     CraftPending = false
+    if success then PlayGemUISound() end
     if not success then
         chat.AddText(Color(240, 150, 100), "[Gems] Not enough matching gems to craft this recipe.")
     end
@@ -925,6 +933,7 @@ net.Receive("LOTB_Gems_Sync", function()
     local pendingInsert = _G.LOTB_GemPendingInsert
     if pendingInsert then
         _G.LOTB_GemPendingInsert = nil
+        PlayGemUISound()
         for _, record in ipairs(GemData.items) do
             if record.id == pendingInsert.itemID then
                 local socketCount = tonumber(record.sockets) or 0
