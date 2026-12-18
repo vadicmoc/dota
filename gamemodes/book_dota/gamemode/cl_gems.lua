@@ -492,8 +492,88 @@ local function OpenGemMenu(skipRequest)
         SelectedItem = nil
         RefreshRight()
     end
-    itemList:SetPos(8, 76)
-    itemList:SetTall(left:GetTall() - 130)
+
+    local gemGuideFrame
+    local gemGuideButton = vgui.Create("DButton", left)
+    gemGuideButton:SetPos(8, 74)
+    gemGuideButton:SetSize(left:GetWide() - 16, 28)
+    gemGuideButton:SetText("")
+    gemGuideButton.Paint = function(self, w, h)
+        draw.RoundedBox(2, 0, 0, w, h, self:IsHovered() and Color(42, 52, 62) or Color(25, 34, 42))
+        surface.SetDrawColor(Color(105, 165, 205))
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+        draw.SimpleText("GEM GUIDE  ·  ALL EFFECTS", "Gem_Small", w / 2, h / 2, Color(155, 210, 245), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+    end
+    gemGuideButton.DoClick = function()
+        if IsValid(gemGuideFrame) then
+            gemGuideFrame:MakePopup()
+            gemGuideFrame:MoveToFront()
+            return
+        end
+
+        local guide = vgui.Create("DFrame")
+        gemGuideFrame = guide
+        guide:SetSize(620, 560)
+        guide:Center()
+        guide:SetTitle("")
+        guide:ShowCloseButton(false)
+        guide:MakePopup()
+        guide:SetDrawOnTop(true)
+        guide.Paint = function(self, w, h)
+            draw.RoundedBox(0, 0, 0, w, h, Color(10, 12, 14, 250))
+            DrawPanelFrame(2, 2, w - 4, h - 4)
+            draw.SimpleTextOutlined("GEM GUIDE", "Gem_Title", w / 2, 14, THEME.title, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, Color(0, 0, 0, 255))
+            draw.SimpleText("Effects by gem color · higher rarities provide stronger bonuses", "Gem_Small", w / 2, 43, THEME.dim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        end
+
+        local closeGuide = vgui.Create("DButton", guide)
+        closeGuide:SetPos(578, 8)
+        closeGuide:SetSize(30, 28)
+        closeGuide:SetText("X")
+        closeGuide.DoClick = function()
+            gemGuideFrame = nil
+            guide:Remove()
+        end
+        guide.OnRemove = function()
+            if gemGuideFrame == guide then gemGuideFrame = nil end
+        end
+
+        local guideScroll = vgui.Create("DScrollPanel", guide)
+        guideScroll:SetPos(14, 78)
+        guideScroll:SetSize(592, 466)
+
+        local guideEntries = {
+            { color = "red", name = "RUBY", effect = "Increases attack damage.", values = "+2 / +3 / +5 / +10 / +20 damage" },
+            { color = "blue", name = "SAPPHIRE", effect = "Increases armor.", values = "+5 / +8 / +12 / +25 / +50 armor" },
+            { color = "green", name = "EMERALD", effect = "Increases maximum health.", values = "+10 / +15 / +25 / +50 / +100 max HP" },
+            { color = "yellow", name = "TOPAZ", effect = "Increases movement speed.", values = "+2% / +3% / +5% / +10% / +20% speed" },
+            { color = "purple", name = "AMETHYST", effect = "Grants evasion and increases maximum mana.", values = "Evasion: 5% / 7% / 10% / 14% / 20%; Mana: +2 / +3 / +4 / +6 / +8" },
+            { color = "orange", name = "CITRINE", effect = "Reduces the cooldown of the active item slot.", values = "Cooldown reduction: 6% / 8% / 10% / 12% / 15%" },
+            { color = "brown", name = "JASPER", effect = "Regenerates armor over time.", values = "+1 / +1.5 / +2 / +3 / +4 armor per 4 sec" },
+            { color = "lime", name = "PERIDOT", effect = "Regenerates health over time.", values = "+1 / +1.5 / +2 / +3 / +4 HP per 4 sec" },
+            { color = "turquoise", name = "TURQUOISE", effect = "Regenerates mana over time.", values = "+1 / +1.5 / +2 / +3 / +4 mana per 4 sec" },
+            { color = "cyan", name = "AQUAMARINE", effect = "Grants physical and magical lifesteal.", values = "Physical and spell lifesteal: 1% / 1.5% / 2% / 3% / 4% each" },
+        }
+
+        for _, entry in ipairs(guideEntries) do
+            local row = vgui.Create("DPanel", guideScroll)
+            row:Dock(TOP)
+            row:DockMargin(0, 0, 0, 6)
+            row:SetTall(66)
+            row.Paint = function(self, w, h)
+                draw.RoundedBox(2, 0, 0, w, h, Color(20, 23, 25, 245))
+                surface.SetDrawColor(COLORS[entry.color] or THEME.frameOuter)
+                surface.DrawOutlinedRect(0, 0, w, h, 1)
+                draw.RoundedBox(3, 10, 13, 30, 30, COLORS[entry.color] or color_white)
+                draw.SimpleText(entry.name, "Gem_Label", 52, 8, COLORS[entry.color] or THEME.value)
+                draw.SimpleText(entry.effect, "DermaDefault", 52, 29, THEME.value)
+                draw.SimpleText(entry.values, "DermaDefault", 52, 46, THEME.dim)
+            end
+        end
+    end
+
+    itemList:SetPos(8, 108)
+    itemList:SetTall(left:GetTall() - 162)
 
     local records = GemData.items or {}
     table.sort(records, function(a, b)
