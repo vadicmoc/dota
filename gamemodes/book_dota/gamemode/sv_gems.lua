@@ -477,9 +477,10 @@ net.Receive("LOTB_Gems_Craft", function(_, ply)
     end
     data.gems[#data.gems + 1] = crafted
 
-    -- Amethyst has a 50% chance to produce one additional gem.
-    if recipe == "purple" and math.random(1, 100) <= 50 then
-        local extra = CreateGem(data, "purple", rarity)
+    -- Every crafted special gem has a 50% chance to produce one extra gem
+    -- of the same type and rarity.
+    if math.random(1, 100) <= 50 then
+        local extra = CreateGem(data, recipe, rarity)
         if extra then data.gems[#data.gems + 1] = extra end
     end
 
