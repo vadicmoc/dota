@@ -341,14 +341,16 @@ local function OpenGemMenu(skipRequest)
                 if #effects > 0 then
                     MakeLabel(summaryCanvas, PrettyName(item) .. (active and "  [ACTIVE]" or "  [inactive]"), 8, y, summaryScroll:GetWide()-16, 18, "DermaDefaultBold", active and Color(175,220,175) or THEME.dim)
                     y = y + 17
-                    MakeLabel(summaryCanvas, table.concat(effects, "  ·  "), 20, y, summaryScroll:GetWide()-28, 32, "DermaDefault", Color(195,190,210))
+                    local effectsLabel = MakeLabel(summaryCanvas, table.concat(effects, "  ·  "), 20, y, summaryScroll:GetWide()-28, 32, "DermaDefault", Color(195,190,210))
+                    effectsLabel:SetWrap(true)
                     y = y + 34
                 end
             end
             summaryScroll:GetCanvas():SetTall(y + 8)
             local summary = string.format("DMG +%d | Armor +%d | HP +%d | Speed +%d%% | Mana +%d | Armor regen %.1f/4s | HP regen %.1f/4s | Mana regen %.1f/4s | Lifesteal %.1f%% / Spell %.1f%% | Evasion %.1f%% | Active CD -%.1f%%",
                 totals.damage, totals.armor, totals.health, totals.speed, totals.mana, totals.armorRegen, totals.healthRegen, totals.manaRegen, totals.life, totals.spell, (1-totals.evasionLeft)*100, (1-totals.cooldownLeft)*100)
-            MakeLabel(right, summary, 22, right:GetTall()-76, right:GetWide()-44, 68, "DermaDefaultBold", Color(175,215,180))
+            local summaryLabel = MakeLabel(right, summary, 22, right:GetTall()-76, right:GetWide()-44, 68, "DermaDefaultBold", Color(175,215,180))
+            summaryLabel:SetWrap(true)
             return
         end
 
