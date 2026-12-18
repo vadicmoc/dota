@@ -284,6 +284,18 @@ local function TryRegisterULX()
         if not ok then Tell(calling_ply, err) end
     end, "Teleports you to the current Gem Merchant.")
 
+    -- Включить существующий режим редактирования нод (dota_edit).
+    AddCommand("edit", function(calling_ply)
+        if not IsValid(calling_ply) or not calling_ply:IsPlayer() then
+            Tell(calling_ply, "This command can only be used in-game.")
+            return
+        end
+
+        -- Вызываем существующую консольную команду от имени игрока,
+        -- чтобы сохранились все её действия: noclip, god, spawner, prep и бот.
+        calling_ply:ConCommand("dota_edit")
+    end, "Enables the existing node editing mode.")
+
     REGISTERED = true
     print("[Dota] ULX commands registered under category: " .. CATEGORY)
     return true
