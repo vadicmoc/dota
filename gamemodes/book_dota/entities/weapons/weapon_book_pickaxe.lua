@@ -9,19 +9,35 @@ SWEP.Spawnable = true
 SWEP.AdminOnly = false
 SWEP.Price = 300
 
-SWEP.HoldType = "melee"
+SWEP.HoldType = "melee2"
 SWEP.ViewModelFOV = 70
 SWEP.ViewModelFlip = false
-SWEP.ViewModel = "models/weapons/cstrike/c_knife_t.mdl"
+SWEP.ViewModel = "models/weapons/c_crowbar.mdl"
 SWEP.WorldModel = "models/weapons/w_knife_t.mdl"
 SWEP.ShowViewModel = false
 SWEP.ShowWorldModel = false
 SWEP.UseHands = true
+SWEP.ViewModelBoneMods = {
+	["ValveBiped.Bip01_R_Hand"] = { scale = Vector(1, 1, 1), pos = Vector(0, 0, -0.719), angle = Angle(15.09, 4.311, 30.18) },
+	["ValveBiped.Bip01_R_UpperArm"] = { scale = Vector(1, 1, 1), pos = Vector(5.749, 2.874, -2.156), angle = Angle(0, 0, 0) }
+}
 
--- SCK elements intentionally left empty; the model/visuals can be added later.
-SWEP.VElements = {}
-SWEP.WElements = {}
-SWEP.ViewModelBoneMods = {}
+SWEP.SCKMaterials = {}
+
+SWEP.IronSightsPos = Vector(-1.68, 0, 0.72)
+SWEP.IronSightsAng = Vector(0, 0, 0)
+
+SWEP.VElements = {
+	["element_name"] = { type = "Model", model = "models/props_mining/pickaxe01.mdl", bone = "ValveBiped.Bip01_R_Hand", rel = "", pos = Vector(2.813, 1.782, 14.532), angle = Angle(177.59801, -28.53, -1.938), size = Vector(1, 1, 1), color = Color(255, 255, 255, 255), surpresslightning = false, bonemerge = false, highrender = false, nocull = false, material = "", skin = 0, bodygroup = {} }
+}
+
+SWEP.WElements = {
+	["element_name"] = { type = "Model", model = "models/props_mining/pickaxe01.mdl", bone = "ValveBiped.Bip01_R_Hand", rel = "", pos = Vector(2.813, 1.782, 14.532), angle = Angle(180, -13.585, 0), size = Vector(1, 1, 1), color = Color(255, 255, 255, 255), surpresslightning = false, bonemerge = false, highrender = false, nocull = false, material = "", skin = 0, bodygroup = {} }
+}
+
+
+
+
 
 SWEP.Primary.Automatic = false
 SWEP.Secondary.Automatic = false
