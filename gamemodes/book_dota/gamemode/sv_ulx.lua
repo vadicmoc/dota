@@ -7,7 +7,7 @@
 
 if not SERVER then return end
 
-local CATEGORY = "Library of the Banished"
+local CATEGORY = "Dota"
 local COMMAND_PREFIX = "ulx dota_"
 local REGISTERED = false
 
