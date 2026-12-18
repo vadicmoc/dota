@@ -527,8 +527,8 @@ net.Receive("LOTB_Gems_Craft", function(_, ply)
     local rarity = net.ReadString()
     local ingredients = ({
         purple = { "red", "blue" },       -- Amethyst
-        orange = { "red", "yellow" },     -- Citrine
-        brown = { "red", "blue" },        -- Jasper
+        orange = { "red", "yellow" },     -- Amber
+        brown = { "red", "blue" },        -- Citrine
         lime = { "green", "yellow" },     -- Peridot
         turquoise = { "blue", "green" },  -- Turquoise
         cyan = { "blue", "yellow" },      -- Aquamarine
