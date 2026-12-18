@@ -817,44 +817,150 @@ hook.Add("Think", "BookDota_Chat_DragThink", function()
     end
 end)
 
--- =========================================================
--- HIT-TEST И КОПИРОВАНИЕ
--- =========================================================
-local function GetMessageIndexAt(mx, my)
-    for _, item in ipairs(Chat._lastVisibleMap or {}) do
-        if my >= item.y and my <= item.y + item.h then
-            return item.msgIdx
-        end
-    end
-    return nil
+
+local function UTF8Len(value)
+    if utf8 and utf8.len then return utf8.len(value) or #value end
+    return #value
 end
 
-local function FormatMessageForCopy(msg)
-    if not msg then return "" end
-    if msg.isSystem then
-        return msg.text or ""
+local function UTF8Sub(value, first, last)
+    if utf8 and utf8.sub then return utf8.sub(value, first, last) end
+    return string.sub(value, first, last)
+end
+
+local function WrapPlainText(text, font, maxWidth)
+    surface.SetFont(font)
+    local lines, lineText, lineWidth, lineStart = {}, "", 0, 1
+    local charPos, searchPos = 1, 1
+    while searchPos <= #text do
+        local first, last, token = string.find(text, "(%S+%s*)", searchPos)
+        if not first then
+            local tail = string.sub(text, searchPos)
+            if tail ~= "" then
+                local width = surface.GetTextSize(tail)
+                if lineText ~= "" and lineWidth + width > maxWidth then
+                    lines[#lines + 1] = { text = lineText, startChar = lineStart }
+                    lineStart, lineText, lineWidth = charPos, "", 0
+                end
+                lineText = lineText .. tail
+                charPos = charPos + UTF8Len(tail)
+            end
+            break
+        end
+        if first > searchPos then
+            local spaces = string.sub(text, searchPos, first - 1)
+            local sw = surface.GetTextSize(spaces)
+            if lineText ~= "" and lineWidth + sw > maxWidth then
+                lines[#lines + 1] = { text = lineText, startChar = lineStart }
+                lineStart, lineText, lineWidth, spaces = charPos, "", 0, ""
+            end
+            lineText = lineText .. spaces
+            lineWidth = lineWidth + surface.GetTextSize(spaces)
+            charPos = charPos + UTF8Len(spaces)
+        end
+        local tw = surface.GetTextSize(token)
+        if lineText ~= "" and lineWidth + tw > maxWidth then
+            lines[#lines + 1] = { text = lineText, startChar = lineStart }
+            lineStart, lineText, lineWidth = charPos, "", 0
+            token = string.gsub(token, "^%s+", "")
+            tw = surface.GetTextSize(token)
+        end
+        lineText, lineWidth = lineText .. token, lineWidth + tw
+        charPos, searchPos = charPos + UTF8Len(token), last + 1
     end
-    local prefix = msg.isTeam and "[TEAM] " or "[ALL] "
-    return prefix .. (msg.plyName or "") .. ": " .. (msg.text or "")
+    if lineText ~= "" or #lines == 0 then
+        lines[#lines + 1] = { text = lineText, startChar = lineStart }
+    end
+    return lines
+end
+
+local function BuildMessageTextMap(msg, msgIdx, x, y, maxWidth)
+    local result, iconCount = {}, 0
+    for _, tag in ipairs(msg.tags or {}) do
+        if GetTagMaterial(tag.tag, tag.icon) then iconCount = iconCount + 1 end
+    end
+    local iconWidth, text = iconCount * (ICON_SIZE + ICON_GAP), msg.text or ""
+    if msg.isSystem then
+        local lines = WrapPlainText(text, "BookDota_Chat", math.max(40, maxWidth - iconWidth))
+        for i, line in ipairs(lines) do
+            result[#result + 1] = { msgIdx = msgIdx, text = line.text,
+                startChar = line.startChar, x = i == 1 and x + iconWidth or x,
+                y = y + (i - 1) * LINE_H }
+        end
+        return result
+    end
+    surface.SetFont("BookDota_ChatSmall")
+    local prefixW = surface.GetTextSize(msg.isTeam and "[TEAM] " or "[ALL] ")
+    surface.SetFont("BookDota_ChatBold")
+    local nickW = surface.GetTextSize((msg.plyName or "") .. ":")
+    local firstX = x + iconWidth + prefixW + nickW
+    local firstLines = WrapPlainText(text, "BookDota_Chat",
+        math.max(40, maxWidth - iconWidth - prefixW - nickW))
+    local first = firstLines[1] or { text = "", startChar = 1 }
+    result[#result + 1] = { msgIdx = msgIdx, text = first.text,
+        startChar = first.startChar, x = firstX, y = y }
+    if #firstLines > 1 then
+        local rest = ""
+        for i = 2, #firstLines do rest = rest .. firstLines[i].text end
+        for i, line in ipairs(WrapPlainText(rest, "BookDota_Chat", maxWidth)) do
+            result[#result + 1] = { msgIdx = msgIdx, text = line.text,
+                startChar = line.startChar, x = x, y = y + i * LINE_H }
+        end
+    end
+    return result
+end
+
+local function GetSelectionPositionAt(mx, my)
+    local best, bestDistance
+    for _, line in ipairs(Chat._lastTextMap or {}) do
+        if my >= line.y - 2 and my <= line.y + LINE_H then
+            surface.SetFont("BookDota_Chat")
+            local count, position = UTF8Len(line.text), UTF8Len(line.text) + 1
+            if mx <= line.x then
+                position = 1
+            else
+                for i = 1, count do
+                    local left = surface.GetTextSize(UTF8Sub(line.text, 1, i - 1))
+                    local right = surface.GetTextSize(UTF8Sub(line.text, 1, i))
+                    if mx < line.x + (left + right) * 0.5 then position = i break end
+                end
+            end
+            local candidate = { msgIdx = line.msgIdx, char = line.startChar + position - 1 }
+            local distance = math.abs(my - line.y)
+            if not bestDistance or distance < bestDistance then best, bestDistance = candidate, distance end
+        end
+    end
+    return best
+end
+
+local function IsPositionBefore(a, b)
+    return a.msgIdx < b.msgIdx or (a.msgIdx == b.msgIdx and a.char < b.char)
+end
+
+local function GetOrderedSelection()
+    if not Chat.selectedStart or not Chat.selectedEnd then return nil end
+    if IsPositionBefore(Chat.selectedEnd, Chat.selectedStart) then
+        return Chat.selectedEnd, Chat.selectedStart
+    end
+    return Chat.selectedStart, Chat.selectedEnd
 end
 
 local function CopySelectedMessages()
-    if not Chat.selectedStart or not Chat.selectedEnd then return end
-
-    local a, b = Chat.selectedStart, Chat.selectedEnd
-    if a > b then a, b = b, a end
-
-    local lines = {}
-    for i = a, b do
+    local first, last = GetOrderedSelection()
+    if not first or not last then return end
+    local output = {}
+    for i = first.msgIdx, last.msgIdx do
         local msg = Chat.messages[i]
         if msg then
-            lines[#lines + 1] = FormatMessageForCopy(msg)
+            local text = msg.text or ""
+            local from = i == first.msgIdx and first.char or 1
+            local to = i == last.msgIdx and last.char - 1 or UTF8Len(text)
+            output[#output + 1] = to >= from and UTF8Sub(text, from, to) or ""
         end
     end
-
-    if #lines == 0 then return end
-
-    SetClipboardText(table.concat(lines, "\n"))
+    local copied = table.concat(output, "\n")
+    if copied == "" then return end
+    SetClipboardText(copied)
     surface.PlaySound("dota/Ui_buttonclick.ogg")
 end
 
@@ -862,66 +968,43 @@ function BOOK_DOTA.CopySelectedChat()
     CopySelectedMessages()
 end
 
--- =========================================================
--- ВЫДЕЛЕНИЕ МЫШЬЮ
--- =========================================================
 hook.Add("Think", "BookDota_Chat_SelectThink", function()
     if not Chat.inputMode then
-        Chat.selecting    = false
+        Chat.selecting = false
         Chat.selectAnchor = nil
         return
     end
-
     local content = Chat._lastContentRect
     if not content then return end
-
     local mx, my = gui.MousePos()
     local x, y = GetChatXY()
-
     local overContent = mx >= content.x and mx <= content.x + content.w
-                    and my >= content.top and my <= content.bottom
-
+        and my >= content.top and my <= content.bottom
     local overHeader = mx >= x - 8 and mx <= x + BOX_W + 8
-                    and my >= y - 8 and my <= y - 8 + DRAG_BAR_H
-
+        and my >= y - 8 and my <= y - 8 + DRAG_BAR_H
     local lmb = input.IsMouseDown(MOUSE_LEFT)
-
-    if lmb and overContent and not Chat.selecting
-       and not Chat._headerBtnDown and not overHeader then
-        local hitIdx = GetMessageIndexAt(mx, my)
-        if hitIdx then
-            Chat.selecting     = true
-            Chat.selectAnchor  = hitIdx
-            Chat.selectedStart = hitIdx
-            Chat.selectedEnd   = hitIdx
+    if lmb and overContent and not Chat.selecting and not Chat._headerBtnDown and not overHeader then
+        local hit = GetSelectionPositionAt(mx, my)
+        if hit then
+            Chat.selecting, Chat.selectAnchor = true, hit
+            Chat.selectedStart, Chat.selectedEnd = hit, hit
         else
-            Chat.selectedStart = nil
-            Chat.selectedEnd   = nil
+            Chat.selectedStart, Chat.selectedEnd = nil, nil
         end
     end
-
     if Chat.selecting then
         if not lmb then
             Chat.selecting = false
-            if Chat.selectedStart and Chat.selectedEnd then
-                CopySelectedMessages()
-            end
+            if Chat.selectedStart and Chat.selectedEnd then CopySelectedMessages() end
         else
-            local hitIdx = GetMessageIndexAt(mx, my)
-            if hitIdx then
-                local a, b = Chat.selectAnchor, hitIdx
-                if a > b then a, b = b, a end
-                Chat.selectedStart = a
-                Chat.selectedEnd   = b
-            end
+            local hit = GetSelectionPositionAt(mx, my)
+            if hit then Chat.selectedEnd = hit end
         end
     end
 end)
 
 hook.Add("PlayerButtonDown", "BookDota_Chat_CopyShortcut", function(ply, button)
-    if not Chat.enabled then return end
-    if not Chat.inputMode then return end
-    if ply ~= LocalPlayer() then return end
+    if not Chat.enabled or not Chat.inputMode or ply ~= LocalPlayer() then return end
     if button ~= KEY_C then return end
     if not input.IsKeyDown(KEY_LCONTROL) and not input.IsKeyDown(KEY_RCONTROL) then return end
     CopySelectedMessages()
@@ -1324,33 +1407,37 @@ hook.Add("HUDPaint", "BookDota_ChatBox_Draw", function()
     local a, b = Chat.selectedStart, Chat.selectedEnd
     if a and b and a > b then a, b = b, a end
 
-    -- Подсветка
+    Chat._lastTextMap = {}
     for _, item in ipairs(visible) do
-        local hitTop    = math.max(item.top, contentTop)
-        local hitBottom = math.min(item.bottom, contentBottom)
-
-        if hitBottom > hitTop then
-            Chat._lastVisibleMap[#Chat._lastVisibleMap + 1] = {
-                msgIdx = item.msgIdx,
-                y = hitTop,
-                h = hitBottom - hitTop,
-            }
+        local lines = BuildMessageTextMap(item.msg, item.msgIdx,
+            x + PAD_X, item.top, maxWidth)
+        for _, line in ipairs(lines) do
+            if line.y + LINE_H > contentTop and line.y < contentBottom then
+                Chat._lastTextMap[#Chat._lastTextMap + 1] = line
+            end
         end
+    end
 
-        if a and b and item.msgIdx >= a and item.msgIdx <= b
-           and hitBottom > hitTop then
-            local selTop = hitTop - 1
-            local selH   = (hitBottom - hitTop) + 2
-
-            draw.RoundedBox(2,
-                x + PAD_X - 4, selTop,
-                maxWidth + 8, selH,
-                Color(SELECT_COLOR.r, SELECT_COLOR.g, SELECT_COLOR.b,
-                      SELECT_COLOR.a * Chat.fadeAnim))
-            surface.SetDrawColor(
-                SELECT_BORDER.r, SELECT_BORDER.g, SELECT_BORDER.b,
-                200 * Chat.fadeAnim)
-            surface.DrawOutlinedRect(x + PAD_X - 4, selTop, maxWidth + 8, selH, 1)
+    local firstSelection, lastSelection = GetOrderedSelection()
+    if firstSelection and lastSelection then
+        surface.SetFont("BookDota_Chat")
+        for _, line in ipairs(Chat._lastTextMap) do
+            if line.msgIdx >= firstSelection.msgIdx and line.msgIdx <= lastSelection.msgIdx then
+                local lineStart = line.startChar
+                local lineEnd = lineStart + UTF8Len(line.text) - 1
+                local fromChar = line.msgIdx == firstSelection.msgIdx and math.max(lineStart, firstSelection.char) or lineStart
+                local toChar = line.msgIdx == lastSelection.msgIdx and math.min(lineEnd, lastSelection.char - 1) or lineEnd
+                if toChar >= fromChar then
+                    local before = UTF8Sub(line.text, 1, fromChar - lineStart)
+                    local selected = UTF8Sub(line.text, fromChar - lineStart + 1, toChar - lineStart + 1)
+                    local startX = line.x + surface.GetTextSize(before)
+                    local width = surface.GetTextSize(selected)
+                    if width > 0 then
+                        draw.RoundedBox(1, startX, line.y, width, LINE_H,
+                            Color(SELECT_COLOR.r, SELECT_COLOR.g, SELECT_COLOR.b, SELECT_COLOR.a * Chat.fadeAnim))
+                    end
+                end
+            end
         end
     end
 
