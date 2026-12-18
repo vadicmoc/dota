@@ -376,10 +376,10 @@ local function OpenGemMenu(skipRequest)
                 if copierCount > 0 then
                     if active then
                         for _, gem in pairs(item.gems or {}) do
-                            AddGemSummary(gem, 0.4 * copierCount)
+                            AddGemSummary(gem, 0.3 * copierCount)
                         end
                     end
-                    effects[#effects+1] = "Gem Copier ×" .. copierCount .. ": +" .. (40 * copierCount) .. "% copied effects"
+                    effects[#effects+1] = "Gem Copier ×" .. copierCount .. ": +" .. (30 * copierCount) .. "% copied effects"
                 end
                 if #effects > 0 then
                     MakeLabel(summaryCanvas, PrettyName(item) .. (active and "  [ACTIVE]" or "  [inactive]"), 8, y, summaryScroll:GetWide()-16, 18, "DermaDefaultBold", active and Color(175,220,175) or THEME.dim)
@@ -416,7 +416,7 @@ local function OpenGemMenu(skipRequest)
         end
         local copierCount = math.max(0, tonumber(record.copycatCount) or (record.copycat and 1 or 0))
         if copierCount > 0 then
-            effectParts[#effectParts + 1] = "Gem Copier ×" .. copierCount .. ": +" .. (40 * copierCount) .. "% of other socketed gem effects"
+            effectParts[#effectParts + 1] = "Gem Copier ×" .. copierCount .. ": +" .. (30 * copierCount) .. "% of other socketed gem effects"
         end
         local bonusText = #effectParts > 0 and ("Gem bonuses: " .. table.concat(effectParts, "  ·  ")) or "Gem bonuses: none"
         MakeLabel(right, bonusText, 22, 108, right:GetWide() - 44, 34, "DermaDefault", Color(175, 205, 175))
@@ -452,7 +452,7 @@ local function OpenGemMenu(skipRequest)
 
         local toolButtons = {
             { id = "extractor", text = "EXTRACT", count = tools.extractor or 0, tip = "Extract the gem from the selected socket and return it to your inventory." },
-            { id = "copier", text = "COPY +40%", count = tools.copier or 0, tip = "Apply a permanent 40% copy of the other gems' effects to this item." },
+            { id = "copier", text = "COPY +30%", count = tools.copier or 0, tip = "Apply a permanent 30% copy of the other gems' effects to this item." },
             { id = "socket_cell", text = "+1 SOCKET", count = tools.socket_cell or 0, tip = "Permanently add one extra socket to this item." },
         }
         for i, tool in ipairs(toolButtons) do
