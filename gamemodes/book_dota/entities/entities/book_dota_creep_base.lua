@@ -782,6 +782,29 @@ function ENT:Die(dmg)
         EQUIPMENT.TryCreepDrop(self, attacker)
     end
 
+    -- Нейтральные обычные крипы имеют 10% шанс уронить Common самоцвет.
+    -- Самоцвет выпадает физическим предметом на землю.
+    local neutralCreepClasses = {
+        book_dota_creep_melee = true,
+        book_dota_creep_ranged = true,
+    }
+    if SERVER and self.TeamIdAssign == 0
+        and neutralCreepClasses[self.CreepClass]
+        and LOTB_GEMS and LOTB_GEMS.Colors
+        and math.random(1, 100) <= 10 then
+
+        local gemColors = { "red", "blue", "green", "yellow" }
+        local pickup = ents.Create("book_dota_gem_pickup")
+        if IsValid(pickup) then
+            pickup:SetPos(pos + VectorRand() * 24 + Vector(0, 0, 18))
+            pickup:SetAngles(Angle(0, math.random(0, 359), 0))
+            pickup.GemColor = gemColors[math.random(#gemColors)]
+            pickup.GemRarity = "common"
+            pickup:Spawn()
+            pickup:Activate()
+        end
+    end
+
     -- В режиме Defence боссы и мини-боссы дополнительно роняют самоцветы.
     -- Мини-босс: 1-2 самоцвета (Uncommon/Rare).
     -- Босс: 3-5 самоцветов (Rare/Epic/Legendary).
