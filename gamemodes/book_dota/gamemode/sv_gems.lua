@@ -383,6 +383,40 @@ local function FindItemRecord(ply, itemID)
     return nil
 end
 
+-- Возвращает копию самоцветов, вставленных именно в этот экземпляр SWEP.
+function G.GetWeaponGems(ply, wep)
+    if not IsValid(ply) or not IsValid(wep) then return {} end
+    for _, record in ipairs(BuildRecords(ply)) do
+        if record.kind == "weapon" and record.entIndex == wep:EntIndex() then
+            return table.Copy(record.gems or {})
+        end
+    end
+    return {}
+end
+
+-- Поглощает сокеты только указанного экземпляра оружия.
+function G.ConsumeWeaponGems(ply, wep)
+    if not IsValid(ply) or not IsValid(wep) then return {} end
+    local record
+    for _, candidate in ipairs(BuildRecords(ply)) do
+        if candidate.kind == "weapon" and candidate.entIndex == wep:EntIndex() then
+            record = candidate
+            break
+        end
+    end
+    if not record then return {} end
+
+    local data = EnsureData(ply)
+    local itemData = data and data.items[record.id]
+    if not itemData then return {} end
+
+    local consumed = table.Copy(itemData.gems or {})
+    itemData.gems = {}
+    SavePlayer(ply)
+    SendSync(ply)
+    return consumed
+end
+
 net.Receive("LOTB_Gems_RequestSync", function(_, ply)
     if not IsValid(ply) then return end
     SendSync(ply)
