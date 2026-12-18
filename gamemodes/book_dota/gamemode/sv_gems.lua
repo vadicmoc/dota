@@ -306,7 +306,7 @@ local function GetWeaponRecords(ply, records)
         records[#records + 1] = {
             id = id, class = classname, name = stored.PrintName or classname,
             kind = "weapon", location = "weapon", slot = "", entIndex = wep:EntIndex(),
-            sockets = sockets, gems = itemData.gems, copycat = itemData.copycat == true, price = price,
+            sockets = sockets, gems = itemData.gems, copycat = itemData.copycat == true, socketCellUsed = itemData.socketCellUsed == true, price = price,
         }
     end
 end
