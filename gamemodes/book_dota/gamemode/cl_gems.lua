@@ -364,13 +364,12 @@ local function OpenGemMenu(skipRequest)
         MakeLabel(right, record.kind == "weapon" and "Weapon · active while carried in inventory" or (record.location == "equipped" and "Equipped item · bonuses currently active" or "Inventory item · bonuses inactive"), 22, 50, right:GetWide() - 44, 22, "DermaDefault", Color(155, 165, 185))
         MakeLabel(right, "Sockets: " .. tostring(record.sockets or 0), 22, 82, 200, 22, "DermaDefaultBold", Color(210, 210, 225))
 
-        local total = { red = 0, blue = 0, green = 0, yellow = 0 }
+        local effectParts = {}
         for _, gem in pairs(record.gems or {}) do
-            if total[gem.color] then total[gem.color] = total[gem.color] + GemValue(gem) end
+            effectParts[#effectParts + 1] = GemEffectText(gem)
         end
-        local bonusText = string.format("Gem bonuses: Damage +%d   Armor +%d   Max HP +%d   Speed +%d%%",
-            total.red, total.blue, total.green, total.yellow)
-        MakeLabel(right, bonusText, 22, 108, right:GetWide() - 44, 24, "DermaDefault", Color(175, 205, 175))
+        local bonusText = #effectParts > 0 and ("Gem bonuses: " .. table.concat(effectParts, "  ·  ")) or "Gem bonuses: none"
+        MakeLabel(right, bonusText, 22, 108, right:GetWide() - 44, 34, "DermaDefault", Color(175, 205, 175))
 
         MakeLabel(right, "SOCKETS", 22, 150, 200, 22, "DermaDefaultBold", Color(190, 195, 215))
         local socketY = 178
