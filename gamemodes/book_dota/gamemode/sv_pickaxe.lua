@@ -198,14 +198,14 @@ function BOOK_DOTA.PickaxeConsumeGems(wep)
     if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
 
     local gems = GetPickaxeGems(ply, wep)
-    if #gems < 3 then
+    if #gems ~= 3 then
         ply:ChatPrint("The pickaxe needs three socketed gems.")
         ply:EmitSound("buttons/button10.wav", 60, 90)
         return false
     end
 
     local consumed = LOTB_GEMS.ConsumeWeaponGems(ply, wep)
-    if #consumed < 3 then return false end
+    if #consumed ~= 3 then return false end
 
     local totalHealth, totalArmor, totalGold = 0, 0, 0
     for _, gem in ipairs(consumed) do
