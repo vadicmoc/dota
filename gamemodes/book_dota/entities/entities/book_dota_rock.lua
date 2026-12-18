@@ -68,9 +68,8 @@ function ENT:Initialize()
     -- Combine portal/energy material to distinguish a Gem Rock visually.
     self.IsGemRock = math.random(1, 100) <= 25
     if self.IsGemRock then
-        self:SetMaterial("models/props_combine/portalball001_sheet")
-        self:SetColor(Color(190, 145, 255))
-        self:SetRenderMode(RENDERMODE_TRANSCOLOR)
+        self:SetMaterial("models/shadertest/shader5")
+        self:SetColor(Color(255, 255, 255, 255))
     end
 end
 
