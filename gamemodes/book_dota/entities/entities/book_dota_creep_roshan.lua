@@ -239,5 +239,43 @@ function ENT:Die(dmg)
         heart:Activate()
     end
 
+    -- Roshan also drops 3-5 random gemstones.
+    -- Common rarity is excluded: Uncommon, Rare, Epic or Legendary only.
+    local gemColors = { "red", "blue", "green", "yellow" }
+    local gemRarities = {
+        { rarity = "uncommon", weight = 25 },
+        { rarity = "rare", weight = 10 },
+        { rarity = "epic", weight = 4 },
+        { rarity = "legendary", weight = 1 },
+    }
+
+    local totalWeight = 0
+    for _, entry in ipairs(gemRarities) do
+        totalWeight = totalWeight + entry.weight
+    end
+
+    for i = 1, math.random(3, 5) do
+        local roll = math.random(1, totalWeight)
+        local selectedRarity = "uncommon"
+
+        for _, entry in ipairs(gemRarities) do
+            roll = roll - entry.weight
+            if roll <= 0 then
+                selectedRarity = entry.rarity
+                break
+            end
+        end
+
+        local pickup = ents.Create("book_dota_gem_pickup")
+        if IsValid(pickup) then
+            pickup:SetPos(dropPos + VectorRand() * 28 + Vector(0, 0, 16))
+            pickup:SetAngles(Angle(0, math.random(0, 359), 0))
+            pickup.GemColor = gemColors[math.random(#gemColors)]
+            pickup.GemRarity = selectedRarity
+            pickup:Spawn()
+            pickup:Activate()
+        end
+    end
+
     self.BaseClass.Die(self, dmg)
 end
