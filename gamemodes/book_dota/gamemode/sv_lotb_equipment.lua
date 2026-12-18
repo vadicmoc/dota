@@ -331,6 +331,10 @@ local function ApplyBuffs(ply)
         newBuffs.armor  = (newBuffs.armor or 0) + (gemBuffs.armor or 0)
         newBuffs.damage = (newBuffs.damage or 0) + (gemBuffs.damage or 0)
         newBuffs.speed  = (newBuffs.speed or 0) + (gemBuffs.speed or 0)
+        newBuffs.mana   = (newBuffs.mana or 0) + (gemBuffs.mana or 0)
+        -- Evasion from amethysts is kept separate and stacks multiplicatively
+        -- with the player's existing equipment evasion.
+        newBuffs.gemEvasion = gemBuffs.gemEvasion or 0
     end
 
     ply.EquipBuffs = newBuffs
@@ -1703,6 +1707,11 @@ local function GetEvasionStats(ply)
     -- 1) Пассивка от предметов
     if ply.EquipBuffs and ply.EquipBuffs.evasion then
         total = math.max(total, ply.EquipBuffs.evasion / 100)
+    end
+
+    -- Amethyst evasion stacks multiplicatively with normal item evasion.
+    if ply.EquipBuffs and ply.EquipBuffs.gemEvasion and ply.EquipBuffs.gemEvasion > 0 then
+        total = 1 - (1 - total) * (1 - ply.EquipBuffs.gemEvasion / 100)
     end
 
     -- 2) Временные бонусы (Blast Rig proc)
