@@ -139,6 +139,29 @@ function G.GiveGem(ply, color, rarity)
     return true
 end
 
+-- Bulk grant used by administrative commands. Sync once after all gems are created.
+function G.GiveGems(ply, color, rarity, amount)
+    if not IsValid(ply) then return false, 0 end
+    local data = EnsureData(ply)
+    if not data or not G.Colors[color] or not G.Rarities[rarity] then return false, 0 end
+
+    amount = math.floor(tonumber(amount) or 0)
+    amount = math.Clamp(amount, 1, 1000)
+    local given = 0
+
+    for _ = 1, amount do
+        local gem = RandomGem(data, rarity, color)
+        if not gem then break end
+        data.gems[#data.gems + 1] = gem
+        given = given + 1
+    end
+
+    if given <= 0 then return false, 0 end
+    SavePlayer(ply)
+    SendSync(ply)
+    return true, given
+end
+
 local function GetGemValue(gem)
     if not istable(gem) then return nil end
     local color = G.Colors[gem.color]
