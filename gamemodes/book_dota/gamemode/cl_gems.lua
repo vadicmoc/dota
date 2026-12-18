@@ -257,6 +257,9 @@ local function MakeLabel(parent, text, x, y, w, h, font, color)
 end
 
 local function OpenGemMenu(skipRequest)
+    -- Do not let the parent menu steal focus from crafting/upgrading windows.
+    if IsValid(CraftFrame) or IsValid(UpgradeFrame) then return end
+
     if IsValid(GemFrame) then
         GemFrame:Remove()
         GemFrame = nil
@@ -707,8 +710,8 @@ net.Receive("LOTB_Gems_UpgradeResult", function()
     if not IsValid(UpgradeFrame) or not UpgradePending then return end
 
     UpgradePending = false
-    if success and not CanUpgradeAnyGem() then
-        UpgradeFrame:Remove()
+    if success and IsValid(UpgradeFrame) then
+        UpgradeFrame:Close()
     end
 end)
 
@@ -717,6 +720,8 @@ net.Receive("LOTB_Gems_CraftResult", function()
     CraftPending = false
     if not success then
         chat.AddText(Color(240, 150, 100), "[Gems] Not enough matching gems to craft this recipe.")
+    elseif IsValid(CraftFrame) then
+        CraftFrame:Close()
     end
 end)
 
@@ -726,7 +731,9 @@ net.Receive("LOTB_Gems_Sync", function()
     GemData.items = data.items or {}
     LOTB_GEMS.ClientData = GemData
 
-    if IsValid(GemFrame) then
+    -- Keep modal windows on top. Rebuilding the parent here would call
+    -- MakePopup() and place the gem menu over the craft/upgrade dialog.
+    if IsValid(GemFrame) and not IsValid(CraftFrame) and not IsValid(UpgradeFrame) then
         local oldSelection = SelectedItem
         GemFrame:Remove()
         GemFrame = nil
