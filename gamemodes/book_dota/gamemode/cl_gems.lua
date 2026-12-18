@@ -315,20 +315,22 @@ local function OpenGemMenu(skipRequest)
                 for _, gem in pairs(item.gems or {}) do
                     local rarity = gem.rarity or "common"
                     local v = SPECIAL_GEM_VALUES
-                    if gem.color == "red" then totals.damage = totals.damage + GemValue(gem)
-                    elseif gem.color == "blue" then totals.armor = totals.armor + GemValue(gem)
-                    elseif gem.color == "green" then totals.health = totals.health + GemValue(gem)
-                    elseif gem.color == "yellow" then totals.speed = totals.speed + GemValue(gem)
-                    elseif gem.color == "purple" then
-                        totals.evasionLeft = totals.evasionLeft * (1-(v.purple.evasion[rarity] or 0)/100)
-                        totals.mana = totals.mana + (v.purple.mana[rarity] or 0)
-                    elseif gem.color == "orange" then totals.cooldownLeft = totals.cooldownLeft * (1-(v.orange.cooldown[rarity] or 0)/100)
-                    elseif gem.color == "brown" then totals.armorRegen = totals.armorRegen + (v.brown.armor_regen[rarity] or 1)
-                    elseif gem.color == "lime" then totals.healthRegen = totals.healthRegen + (v.lime.health_regen[rarity] or 1)
-                    elseif gem.color == "turquoise" then totals.manaRegen = totals.manaRegen + (v.turquoise.mana_regen[rarity] or 1)
-                    elseif gem.color == "cyan" then
-                        totals.life = totals.life + (v.cyan.lifesteal[rarity] or 1)
-                        totals.spell = totals.spell + (v.cyan.spell_lifesteal[rarity] or 1)
+                    if active then
+                        if gem.color == "red" then totals.damage = totals.damage + GemValue(gem)
+                        elseif gem.color == "blue" then totals.armor = totals.armor + GemValue(gem)
+                        elseif gem.color == "green" then totals.health = totals.health + GemValue(gem)
+                        elseif gem.color == "yellow" then totals.speed = totals.speed + GemValue(gem)
+                        elseif gem.color == "purple" then
+                            totals.evasionLeft = totals.evasionLeft * (1-(v.purple.evasion[rarity] or 0)/100)
+                            totals.mana = totals.mana + (v.purple.mana[rarity] or 0)
+                        elseif gem.color == "orange" then totals.cooldownLeft = totals.cooldownLeft * (1-(v.orange.cooldown[rarity] or 0)/100)
+                        elseif gem.color == "brown" then totals.armorRegen = totals.armorRegen + (v.brown.armor_regen[rarity] or 1)
+                        elseif gem.color == "lime" then totals.healthRegen = totals.healthRegen + (v.lime.health_regen[rarity] or 1)
+                        elseif gem.color == "turquoise" then totals.manaRegen = totals.manaRegen + (v.turquoise.mana_regen[rarity] or 1)
+                        elseif gem.color == "cyan" then
+                            totals.life = totals.life + (v.cyan.lifesteal[rarity] or 1)
+                            totals.spell = totals.spell + (v.cyan.spell_lifesteal[rarity] or 1)
+                        end
                     end
                     effects[#effects+1] = GemEffectText(gem)
                 end
@@ -458,6 +460,23 @@ local function OpenGemMenu(skipRequest)
             MakeLabel(gemsPanel, "No gems match the selected filters.", 4, 4, 300, 22)
         end
     end
+
+    local summaryButton = vgui.Create("DButton", left)
+    summaryButton:SetPos(8, 40)
+    summaryButton:SetSize(left:GetWide() - 16, 28)
+    summaryButton:SetText("")
+    summaryButton.Paint = function(self, w, h)
+        draw.RoundedBox(2, 0, 0, w, h, self:IsHovered() and Color(65, 60, 42) or Color(35, 34, 27))
+        surface.SetDrawColor(THEME.gold)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+        draw.SimpleText("TOTAL SUMMARY", "Gem_Small", w/2, h/2, THEME.gold, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+    end
+    summaryButton.DoClick = function()
+        SelectedItem = nil
+        RefreshRight()
+    end
+    itemList:SetPos(8, 76)
+    itemList:SetTall(left:GetTall() - 130)
 
     local records = GemData.items or {}
     table.sort(records, function(a, b)
@@ -712,6 +731,10 @@ hook.Add("PlayerButtonDown", "LOTB_Gems_OpenMenu", function(ply, key)
 end)
 
 concommand.Add("lotb_gems", OpenGemMenu)
+
+timer.Simple(2, function()
+    if RequestSync then RequestSync() end
+end)
 
 hook.Add("ShutDown", "LOTB_Gems_Cleanup", function()
     if IsValid(GemFrame) then GemFrame:Remove() end
