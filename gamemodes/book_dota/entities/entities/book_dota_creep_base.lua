@@ -782,6 +782,55 @@ function ENT:Die(dmg)
         EQUIPMENT.TryCreepDrop(self, attacker)
     end
 
+    -- В режиме Defence боссы и мини-боссы дополнительно роняют самоцветы.
+    -- Мини-босс: 1-2 самоцвета (Uncommon/Rare).
+    -- Босс: 3-5 самоцветов (Rare/Epic/Legendary).
+    if SERVER and BOOK_DOTA and BOOK_DOTA.GAME_MODE == 4
+        and (self.CreepClass == "book_dota_creep_miniboss"
+            or self.CreepClass == "book_dota_creep_boss")
+        and LOTB_GEMS and LOTB_GEMS.Colors then
+
+        local isBoss = self.CreepClass == "book_dota_creep_boss"
+        local gemColors = { "red", "blue", "green", "yellow" }
+        local rarityPool = isBoss and {
+            { rarity = "rare", weight = 60 },
+            { rarity = "epic", weight = 30 },
+            { rarity = "legendary", weight = 10 },
+        } or {
+            { rarity = "uncommon", weight = 75 },
+            { rarity = "rare", weight = 25 },
+        }
+
+        local totalWeight = 0
+        for _, entry in ipairs(rarityPool) do
+            totalWeight = totalWeight + entry.weight
+        end
+
+        local dropCount = isBoss and math.random(3, 5) or math.random(1, 2)
+        for i = 1, dropCount do
+            local roll = math.random(1, totalWeight)
+            local rarity = rarityPool[1].rarity
+
+            for _, entry in ipairs(rarityPool) do
+                roll = roll - entry.weight
+                if roll <= 0 then
+                    rarity = entry.rarity
+                    break
+                end
+            end
+
+            local pickup = ents.Create("book_dota_gem_pickup")
+            if IsValid(pickup) then
+                pickup:SetPos(pos + VectorRand() * 32 + Vector(0, 0, 18))
+                pickup:SetAngles(Angle(0, math.random(0, 359), 0))
+                pickup.GemColor = gemColors[math.random(#gemColors)]
+                pickup.GemRarity = rarity
+                pickup:Spawn()
+                pickup:Activate()
+            end
+        end
+    end
+
     net.Start("BookDota_CreepDeathFX")
         net.WriteVector(pos)
     net.Broadcast()
