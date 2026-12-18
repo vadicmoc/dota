@@ -50,6 +50,7 @@ G.SpecialValues = {
 }
 
 util.AddNetworkString("LOTB_Gems_Sync")
+util.AddNetworkString("LOTB_Gems_PlayReceiveSound")
 
 -- Ship custom gem sounds when the files exist in sound/menus.
 for _, soundName in ipairs({ "crystal.ogg", "jar1.ogg", "jar2.ogg", "jar3.ogg", "jar4.ogg" }) do
@@ -153,7 +154,9 @@ local function RandomGem(data, forcedRarity, forcedColor)
 end
 
 local function PlayGemReceiveSound(ply)
-    if IsValid(ply) then ply:EmitSound("menus/crystal.ogg", 70, 100, 1) end
+    if not IsValid(ply) then return end
+    net.Start("LOTB_Gems_PlayReceiveSound")
+    net.Send(ply)
 end
 
 function G.GiveGem(ply, color, rarity)
