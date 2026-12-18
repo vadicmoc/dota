@@ -366,13 +366,14 @@ local function OpenGemMenu(skipRequest)
                     if active then AddGemSummary(gem, 1) end
                     effects[#effects+1] = GemEffectText(gem)
                 end
-                if item.copycat then
+                local copierCount = math.max(0, tonumber(item.copycatCount) or (item.copycat and 1 or 0))
+                if copierCount > 0 then
                     if active then
                         for _, gem in pairs(item.gems or {}) do
-                            AddGemSummary(gem, 0.4)
+                            AddGemSummary(gem, 0.4 * copierCount)
                         end
                     end
-                    effects[#effects+1] = "Gem Copier: +40% copied effects"
+                    effects[#effects+1] = "Gem Copier ×" .. copierCount .. ": +" .. (40 * copierCount) .. "% copied effects"
                 end
                 if #effects > 0 then
                     MakeLabel(summaryCanvas, PrettyName(item) .. (active and "  [ACTIVE]" or "  [inactive]"), 8, y, summaryScroll:GetWide()-16, 18, "DermaDefaultBold", active and Color(175,220,175) or THEME.dim)
@@ -407,8 +408,9 @@ local function OpenGemMenu(skipRequest)
         for _, gem in pairs(record.gems or {}) do
             effectParts[#effectParts + 1] = GemEffectText(gem)
         end
-        if record.copycat then
-            effectParts[#effectParts + 1] = "Gem Copier: +40% of all other socketed gem effects"
+        local copierCount = math.max(0, tonumber(record.copycatCount) or (record.copycat and 1 or 0))
+        if copierCount > 0 then
+            effectParts[#effectParts + 1] = "Gem Copier ×" .. copierCount .. ": +" .. (40 * copierCount) .. "% of other socketed gem effects"
         end
         local bonusText = #effectParts > 0 and ("Gem bonuses: " .. table.concat(effectParts, "  ·  ")) or "Gem bonuses: none"
         MakeLabel(right, bonusText, 22, 108, right:GetWide() - 44, 34, "DermaDefault", Color(175, 205, 175))
@@ -464,10 +466,6 @@ local function OpenGemMenu(skipRequest)
             toolButton.DoClick = function()
                 if tool.id == "extractor" and not (record.gems and record.gems[SelectedSocket]) then
                     chat.AddText(Color(240, 190, 90), "[Gems] Select a filled socket first.")
-                    return
-                end
-                if tool.id == "copier" and record.copycat then
-                    chat.AddText(Color(240, 190, 90), "[Gems] This item already has a Gem Copier.")
                     return
                 end
                 if tool.id == "socket_cell" and record.socketCellUsed then
