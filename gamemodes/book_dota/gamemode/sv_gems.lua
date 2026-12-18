@@ -25,6 +25,7 @@ G.Colors = {
 util.AddNetworkString("LOTB_Gems_Sync")
 util.AddNetworkString("LOTB_Gems_RequestSync")
 util.AddNetworkString("LOTB_Gems_Insert")
+util.AddNetworkString("LOTB_Gems_Upgrade")
 
 local function GetSteamKey(ply)
     if not IsValid(ply) or ply:IsBot() then return nil end
@@ -102,11 +103,24 @@ local function CreateGem(data, color, rarity)
     }
 end
 
-local function RandomGem(data)
+local function RandomGem(data, forcedRarity, forcedColor)
     local colors = { "red", "blue", "green", "yellow" }
+    local color = forcedColor or colors[math.random(#colors)]
     local roll = math.random(1, 100)
-    local rarity = roll <= 70 and "common" or (roll <= 95 and "rare" or "epic")
-    return CreateGem(data, colors[math.random(#colors)], rarity)
+    local rarity = forcedRarity or (roll <= 70 and "common" or (roll <= 95 and "rare" or "epic"))
+    return CreateGem(data, color, rarity)
+end
+
+function G.GiveGem(ply, color, rarity)
+    if not IsValid(ply) then return false end
+    local data = EnsureData(ply)
+    if not data or not G.Colors[color] or not G.Rarities[rarity] then return false end
+    local gem = RandomGem(data, rarity, color)
+    if not gem then return false end
+    data.gems[#data.gems + 1] = gem
+    SavePlayer(ply)
+    SendSync(ply)
+    return true
 end
 
 local function GetGemValue(gem)
@@ -281,6 +295,31 @@ end
 
 net.Receive("LOTB_Gems_RequestSync", function(_, ply)
     if not IsValid(ply) then return end
+    SendSync(ply)
+end)
+
+net.Receive("LOTB_Gems_Upgrade", function(_, ply)
+    if not IsValid(ply) then return end
+    local color = net.ReadString()
+    local rarity = net.ReadString()
+    local nextRarity = rarity == "common" and "rare" or (rarity == "rare" and "epic" or nil)
+    if not G.Colors[color] or not nextRarity then return end
+
+    local data = EnsureData(ply)
+    local found = {}
+    for i, gem in ipairs(data.gems) do
+        if istable(gem) and gem.color == color and gem.rarity == rarity then
+            found[#found + 1] = i
+            if #found == 3 then break end
+        end
+    end
+    if #found < 3 then return end
+
+    table.sort(found, function(a, b) return a > b end)
+    for _, index in ipairs(found) do table.remove(data.gems, index) end
+    data.gems[#data.gems + 1] = RandomGem(data, nextRarity, color)
+
+    SavePlayer(ply)
     SendSync(ply)
 end)
 
