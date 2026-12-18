@@ -269,6 +269,9 @@ end
             if phase == "battle" and not data.nearFountain then return false end
             return true
         end
+        if sub == "Gems" then
+            return data.gemShopAvailable == true
+        end
         if phase == "battle" then
             if subLower == "special" then return true end
             if not allowedLower[subLower] then return false end
@@ -296,6 +299,16 @@ end
             groups["Equipment"][#groups["Equipment"] + 1] = item
         end
         order[#order + 1] = "Equipment"
+    end
+
+    if data.gemShopAvailable and data.gemTools and #data.gemTools > 0 then
+        groups["Gems"] = {}
+        for _, item in ipairs(data.gemTools) do
+            local copy = table.Copy(item)
+            copy._isGemTool = true
+            groups["Gems"][#groups["Gems"] + 1] = copy
+        end
+        order[#order + 1] = "Gems"
     end
 
     table.sort(order)
@@ -381,6 +394,14 @@ end
                     list[#list + 1] = copy
                 end
             end
+            for _, item in ipairs(data.gemTools or {}) do
+                if data.gemShopAvailable and matchItem(item, "equip") then
+                    local copy = table.Copy(item)
+                    copy._isEquip = false
+                    copy._isGemTool = true
+                    list[#list + 1] = copy
+                end
+            end
             for _, wep in ipairs(data.weapons or {}) do
                 if CanBuySub(wep.subcategory) and matchItem(wep, "weapon") then
                     local copy = table.Copy(wep)
@@ -392,6 +413,7 @@ end
             list = groups[sub] or {}
             for _, item in ipairs(list) do
                 item._isEquip = (sub == "Equipment")
+                item._isGemTool = (sub == "Gems")
             end
         end
 
@@ -486,6 +508,8 @@ end
             descLabel:SetSize(row:GetWide() - 320, 42)
             if isEquip then
                 descLabel:SetText(string.upper(item.slot or "?") .. "  —  " .. (item.desc or ""))
+            elseif item._isGemTool then
+                descLabel:SetText(item.desc or "")
             else
                 descLabel:SetText(item.purpose or "")
             end
@@ -525,9 +549,15 @@ end
                 )
             end
             buyBtn.DoClick = function()
-                net.Start(isEquip and "BookDota_BuyEquipment" or "BookDota_BuyWeapon")
-                    net.WriteString(item.class)
-                net.SendToServer()
+                if item._isGemTool then
+                    net.Start("BookDota_BuyGemTool")
+                        net.WriteString(item.id)
+                    net.SendToServer()
+                else
+                    net.Start(isEquip and "BookDota_BuyEquipment" or "BookDota_BuyWeapon")
+                        net.WriteString(item.class)
+                    net.SendToServer()
+                end
             end
 
             row.PerformLayout = function(_, w, h)
