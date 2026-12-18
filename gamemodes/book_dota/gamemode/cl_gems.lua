@@ -238,7 +238,13 @@ local function RequestSync()
 end
 
 local function InsertGem(itemID, socket, gemID)
-    _G.LOTB_GemPendingInsert = { itemID = itemID, socket = socket }
+    local pending = { itemID = itemID, socket = socket }
+    _G.LOTB_GemPendingInsert = pending
+    timer.Simple(2, function()
+        if _G.LOTB_GemPendingInsert == pending then
+            _G.LOTB_GemPendingInsert = nil
+        end
+    end)
     net.Start("LOTB_Gems_Insert")
         net.WriteString(itemID)
         net.WriteUInt(socket, 8)
