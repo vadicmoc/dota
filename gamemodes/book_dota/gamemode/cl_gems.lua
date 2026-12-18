@@ -8,6 +8,8 @@ local GemData = { gems = {}, items = {} }
 local GemFrame
 local SelectedItem
 local SelectedSocket = 1
+local SelectedGemColor = "all"
+local SelectedGemRarity = "all"
 
 surface.CreateFont("Gem_Title", { font = "Segoe UI", size = 22, weight = 900, antialias = true })
 surface.CreateFont("Gem_Label", { font = "Segoe UI", size = 16, weight = 800, antialias = true })
@@ -57,8 +59,10 @@ local COLORS = {
 }
 local RARITIES = {
     common = { name = "Common", color = Color(175, 175, 175) },
+    uncommon = { name = "Uncommon", color = Color(105, 190, 125) },
     rare = { name = "Rare", color = Color(75, 145, 255) },
     epic = { name = "Epic", color = Color(195, 90, 255) },
+    legendary = { name = "Legendary", color = Color(255, 190, 65) },
 }
 local STAT_NAMES = {
     red = "Damage",
@@ -69,10 +73,10 @@ local STAT_NAMES = {
 
 local function GemValue(gem)
     local values = {
-        red = { common = 2, rare = 5, epic = 10 },
-        blue = { common = 5, rare = 12, epic = 25 },
-        green = { common = 10, rare = 25, epic = 50 },
-        yellow = { common = 2, rare = 5, epic = 10 },
+        red = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 },
+        blue = { common = 5, uncommon = 8, rare = 12, epic = 25, legendary = 50 },
+        green = { common = 10, uncommon = 15, rare = 25, epic = 50, legendary = 100 },
+        yellow = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 },
     }
     return values[gem.color] and values[gem.color][gem.rarity] or 0
 end
@@ -259,12 +263,45 @@ local function OpenGemMenu(skipRequest)
             socketY = socketY + 48
         end
 
-        MakeLabel(right, "AVAILABLE GEMS  ·  click one to insert into selected socket", 22, socketY + 10, right:GetWide() - 44, 24, "DermaDefaultBold", Color(190, 195, 215))
-        local gemsPanel = vgui.Create("DScrollPanel", right)
-        gemsPanel:SetPos(22, socketY + 38)
-        gemsPanel:SetSize(right:GetWide() - 44, right:GetTall() - socketY - 52)
+        MakeLabel(right, "AVAILABLE GEMS  ·  click one to insert into selected socket", 22, socketY + 8, right:GetWide() - 44, 22, "DermaDefaultBold", Color(190, 195, 215))
 
+        local colorFilter = vgui.Create("DComboBox", right)
+        colorFilter:SetPos(22, socketY + 34)
+        colorFilter:SetSize(190, 28)
+        colorFilter:SetValue(SelectedGemColor == "all" and "All colors" or (SelectedGemColor:upper()))
+        colorFilter:AddChoice("All colors", "all")
+        for _, colorName in ipairs({"red", "blue", "green", "yellow"}) do
+            colorFilter:AddChoice(colorName:upper(), colorName)
+        end
+        colorFilter.OnSelect = function(_, _, _, data)
+            SelectedGemColor = data or "all"
+            RefreshRight()
+        end
+
+        local rarityFilter = vgui.Create("DComboBox", right)
+        rarityFilter:SetPos(222, socketY + 34)
+        rarityFilter:SetSize(190, 28)
+        rarityFilter:SetValue(SelectedGemRarity == "all" and "All rarities" or ((RARITIES[SelectedGemRarity] or {}).name or "All rarities"))
+        rarityFilter:AddChoice("All rarities", "all")
+        for _, rarityName in ipairs({"common", "uncommon", "rare", "epic", "legendary"}) do
+            rarityFilter:AddChoice(RARITIES[rarityName].name, rarityName)
+        end
+        rarityFilter.OnSelect = function(_, _, _, data)
+            SelectedGemRarity = data or "all"
+            RefreshRight()
+        end
+
+        local gemsPanel = vgui.Create("DScrollPanel", right)
+        gemsPanel:SetPos(22, socketY + 70)
+        gemsPanel:SetSize(right:GetWide() - 44, right:GetTall() - socketY - 84)
+
+        local shownGems = 0
         for _, gem in ipairs(GemData.gems or {}) do
+            local matchesColor = SelectedGemColor == "all" or gem.color == SelectedGemColor
+            local matchesRarity = SelectedGemRarity == "all" or gem.rarity == SelectedGemRarity
+            if not matchesColor or not matchesRarity then continue end
+
+            shownGems = shownGems + 1
             local button = vgui.Create("DButton", gemsPanel)
             button:Dock(TOP)
             button:DockMargin(0, 0, 0, 5)
@@ -286,8 +323,8 @@ local function OpenGemMenu(skipRequest)
                 InsertGem(record.id, SelectedSocket, gem.id)
             end
         end
-        if table.IsEmpty(GemData.gems or {}) then
-            MakeLabel(gemsPanel, "No gems available.", 4, 4, 250, 22)
+        if shownGems == 0 then
+            MakeLabel(gemsPanel, "No gems match the selected filters.", 4, 4, 300, 22)
         end
     end
 
@@ -343,7 +380,7 @@ local function OpenGemMenu(skipRequest)
     end
     upgradeButton.DoClick = function()
         local upgradeFrame = vgui.Create("DFrame")
-        upgradeFrame:SetSize(430, 360)
+        upgradeFrame:SetSize(430, 500)
         upgradeFrame:Center()
         upgradeFrame:SetTitle("")
         upgradeFrame:MakePopup()
@@ -361,17 +398,23 @@ local function OpenGemMenu(skipRequest)
         closeUpgrade:SetText("X")
         closeUpgrade.DoClick = function() upgradeFrame:Remove() end
 
-        for _, rarity in ipairs({"common", "rare"}) do
+        local upgradeRarities = {"common", "uncommon", "rare", "epic"}
+        for rarityIndex, rarity in ipairs(upgradeRarities) do
             for colorIndex, color in ipairs({"red", "blue", "green", "yellow"}) do
                 local count = 0
                 for _, owned in ipairs(GemData.gems or {}) do
                     if owned.color == color and owned.rarity == rarity then count = count + 1 end
                 end
-                local nextRarity = rarity == "common" and "rare" or "epic"
+                local nextRarity = ({
+                    common = "uncommon",
+                    uncommon = "rare",
+                    rare = "epic",
+                    epic = "legendary",
+                })[rarity]
                 local btn = vgui.Create("DButton", upgradeFrame)
                 local col = (colorIndex - 1) % 2
                 local row = math.floor((colorIndex - 1) / 2)
-                btn:SetPos(18 + col * 200, 112 + row * 48 + (rarity == "rare" and 104 or 0))
+                btn:SetPos(18 + col * 200, 100 + (rarityIndex - 1) * 92 + row * 44)
                 btn:SetSize(190, 42)
                 btn:SetText("")
                 btn:SetEnabled(count >= 3)
