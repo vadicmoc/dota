@@ -97,6 +97,7 @@ include("cl_globalstats.lua")
 include("cl_mainmenu.lua")
 include("sh_levels.lua")
 include("cl_levels.lua")
+include("sv_ulx.lua")
 
 
 
