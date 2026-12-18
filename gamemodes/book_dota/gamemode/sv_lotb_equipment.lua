@@ -2337,9 +2337,9 @@ attacker:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 75, 100)
     local inflictor = dmg:GetInflictor()
     if CanLifestealFrom(target, attacker) and IsArtifactWeapon(inflictor) then
         local ls = GetLifestealStats(attacker)
-        if ls and finalDamage > 1 then
-            local basePercent = ls.percent or 0
-            local gemPercent = (attacker.EquipBuffs and attacker.EquipBuffs.gemLifesteal) or 0
+        local gemPercent = (attacker.EquipBuffs and attacker.EquipBuffs.gemLifesteal) or 0
+        if (ls or gemPercent > 0) and finalDamage > 1 then
+            local basePercent = ls and ls.percent or 0
             local multiplier = 1
             if attacker._SatanicActiveUntil and CurTime() < attacker._SatanicActiveUntil then
                 multiplier = attacker._SatanicMultiplier or 4
@@ -2373,9 +2373,9 @@ attacker:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 75, 100)
     -- 10b) SPELL LIFESTEAL (Voodoo Mask / Bloodstone)
     if CanLifestealFrom(target, attacker) and not IsArtifactWeapon(inflictor) then
         local sls = GetSpellLifestealStats(attacker)
-        if sls and finalDamage > 1 then
-            local basePercent = sls.percent or 0
-            local gemPercent = (attacker.EquipBuffs and attacker.EquipBuffs.gemSpellLifesteal) or 0
+        local gemPercent = (attacker.EquipBuffs and attacker.EquipBuffs.gemSpellLifesteal) or 0
+        if (sls or gemPercent > 0) and finalDamage > 1 then
+            local basePercent = sls and sls.percent or 0
             local multiplier = 1
             if attacker._BloodstoneActiveUntil and CurTime() < attacker._BloodstoneActiveUntil then
                 multiplier = attacker._BloodstoneMultiplier or 4
