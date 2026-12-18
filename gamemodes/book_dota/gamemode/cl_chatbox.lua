@@ -902,9 +902,10 @@ local function BuildMessageTextMap(msg, msgIdx, x, y, maxWidth)
     if #firstLines > 1 then
         local rest = ""
         for i = 2, #firstLines do rest = rest .. firstLines[i].text end
+        local restOffset = UTF8Len(first.text)
         for i, line in ipairs(WrapPlainText(rest, "BookDota_Chat", maxWidth)) do
             result[#result + 1] = { msgIdx = msgIdx, text = line.text,
-                startChar = line.startChar, x = x, y = y + i * LINE_H }
+                startChar = restOffset + line.startChar, x = x, y = y + i * LINE_H }
         end
     end
     return result
