@@ -78,6 +78,38 @@ local function GetEquipIcon(class)
     return mat
 end
 
+local function GetGemTooltip(classname, kind, location, slot)
+    local data = LOTB_GEMS and LOTB_GEMS.ClientData
+    if not data or not data.items then return nil end
+    local parts = {}
+    local values = {
+        red={common=2,uncommon=3,rare=5,epic=10,legendary=20},
+        blue={common=5,uncommon=8,rare=12,epic=25,legendary=50},
+        green={common=10,uncommon=15,rare=25,epic=50,legendary=100},
+        yellow={common=2,uncommon=3,rare=5,epic=10,legendary=20}
+    }
+    local effects = {
+        purple="Evasion and max mana", orange="Active item cooldown",
+        brown="Armor regeneration (1 per 4s base)", lime="Health regeneration (1 per 4s base)",
+        turquoise="Mana regeneration (1 per 4s base)", cyan="Physical and magical lifesteal (1% each base)"
+    }
+    for _, record in ipairs(data.items) do
+        if record.class == classname and record.kind == kind
+            and (not location or record.location == location)
+            and (not slot or record.slot == slot) then
+            for _, gem in pairs(record.gems or {}) do
+                local rarity = gem.rarity or "common"
+                local text = gem.name or "Gem"
+                if values[gem.color] then text = text .. " +" .. tostring(values[gem.color][rarity] or 0)
+                elseif effects[gem.color] then text = text .. " — " .. effects[gem.color] end
+                parts[#parts+1] = text .. " (" .. string.upper(rarity) .. ")"
+            end
+        end
+    end
+    if #parts == 0 then return nil end
+    return "Socketed gems:\n" .. table.concat(parts, "\n")
+end
+
 local function GetWeaponIcon(class)
     if not class or class == "" then return nil end
     if WEAPON_ICON_CACHE_CLIENT[class] ~= nil then return WEAPON_ICON_CACHE_CLIENT[class] or nil end
@@ -272,6 +304,7 @@ surface.SetDrawColor(borderColor.r, borderColor.g, borderColor.b, 220)
         end
     end
 
+    btn:SetTooltip(GetGemTooltip(equippedClass, "equipment", "equipped", slotId) or slotInfo.name)
     btn.DoClick = function()
         if not equippedClass then return end
         if SellMode then
@@ -424,6 +457,7 @@ local function BuildContent(f)
             row:SetTall(30)
             row:SetText("")
 
+            row:SetTooltip(GetGemTooltip(class, "weapon") or class)
             row.Paint = function(self, w2, h2)
                 if not IsValid(wep) then return end
 
@@ -543,6 +577,7 @@ local function BuildContent(f)
         row:SetTall(32)
         row:SetText("")
 
+        row:SetTooltip(GetGemTooltip(classname, "equipment", "inventory") or def.name)
         row.Paint = function(self, w2, h2)
             local bg
             if SellMode and canSell and self:IsHovered() then
