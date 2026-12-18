@@ -1016,6 +1016,7 @@ SetGlobalFloat("bookdota_match_start", 0)
             data.savedWeapons = {}
             data.lifeKills = 0
             data._hadFirstSpawn = false
+            data._receivedFirstGem = false
 
             data.round_damage_dealt    = 0
             data.round_damage_taken    = 0
