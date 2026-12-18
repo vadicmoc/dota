@@ -29,6 +29,7 @@ util.AddNetworkString("LOTB_Gems_Sync")
 util.AddNetworkString("LOTB_Gems_RequestSync")
 util.AddNetworkString("LOTB_Gems_Insert")
 util.AddNetworkString("LOTB_Gems_Upgrade")
+util.AddNetworkString("LOTB_Gems_UpgradeResult")
 
 local function GetSteamKey(ply)
     if not IsValid(ply) or ply:IsBot() then return nil end
@@ -309,7 +310,10 @@ net.Receive("LOTB_Gems_Upgrade", function(_, ply)
         rare = "epic",
         epic = "legendary",
     })[rarity]
-    if not G.Colors[color] or not nextRarity then return end
+    if not G.Colors[color] or not nextRarity then
+        net.Start("LOTB_Gems_UpgradeResult") net.WriteBool(false) net.Send(ply)
+        return
+    end
 
     local data = EnsureData(ply)
     local found = {}
@@ -319,7 +323,10 @@ net.Receive("LOTB_Gems_Upgrade", function(_, ply)
             if #found == 3 then break end
         end
     end
-    if #found < 3 then return end
+    if #found < 3 then
+        net.Start("LOTB_Gems_UpgradeResult") net.WriteBool(false) net.Send(ply)
+        return
+    end
 
     table.sort(found, function(a, b) return a > b end)
     for _, index in ipairs(found) do table.remove(data.gems, index) end
@@ -327,6 +334,12 @@ net.Receive("LOTB_Gems_Upgrade", function(_, ply)
 
     SavePlayer(ply)
     SendSync(ply)
+
+    -- Explicit acknowledgement: the client evaluates remaining combinations
+    -- only after this particular upgrade has been completed and synced.
+    net.Start("LOTB_Gems_UpgradeResult")
+        net.WriteBool(true)
+    net.Send(ply)
 end)
 
 net.Receive("LOTB_Gems_Insert", function(_, ply)
