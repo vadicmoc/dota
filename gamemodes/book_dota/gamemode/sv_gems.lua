@@ -560,6 +560,17 @@ net.Receive("LOTB_Gems_Insert", function(_, ply)
     -- Старый самоцвет уничтожается при замене.
     itemData.gems[socket] = table.remove(data.gems, ownedIndex)
 
+    -- Achievement: socket three Legendary gems into this exact item.
+    local legendaryCount = 0
+    for _, socketedGem in pairs(itemData.gems) do
+        if istable(socketedGem) and socketedGem.rarity == "legendary" then
+            legendaryCount = legendaryCount + 1
+        end
+    end
+    if legendaryCount >= 3 and BOOK_DOTA and BOOK_DOTA.UnlockAchievement then
+        BOOK_DOTA:UnlockAchievement(ply, "gem_collector")
+    end
+
     if EQUIPMENT and EQUIPMENT.ApplyBuffs then EQUIPMENT.ApplyBuffs(ply) end
     SavePlayer(ply)
     SendSync(ply)
