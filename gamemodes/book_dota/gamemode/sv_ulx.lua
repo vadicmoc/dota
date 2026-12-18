@@ -286,6 +286,10 @@ local function TryRegisterULX()
             yellow = "yellow", topaz = "yellow",
             purple = "purple", amethyst = "purple",
             orange = "orange", citrine = "orange",
+            brown = "brown", jasper = "brown",
+            lime = "lime", peridot = "lime",
+            turquoise = "turquoise",
+            cyan = "cyan", aquamarine = "cyan",
         }
         color = colorAliases[color]
 
