@@ -222,7 +222,7 @@ function BOOK_DOTA:OpenShop(ply)
         gemShopAvailable = IsNearOwnFountain(ply),
         gemTools = {
             { id = "extractor", class = "book_dota_gem_tool_extractor", name = "Gem Extractor", desc = "Extracts a socketed gem and returns it to your gem inventory. Consumed on use.", price = 150 },
-            { id = "copier", class = "book_dota_gem_tool_copier", name = "Gem Copier", desc = "Adds a 30% copy of the effects of every other gem socketed in this item. Multiple copies stack.", price = 200 },
+            { id = "copier", class = "book_dota_gem_tool_copier", name = "Echo Prism", desc = "Adds a permanent 30% copy of the effects of every other gem socketed in this item. Can be used only once per item.", price = 200 },
             { id = "socket_cell", class = "book_dota_gem_tool_socket_cell", name = "Gem Socket Cell", desc = "Permanently adds one extra gem socket to one item. One use per item.", price = 200 },
         },
         equipment = BOOK_DOTA:GetEquipmentShopList(ply),
@@ -251,7 +251,7 @@ net.Receive("BookDota_BuyGemTool", function(_, ply)
     if not LOTB_GEMS or not LOTB_GEMS.AddTool or not LOTB_GEMS.AddTool(ply, toolID, 1) then return end
 
     data.gold = data.gold - price
-    ply:ChatPrint("Bought " .. (toolID == "extractor" and "Gem Extractor" or (toolID == "copier" and "Gem Copier" or "Gem Socket Cell")) .. " for " .. price .. "g")
+    ply:ChatPrint("Bought " .. (toolID == "extractor" and "Gem Extractor" or (toolID == "copier" and "Echo Prism" or "Gem Socket Cell")) .. " for " .. price .. "g")
     ply:EmitSound("dota/ui_buy.ogg", 75, 100)
     BOOK_DOTA:OpenShop(ply)
 end)
