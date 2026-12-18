@@ -50,8 +50,8 @@ SWEP.PrimaryDamage = 28
 SWEP.PrimaryRange = 100
 SWEP.PrimaryDelay = 0.95
 
-SWEP.Purpose = "A mining pickaxe that deals double damage to rocks and can find gems."
-SWEP.Instructions = "LMB - Melee attack. Passive - chance to find gems from creep and player kills."
+SWEP.Purpose = "A mining pickaxe that can unleash socketed gems and consume them for a powerful reward."
+SWEP.Instructions = "LMB - Melee attack. RMB - orbiting gem attack (20s cooldown). R - consume three or more socketed gems for health, armor and gold. Passive - chance to find gems from creep and player kills."
 
 function SWEP:PrimaryAttack()
     if not IsFirstTimePredicted() then return end
@@ -122,7 +122,21 @@ function SWEP:DoPickaxeHit(range, damage)
     end
 end
 
--- This artifact has no RMB or Reload ability.
-function SWEP:SecondaryAttack() end
-function SWEP:Reload() end
+function SWEP:SecondaryAttack()
+    if not IsFirstTimePredicted() then return end
+    if CurTime() < self:GetNextSecondaryFire() then return end
+    if SERVER and BOOK_DOTA and BOOK_DOTA.PickaxeCastOrbit then
+        BOOK_DOTA.PickaxeCastOrbit(self)
+    end
+end
+
+function SWEP:Reload()
+    if not IsFirstTimePredicted() then return end
+    if CurTime() < (self._NextGemFeast or 0) then return end
+    if SERVER and BOOK_DOTA and BOOK_DOTA.PickaxeConsumeGems then
+        if BOOK_DOTA.PickaxeConsumeGems(self) then
+            self._NextGemFeast = CurTime() + 1
+        end
+    end
+end
 
