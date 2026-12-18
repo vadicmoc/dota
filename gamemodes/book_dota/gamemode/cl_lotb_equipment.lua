@@ -124,8 +124,9 @@ local function GetGemTooltip(classname, kind, location, slot, instanceID)
                 end
                 parts[#parts+1] = text .. " (" .. string.upper(rarity) .. ")"
             end
-            if record.copycat then
-                parts[#parts+1] = "Gem Copier: +40% of other socketed gem effects"
+            local copierCount = math.max(0, tonumber(record.copycatCount) or (record.copycat and 1 or 0))
+            if copierCount > 0 then
+                parts[#parts+1] = "Gem Copier ×" .. copierCount .. ": +" .. (40 * copierCount) .. "% of other socketed gem effects"
             end
         end
     end
