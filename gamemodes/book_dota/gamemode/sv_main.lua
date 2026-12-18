@@ -1108,6 +1108,12 @@ data.xpTotal = 0
 
     -- Существующий код ниже
     ply:StripWeapons()
+
+    -- Самоцветы и сокеты не переносятся между раундами.
+    if LOTB_GEMS and LOTB_GEMS.ResetRound then
+        LOTB_GEMS.ResetRound(ply)
+    end
+
     ply:SetTeam(1)
     BOOK_DOTA:SendToLobby(ply)
     BOOK_DOTA:UnfreezeFromSpawn(ply)
