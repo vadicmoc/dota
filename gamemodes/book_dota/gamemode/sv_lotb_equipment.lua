@@ -335,6 +335,11 @@ local function ApplyBuffs(ply)
         -- Evasion from amethysts is kept separate and stacks multiplicatively
         -- with the player's existing equipment evasion.
         newBuffs.gemEvasion = gemBuffs.gemEvasion or 0
+        newBuffs.gemArmorRegen = gemBuffs.gemArmorRegen or 0
+        newBuffs.gemHealthRegen = gemBuffs.gemHealthRegen or 0
+        newBuffs.gemManaRegen = gemBuffs.gemManaRegen or 0
+        newBuffs.gemLifesteal = gemBuffs.gemLifesteal or 0
+        newBuffs.gemSpellLifesteal = gemBuffs.gemSpellLifesteal or 0
     end
 
     ply.EquipBuffs = newBuffs
@@ -1620,6 +1625,7 @@ local function GetManaRegenPerSec(ply)
             total = total + def.mana_regen_per_sec
         end
     end
+    total = total + ((ply.EquipBuffs and ply.EquipBuffs.gemManaRegen) or 0)
     return total
 end
 -- Является ли target крипом BookDota (или производным от base)?
@@ -2329,7 +2335,7 @@ attacker:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 75, 100)
     if CanLifestealFrom(target, attacker) and IsArtifactWeapon(inflictor) then
         local ls = GetLifestealStats(attacker)
         if ls and finalDamage > 1 then
-            local percent = ls.percent or 0
+            local percent = (ls.percent or 0) + ((attacker.EquipBuffs and attacker.EquipBuffs.gemLifesteal) or 0)
             if attacker._SatanicActiveUntil and CurTime() < attacker._SatanicActiveUntil then
                 percent = percent * (attacker._SatanicMultiplier or 4)
             end
@@ -2355,7 +2361,7 @@ attacker:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 75, 100)
     if CanLifestealFrom(target, attacker) and not IsArtifactWeapon(inflictor) then
         local sls = GetSpellLifestealStats(attacker)
         if sls and finalDamage > 1 then
-            local percent = sls.percent or 0
+            local percent = (sls.percent or 0) + ((attacker.EquipBuffs and attacker.EquipBuffs.gemSpellLifesteal) or 0)
 
             if attacker._BloodstoneActiveUntil and CurTime() < attacker._BloodstoneActiveUntil then
                 percent = percent * (attacker._BloodstoneMultiplier or 4)
@@ -3182,6 +3188,40 @@ timer.Create("Equip_ManaRegen", 1, 0, function()
         if newMana > cur then
             ply:SetAmmo(newMana, "book_mana")
         end
+    end
+end)
+
+-- =========================================================
+-- GEM REGEN: HP / Armor
+-- Common gems restore 1 point every 4 seconds.
+-- =========================================================
+timer.Create("LOTB_GemRegen", 1, 0, function()
+    for _, ply in ipairs(player.GetAll()) do
+        if not IsValid(ply) then continue end
+        if not ply:Alive() then
+            ply._GemHealthRegenAccum = 0
+            ply._GemArmorRegenAccum = 0
+            continue
+        end
+        local buffs = ply.EquipBuffs or {}
+        local hpRate = buffs.gemHealthRegen or 0
+        if hpRate > 0 then
+            ply._GemHealthRegenAccum = (ply._GemHealthRegenAccum or 0) + hpRate
+            local add = math.floor(ply._GemHealthRegenAccum)
+            if add > 0 then
+                ply._GemHealthRegenAccum = ply._GemHealthRegenAccum - add
+                ply:SetHealth(math.min(ply:Health() + add, ply:GetMaxHealth()))
+            end
+        else ply._GemHealthRegenAccum = 0 end
+        local armorRate = buffs.gemArmorRegen or 0
+        if armorRate > 0 then
+            ply._GemArmorRegenAccum = (ply._GemArmorRegenAccum or 0) + armorRate
+            local add = math.floor(ply._GemArmorRegenAccum)
+            if add > 0 then
+                ply._GemArmorRegenAccum = ply._GemArmorRegenAccum - add
+                ply:SetArmor(math.min(ply:Armor() + add, ply:GetMaxArmor()))
+            end
+        else ply._GemArmorRegenAccum = 0 end
     end
 end)
 
