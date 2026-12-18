@@ -19,13 +19,13 @@ G.Rarities = {
 }
 
 G.Colors = {
-    red    = { name = "Ruby",    stat = "damage", values = { common = 2, uncommon = 4, rare = 6, epic = 8, legendary = 10 }, color = Color(235, 65, 65) },
-    blue   = { name = "Sapphire", stat = "armor",  values = { common = 5, uncommon = 10, rare = 15, epic = 20, legendary = 25 }, color = Color(75, 145, 255) },
-    green  = { name = "Emerald",  stat = "health", values = { common = 5, uncommon = 10, rare = 15, epic = 20, legendary = 25 }, color = Color(75, 205, 105) },
-    yellow = { name = "Topaz",    stat = "speed",  values = { common = 2, uncommon = 4, rare = 6, epic = 8, legendary = 10 }, color = Color(245, 205, 65) },
+    red    = { name = "Ruby",    stat = "damage", values = { common = 1, uncommon = 2, rare = 4, epic = 6, legendary = 8 }, color = Color(235, 65, 65) },
+    blue   = { name = "Sapphire", stat = "armor",  values = { common = 4, uncommon = 8, rare = 12, epic = 16, legendary = 20 }, color = Color(75, 145, 255) },
+    green  = { name = "Emerald",  stat = "health", values = { common = 4, uncommon = 8, rare = 12, epic = 16, legendary = 20 }, color = Color(75, 205, 105) },
+    yellow = { name = "Topaz",    stat = "speed",  values = { common = 1, uncommon = 2, rare = 3, epic = 4, legendary = 5 }, color = Color(245, 205, 65) },
     purple = { name = "Amethyst", stat = "special", values = {}, color = Color(175, 95, 235), special = true },
-    orange = { name = "Citrine", stat = "special", values = {}, color = Color(245, 145, 55), special = true },
-    brown = { name = "Jasper", stat = "special", values = {}, color = Color(135, 85, 55), special = true },
+    orange = { name = "Amber", stat = "special", values = {}, color = Color(245, 145, 55), special = true },
+    brown = { name = "Citrine", stat = "special", values = {}, color = Color(135, 85, 55), special = true },
     lime = { name = "Peridot", stat = "special", values = {}, color = Color(175, 225, 75), special = true },
     turquoise = { name = "Turquoise", stat = "special", values = {}, color = Color(55, 205, 185), special = true },
     cyan = { name = "Aquamarine", stat = "special", values = {}, color = Color(105, 205, 245), special = true },
@@ -34,7 +34,7 @@ G.Colors = {
 -- Common values are the baseline; higher rarities improve the special effect.
 G.SpecialValues = {
     purple = {
-        evasion = { common = 5, uncommon = 7, rare = 10, epic = 14, legendary = 20 },
+        evasion = { common = 2, uncommon = 4, rare = 6, epic = 8, legendary = 10 },
         mana = { common = 2, uncommon = 3, rare = 4, epic = 6, legendary = 8 },
     },
     orange = {
@@ -50,6 +50,12 @@ G.SpecialValues = {
 }
 
 util.AddNetworkString("LOTB_Gems_Sync")
+
+-- Ship custom gem sounds when the files exist in sound/menus.
+for _, soundName in ipairs({ "crystal.ogg", "jar1.ogg", "jar2.ogg", "jar3.ogg", "jar4.ogg" }) do
+    local soundPath = "sound/menus/" .. soundName
+    if file.Exists(soundPath, "GAME") then resource.AddFile(soundPath) end
+end
 util.AddNetworkString("LOTB_Gems_RequestSync")
 util.AddNetworkString("LOTB_Gems_Insert")
 util.AddNetworkString("LOTB_Gems_Upgrade")
@@ -146,6 +152,10 @@ local function RandomGem(data, forcedRarity, forcedColor)
     return CreateGem(data, color, rarity)
 end
 
+local function PlayGemReceiveSound(ply)
+    if IsValid(ply) then ply:EmitSound("menus/crystal.ogg", 70, 100, 1) end
+end
+
 function G.GiveGem(ply, color, rarity)
     if not IsValid(ply) then return false end
     local data = EnsureData(ply)
@@ -155,6 +165,7 @@ function G.GiveGem(ply, color, rarity)
     data.gems[#data.gems + 1] = gem
     SavePlayer(ply)
     SendSync(ply)
+    PlayGemReceiveSound(ply)
     return true
 end
 
@@ -189,6 +200,7 @@ function G.GiveGems(ply, color, rarity, amount)
     if given <= 0 then return false, 0 end
     SavePlayer(ply)
     SendSync(ply)
+    PlayGemReceiveSound(ply)
     return true, given
 end
 
@@ -373,7 +385,7 @@ function G.GetBonusesForPlayer(ply)
             local reduction = ((G.SpecialValues.orange.cooldown[rarity] or 0) * scale) / 100
             cooldownRemaining = cooldownRemaining * (1 - reduction)
         elseif gem.color == "brown" then
-            total.gemArmorRegen = total.gemArmorRegen + (G.SpecialValues.brown.armor_regen[rarity] or 0) * scale / 4
+            total.gemArmorRegen = total.gemArmorRegen + (G.SpecialValues.brown.armor_regen[rarity] or 0) * scale / 8
         elseif gem.color == "lime" then
             total.gemHealthRegen = total.gemHealthRegen + (G.SpecialValues.lime.health_regen[rarity] or 0) * scale / 4
         elseif gem.color == "turquoise" then
@@ -596,6 +608,7 @@ net.Receive("LOTB_Gems_UseTool", function(_, ply)
         end
         itemData.gems[socket] = nil
         data.gems[#data.gems + 1] = gem
+        PlayGemReceiveSound(ply)
     elseif tool == "copier" then
         if itemData.copycat == true or (tonumber(itemData.copycatCount) or 0) > 0 then
             ply:ChatPrint("[Gems] Echo Prism has already been used on this item.")
