@@ -78,7 +78,7 @@ local function GetEquipIcon(class)
     return mat
 end
 
-local function GetGemTooltip(classname, kind, location, slot)
+local function GetGemTooltip(classname, kind, location, slot, instanceID)
     local data = LOTB_GEMS and LOTB_GEMS.ClientData
     if not data or not data.items then return nil end
     local parts = {}
@@ -90,13 +90,14 @@ local function GetGemTooltip(classname, kind, location, slot)
     }
     local effects = {
         purple="Evasion and max mana", orange="Active item cooldown",
-        brown="Armor regeneration (1 per 4s base)", lime="Health regeneration (1 per 4s base)",
-        turquoise="Mana regeneration (1 per 4s base)", cyan="Physical and magical lifesteal (1% each base)"
+        brown="Armor regeneration", lime="Health regeneration",
+        turquoise="Mana regeneration", cyan="Physical and magical lifesteal"
     }
     for _, record in ipairs(data.items) do
         if record.class == classname and record.kind == kind
             and (not location or record.location == location)
-            and (not slot or record.slot == slot) then
+            and (not slot or record.slot == slot)
+            and (not instanceID or record.entIndex == instanceID or record.index == instanceID) then
             for _, gem in pairs(record.gems or {}) do
                 local rarity = gem.rarity or "common"
                 local text = gem.name or "Gem"
@@ -457,7 +458,7 @@ local function BuildContent(f)
             row:SetTall(30)
             row:SetText("")
 
-            row:SetTooltip(GetGemTooltip(class, "weapon") or class)
+            row:SetTooltip(GetGemTooltip(class, "weapon", nil, nil, wep:EntIndex()) or class)
             row.Paint = function(self, w2, h2)
                 if not IsValid(wep) then return end
 
@@ -563,7 +564,7 @@ local function BuildContent(f)
     eqHeader:SetFont("Equip_Label")
     eqHeader:SetTextColor(THEME.title)
 
-    for _, classname in ipairs(EquipmentData.inventory or {}) do
+    for inventoryIndex, classname in ipairs(EquipmentData.inventory or {}) do
         local def = EQUIPMENT.Definitions[classname]
         if not def then continue end
         local rarityColor = RARITY[def.rarity or "common"] or RARITY.common
@@ -577,7 +578,7 @@ local function BuildContent(f)
         row:SetTall(32)
         row:SetText("")
 
-        row:SetTooltip(GetGemTooltip(classname, "equipment", "inventory") or def.name)
+        row:SetTooltip(GetGemTooltip(classname, "equipment", "inventory", nil, inventoryIndex) or def.name)
         row.Paint = function(self, w2, h2)
             local bg
             if SellMode and canSell and self:IsHovered() then
