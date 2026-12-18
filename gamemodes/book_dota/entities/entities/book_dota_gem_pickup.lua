@@ -2,7 +2,7 @@ AddCSLuaFile()
 
 ENT.Type = "anim"
 ENT.Base = "base_anim"
-ENT.PrintName = "Gem"
+ENT.PrintName = "Gemstone"
 ENT.Category = "Book Dota"
 ENT.Spawnable = false
 ENT.AdminOnly = false
