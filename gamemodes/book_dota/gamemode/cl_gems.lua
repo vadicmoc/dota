@@ -6,6 +6,8 @@ LOTB_GEMS = LOTB_GEMS or {}
 
 local GemData = { gems = {}, items = {} }
 local GemFrame
+local UpgradeFrame
+local UpgradePending = false
 local SelectedItem
 local SelectedSocket = 1
 local SelectedGemColor = "all"
@@ -49,6 +51,25 @@ local function UpgradeGems(color, rarity)
         net.WriteString(color)
         net.WriteString(rarity)
     net.SendToServer()
+end
+
+local function CountGemSet(color, rarity)
+    local count = 0
+    for _, gem in ipairs(GemData.gems or {}) do
+        if gem.color == color and gem.rarity == rarity then
+            count = count + 1
+        end
+    end
+    return count
+end
+
+local function CanUpgradeAnyGem()
+    for _, rarity in ipairs({"common", "uncommon", "rare", "epic"}) do
+        for _, color in ipairs({"red", "blue", "green", "yellow"}) do
+            if CountGemSet(color, rarity) >= 3 then return true end
+        end
+    end
+    return false
 end
 
 local COLORS = {
@@ -379,7 +400,14 @@ local function OpenGemMenu(skipRequest)
         draw.SimpleText("UPGRADE GEMS  ·  3 TO 1", "Gem_Label", w / 2, h / 2, THEME.gold, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end
     upgradeButton.DoClick = function()
+        if IsValid(UpgradeFrame) then
+            UpgradeFrame:MakePopup()
+            return
+        end
+
         local upgradeFrame = vgui.Create("DFrame")
+        UpgradeFrame = upgradeFrame
+        UpgradePending = false
         upgradeFrame:SetSize(430, 500)
         upgradeFrame:Center()
         upgradeFrame:SetTitle("")
@@ -396,15 +424,22 @@ local function OpenGemMenu(skipRequest)
         closeUpgrade:SetPos(390, 8)
         closeUpgrade:SetSize(30, 28)
         closeUpgrade:SetText("X")
-        closeUpgrade.DoClick = function() upgradeFrame:Remove() end
+        closeUpgrade.DoClick = function()
+            UpgradePending = false
+            UpgradeFrame = nil
+            upgradeFrame:Remove()
+        end
+        upgradeFrame.OnRemove = function()
+            if UpgradeFrame == upgradeFrame then
+                UpgradeFrame = nil
+                UpgradePending = false
+            end
+        end
 
         local upgradeRarities = {"common", "uncommon", "rare", "epic"}
         for rarityIndex, rarity in ipairs(upgradeRarities) do
             for colorIndex, color in ipairs({"red", "blue", "green", "yellow"}) do
-                local count = 0
-                for _, owned in ipairs(GemData.gems or {}) do
-                    if owned.color == color and owned.rarity == rarity then count = count + 1 end
-                end
+                local count = CountGemSet(color, rarity)
                 local nextRarity = ({
                     common = "uncommon",
                     uncommon = "rare",
@@ -419,15 +454,22 @@ local function OpenGemMenu(skipRequest)
                 btn:SetText("")
                 btn:SetEnabled(count >= 3)
                 btn.Paint = function(self, w, h)
-                    draw.RoundedBox(2, 0, 0, w, h, self:IsEnabled() and (self:IsHovered() and Color(58, 54, 38) or Color(31, 30, 24)) or Color(20, 21, 21))
-                    surface.SetDrawColor(self:IsEnabled() and THEME.gold or THEME.frameOuter)
+                    -- Counts are read from the latest server sync, so the
+                    -- upgrade list updates without closing this window.
+                    local currentCount = CountGemSet(color, rarity)
+                    local canUpgrade = currentCount >= 3 and not UpgradePending
+                    self:SetEnabled(canUpgrade)
+                    draw.RoundedBox(2, 0, 0, w, h, canUpgrade and (self:IsHovered() and Color(58, 54, 38) or Color(31, 30, 24)) or Color(20, 21, 21))
+                    surface.SetDrawColor(canUpgrade and THEME.gold or THEME.frameOuter)
                     surface.DrawOutlinedRect(0, 0, w, h, 1)
                     draw.SimpleText((RARITIES[rarity].name .. " " .. color:upper()), "Gem_Small", 8, 8, COLORS[color])
-                    draw.SimpleText(count .. "/3  →  " .. nextRarity:upper(), "Gem_Small", 8, 25, self:IsEnabled() and THEME.value or THEME.dim)
+                    draw.SimpleText(currentCount .. "/3  →  " .. nextRarity:upper(), "Gem_Small", 8, 25, canUpgrade and THEME.value or THEME.dim)
                 end
                 btn.DoClick = function()
+                    if UpgradePending then return end
+                    if CountGemSet(color, rarity) < 3 then return end
+                    UpgradePending = true
                     UpgradeGems(color, rarity)
-                    upgradeFrame:Remove()
                 end
             end
         end
@@ -441,6 +483,16 @@ net.Receive("LOTB_Gems_Sync", function()
     local data = net.ReadTable() or {}
     GemData.gems = data.gems or {}
     GemData.items = data.items or {}
+
+    -- Wait for the authoritative server inventory after a combine.
+    -- Keep the window open if at least one more 3-to-1 upgrade is possible.
+    if IsValid(UpgradeFrame) and UpgradePending then
+        UpgradePending = false
+        if not CanUpgradeAnyGem() then
+            UpgradeFrame:Remove()
+        end
+    end
+
     if IsValid(GemFrame) then
         local oldSelection = SelectedItem
         GemFrame:Remove()
