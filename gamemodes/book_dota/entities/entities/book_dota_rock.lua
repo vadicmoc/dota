@@ -62,6 +62,22 @@ function ENT:Initialize()
     self:DrawShadow(true)
 
     self._alive = true
+    self._gemDamageProgress = 0
+
+    -- One rock in four is replaced by a collectible random gem.
+    if math.random(1, 100) <= 25 then
+        local pickup = ents.Create("book_dota_gem_pickup")
+        if IsValid(pickup) then
+            pickup:SetPos(self:GetPos() + Vector(0, 0, 18))
+            pickup:SetAngles(Angle(0, math.random(0, 359), 0))
+            pickup.GemColor = ({ "red", "blue", "green", "yellow" })[math.random(4)]
+            pickup.GemRarity = "common"
+            pickup:Spawn()
+            pickup:Activate()
+            self:Remove()
+            return
+        end
+    end
 end
 
 function ENT:OnTakeDamage(dmi)
@@ -69,6 +85,17 @@ function ENT:OnTakeDamage(dmi)
 
     local dmg = math.max(dmi:GetDamage() or 0, 0)
     if dmg <= 0 then return 0 end
+
+    -- Every 80 points of damage dealt to a rock grants one Common gem.
+    self._gemDamageProgress = (self._gemDamageProgress or 0) + dmg
+    while self._gemDamageProgress >= 80 do
+        self._gemDamageProgress = self._gemDamageProgress - 80
+        local colors = { "red", "blue", "green", "yellow" }
+        local color = colors[math.random(#colors)]
+        if LOTB_GEMS and LOTB_GEMS.GiveGem then
+            LOTB_GEMS.GiveGem(dmi:GetAttacker(), color, "common")
+        end
+    end
 
     local newHp = self:Health() - dmg
     if newHp <= 0 then
@@ -94,6 +121,21 @@ function ENT:_Destruct()
 
     self:EmitSound("physics/concrete/concrete_block_break1.wav",
         75, math.random(95, 105))
+
+    -- Drop 1-5 collectible Common gems at the destroyed rock's position.
+    local colors = { "red", "blue", "green", "yellow" }
+    local origin = self:WorldSpaceCenter()
+    for i = 1, math.random(1, 5) do
+        local pickup = ents.Create("book_dota_gem_pickup")
+        if IsValid(pickup) then
+            pickup:SetPos(origin + VectorRand() * 18 + Vector(0, 0, 12))
+            pickup:SetAngles(Angle(0, math.random(0, 359), 0))
+            pickup.GemColor = colors[math.random(#colors)]
+            pickup.GemRarity = "common"
+            pickup:Spawn()
+            pickup:Activate()
+        end
+    end
 
     self:Remove()
 end
