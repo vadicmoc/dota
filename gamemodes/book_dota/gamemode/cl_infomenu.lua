@@ -220,7 +220,7 @@ local function BuildGems(parent)
     AddLine(parent, "EMERALD — Maximum HP: Common +10, Uncommon +15, Rare +25, Epic +50, Legendary +100.", nil, Color(110, 220, 135), 3)
     AddLine(parent, "TOPAZ — Movement speed: Common +2%, Uncommon +3%, Rare +5%, Epic +10%, Legendary +20%.", nil, Color(245, 215, 100), 3)
     AddLine(parent, "AMETHYST — Common: +5% evasion and +2 max mana. Uncommon: +7%/+3 mana. Rare: +10%/+4 mana. Epic: +14%/+6 mana. Legendary: +20%/+8 mana.", nil, Color(195, 125, 245), 3)
-    AddLine(parent, "CITRINE — Cooldown reduction: Common 6%, Uncommon 8%, Rare 10%, Epic 12%, Legendary 15%. Multiple Citrines stack with diminishing returns.", nil, Color(250, 165, 85), 8)
+    AddLine(parent, "CITRINE — Active item slot cooldown reduction: Common 6%, Uncommon 8%, Rare 10%, Epic 12%, Legendary 15%. Multiple Citrines stack with diminishing returns.", nil, Color(250, 165, 85), 8)
 
     AddLine(parent, "Rarity", "BookDota_Info_Head", THEME.gold, 4)
     AddLine(parent, "Common → Uncommon → Rare → Epic → Legendary. Higher rarity increases the bonus. Gem color determines which stat is improved.", nil, THEME.dim, 8)
@@ -231,7 +231,7 @@ local function BuildGems(parent)
     AddLine(parent, "Inserting a gem into an occupied socket replaces and destroys the old gem. Gems cannot be extracted.", nil, THEME.dim, 8)
 
     AddLine(parent, "When bonuses are active", "BookDota_Info_Head", THEME.gold, 4)
-    AddLine(parent, "Equipment gem bonuses apply only while that equipment is equipped. Weapon gem bonuses apply while the weapon is in your inventory, even when it is not the active weapon.", nil, THEME.dim, 8)
+    AddLine(parent, "Equipment gem bonuses apply only while that equipment is equipped. Weapon gem bonuses apply while the weapon is in your inventory, even when it is not the active weapon. Citrines in any owned SWEP and equipped gear reduce the cooldown of your currently selected active item slot.", nil, THEME.dim, 8)
 
     AddLine(parent, "Upgrade gems — 3 to 1", "BookDota_Info_Head", THEME.gold, 4)
     AddLine(parent, "Combine 3 gems of the same color and rarity to receive 1 gem of the next rarity. This also works for Amethysts and Citrines. Legendary is the highest rarity.", nil, THEME.dim, 3)
