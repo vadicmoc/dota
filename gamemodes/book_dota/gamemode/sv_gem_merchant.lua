@@ -101,12 +101,17 @@ end
 
 local function BuildMenuData(ply)
     local data = GetPlayerData(ply)
+    local available = 0
+    for i = 1, GMER.STOCK_SIZE do
+        if GMER.Stock and GMER.Stock[i] then available = available + 1 end
+    end
+
     return {
         stock = CopyStock(),
         gold = data and (data.gold or 0) or 0,
         stockRemaining = math.max(0, (GMER.NextStockRefresh or CurTime()) - CurTime()),
         merchantRemaining = math.max(0, (GMER.NextMove or CurTime()) - CurTime()),
-        soldOut = not GMER.Stock or #GMER.Stock == 0,
+        soldOut = available == 0,
     }
 end
 
