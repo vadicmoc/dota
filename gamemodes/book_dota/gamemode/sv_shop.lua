@@ -220,9 +220,9 @@ function BOOK_DOTA:OpenShop(ply)
         nearFountain = IsNearOwnFountain(ply),
         gemShopAvailable = (phase == "waiting" or phase == "prep") and IsNearOwnFountain(ply),
         gemTools = {
-            { id = "extractor", name = "Gem Extractor", desc = "Extracts a socketed gem and returns it to your gem inventory. Consumed on use.", price = 150 },
-            { id = "copier", name = "Gem Copier", desc = "Copies 40% of the effects of every other gem socketed in this item. One use per item.", price = 200 },
-            { id = "socket_cell", name = "Gem Socket Cell", desc = "Permanently adds one extra gem socket to one item. One use per item.", price = 200 },
+            { id = "extractor", class = "book_dota_gem_tool_extractor", name = "Gem Extractor", desc = "Extracts a socketed gem and returns it to your gem inventory. Consumed on use.", price = 150 },
+            { id = "copier", class = "book_dota_gem_tool_copier", name = "Gem Copier", desc = "Copies 40% of the effects of every other gem socketed in this item. One use per item.", price = 200 },
+            { id = "socket_cell", class = "book_dota_gem_tool_socket_cell", name = "Gem Socket Cell", desc = "Permanently adds one extra gem socket to one item. One use per item.", price = 200 },
         },
         equipment = BOOK_DOTA:GetEquipmentShopList(ply),
     })
