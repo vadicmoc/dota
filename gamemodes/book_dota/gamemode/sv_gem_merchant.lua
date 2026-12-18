@@ -73,7 +73,7 @@ local function GenerateStock()
             id = #stock + 1,
             color = color,
             rarity = rarity,
-            name = rarityDef.name .. " " .. colorDef.name .. " Gem",
+            name = rarityDef.name .. " " .. colorDef.name,
             price = GMER.PRICES[rarity] or 25,
         }
     end
