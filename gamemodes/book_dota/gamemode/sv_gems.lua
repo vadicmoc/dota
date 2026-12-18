@@ -388,7 +388,14 @@ function G.GetWeaponGems(ply, wep)
     if not IsValid(ply) or not IsValid(wep) then return {} end
     for _, record in ipairs(BuildRecords(ply)) do
         if record.kind == "weapon" and record.entIndex == wep:EntIndex() then
-            return table.Copy(record.gems or {})
+            local result = {}
+            for socket, gem in pairs(record.gems or {}) do
+                if istable(gem) then result[#result + 1] = { socket = socket, gem = table.Copy(gem) } end
+            end
+            table.sort(result, function(x, y) return (tonumber(x.socket) or 0) < (tonumber(y.socket) or 0) end)
+            local gems = {}
+            for _, entry in ipairs(result) do gems[#gems + 1] = entry.gem end
+            return gems
         end
     end
     return {}
@@ -410,7 +417,13 @@ function G.ConsumeWeaponGems(ply, wep)
     local itemData = data and data.items[record.id]
     if not itemData then return {} end
 
-    local consumed = table.Copy(itemData.gems or {})
+    local indexed = {}
+    for socket, gem in pairs(itemData.gems or {}) do
+        if istable(gem) then indexed[#indexed + 1] = { socket = socket, gem = table.Copy(gem) } end
+    end
+    table.sort(indexed, function(x, y) return (tonumber(x.socket) or 0) < (tonumber(y.socket) or 0) end)
+    local consumed = {}
+    for _, entry in ipairs(indexed) do consumed[#consumed + 1] = entry.gem end
     itemData.gems = {}
     SavePlayer(ply)
     SendSync(ply)
