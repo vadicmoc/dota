@@ -1617,9 +1617,9 @@ end
 -- MANA REGEN (Ring of Basilius)
 -- =========================================================
 local function GetManaRegenPerSec(ply)
-    if not IsValid(ply) or not ply.Equipped then return 0 end
+    if not IsValid(ply) then return 0 end
     local total = 0
-    for _, classname in pairs(ply.Equipped) do
+    for _, classname in pairs(ply.Equipped or {}) do
         local def = EQUIPMENT.Definitions[classname]
         if def and def.mana_regen_per_sec then
             total = total + def.mana_regen_per_sec
