@@ -557,7 +557,12 @@ local function OpenGemMenu(skipRequest)
         draw.SimpleText("CRAFT SPECIAL GEMS", "Gem_Label", w / 2, h / 2, Color(255, 180, 105), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end
     craftButton.DoClick = function()
-        if IsValid(CraftFrame) then CraftFrame:MakePopup() return end
+        if IsValid(CraftFrame) then
+            CraftFrame:SetDrawOnTop(true)
+            CraftFrame:MakePopup()
+            CraftFrame:MoveToFront()
+            return
+        end
 
         local craftFrame = vgui.Create("DFrame")
         CraftFrame = craftFrame
@@ -566,6 +571,10 @@ local function OpenGemMenu(skipRequest)
         craftFrame:Center()
         craftFrame:SetTitle("")
         craftFrame:MakePopup()
+        craftFrame:SetDrawOnTop(true)
+        craftFrame:MoveToFront()
+        craftFrame:SetKeyboardInputEnabled(true)
+        craftFrame:SetMouseInputEnabled(true)
         craftFrame:ShowCloseButton(false)
         craftFrame.Paint = function(self, w, h)
             draw.RoundedBox(0, 0, 0, w, h, Color(10, 12, 14, 250))
@@ -642,7 +651,9 @@ local function OpenGemMenu(skipRequest)
 
     upgradeButton.DoClick = function()
         if IsValid(UpgradeFrame) then
+            UpgradeFrame:SetDrawOnTop(true)
             UpgradeFrame:MakePopup()
+            UpgradeFrame:MoveToFront()
             return
         end
 
@@ -653,6 +664,10 @@ local function OpenGemMenu(skipRequest)
         upgradeFrame:Center()
         upgradeFrame:SetTitle("")
         upgradeFrame:MakePopup()
+        upgradeFrame:SetDrawOnTop(true)
+        upgradeFrame:MoveToFront()
+        upgradeFrame:SetKeyboardInputEnabled(true)
+        upgradeFrame:SetMouseInputEnabled(true)
         upgradeFrame:ShowCloseButton(false)
         upgradeFrame.Paint = function(self, w, h)
             draw.RoundedBox(0, 0, 0, w, h, Color(10, 12, 14, 250))
@@ -725,8 +740,12 @@ net.Receive("LOTB_Gems_UpgradeResult", function()
     if not IsValid(UpgradeFrame) or not UpgradePending then return end
 
     UpgradePending = false
-    if success and IsValid(UpgradeFrame) then
-        UpgradeFrame:Close()
+    if IsValid(UpgradeFrame) then
+        -- Keep the upgrade window open after the operation. The next sync
+        -- updates gem counts while this dialog remains above the socket menu.
+        UpgradeFrame:SetDrawOnTop(true)
+        UpgradeFrame:MakePopup()
+        UpgradeFrame:MoveToFront()
     end
 end)
 
@@ -735,8 +754,13 @@ net.Receive("LOTB_Gems_CraftResult", function()
     CraftPending = false
     if not success then
         chat.AddText(Color(240, 150, 100), "[Gems] Not enough matching gems to craft this recipe.")
-    elseif IsValid(CraftFrame) then
-        CraftFrame:Close()
+    end
+
+    -- Crafting never closes its window. Server sync refreshes the counts.
+    if IsValid(CraftFrame) then
+        CraftFrame:SetDrawOnTop(true)
+        CraftFrame:MakePopup()
+        CraftFrame:MoveToFront()
     end
 end)
 
