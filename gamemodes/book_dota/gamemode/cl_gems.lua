@@ -372,14 +372,14 @@ local function OpenGemMenu(skipRequest)
                     if active then AddGemSummary(gem, 1) end
                     effects[#effects+1] = GemEffectText(gem)
                 end
-                local copierCount = math.max(0, tonumber(item.copycatCount) or (item.copycat and 1 or 0))
+                local copierCount = (item.copycat or (tonumber(item.copycatCount) or 0) > 0) and 1 or 0
                 if copierCount > 0 then
                     if active then
                         for _, gem in pairs(item.gems or {}) do
-                            AddGemSummary(gem, 0.3 * copierCount)
+                            AddGemSummary(gem, 0.3)
                         end
                     end
-                    effects[#effects+1] = "Gem Copier ×" .. copierCount .. ": +" .. (30 * copierCount) .. "% copied effects"
+                    effects[#effects+1] = "Echo Prism: +30% copied effects"
                 end
                 if #effects > 0 then
                     MakeLabel(summaryCanvas, PrettyName(item) .. (active and "  [ACTIVE]" or "  [inactive]"), 8, y, summaryScroll:GetWide()-16, 18, "DermaDefaultBold", active and Color(175,220,175) or THEME.dim)
@@ -414,9 +414,9 @@ local function OpenGemMenu(skipRequest)
         for _, gem in pairs(record.gems or {}) do
             effectParts[#effectParts + 1] = GemEffectText(gem)
         end
-        local copierCount = math.max(0, tonumber(record.copycatCount) or (record.copycat and 1 or 0))
+        local copierCount = (record.copycat or (tonumber(record.copycatCount) or 0) > 0) and 1 or 0
         if copierCount > 0 then
-            effectParts[#effectParts + 1] = "Gem Copier ×" .. copierCount .. ": +" .. (30 * copierCount) .. "% of other socketed gem effects"
+            effectParts[#effectParts + 1] = "Echo Prism: +30% of other socketed gem effects"
         end
         local bonusText = #effectParts > 0 and ("Gem bonuses: " .. table.concat(effectParts, "  ·  ")) or "Gem bonuses: none"
         MakeLabel(right, bonusText, 22, 108, right:GetWide() - 44, 34, "DermaDefault", Color(175, 205, 175))
@@ -448,11 +448,11 @@ local function OpenGemMenu(skipRequest)
 
         local tools = GemData.tools or {}
         local toolY = socketY + 34
-        MakeLabel(right, "GEM TOOLS  ·  " .. string.format("Extractor %d  |  Copier %d  |  Socket Cell %d", tools.extractor or 0, tools.copier or 0, tools.socket_cell or 0), 22, toolY, right:GetWide() - 44, 20, "DermaDefaultBold", Color(195, 190, 210))
+        MakeLabel(right, "GEM TOOLS  ·  " .. string.format("Extractor %d  |  Echo Prism %d  |  Socket Cell %d", tools.extractor or 0, tools.copier or 0, tools.socket_cell or 0), 22, toolY, right:GetWide() - 44, 20, "DermaDefaultBold", Color(195, 190, 210))
 
         local toolButtons = {
             { id = "extractor", text = "EXTRACT", count = tools.extractor or 0, tip = "Extract the gem from the selected socket and return it to your inventory." },
-            { id = "copier", text = "COPY +30%", count = tools.copier or 0, tip = "Apply a permanent 30% copy of the other gems' effects to this item." },
+            { id = "copier", text = record.copycat and "ECHO PRISM · USED" or "ECHO PRISM +30%", count = tools.copier or 0, tip = "Apply Echo Prism once: permanently copy 30% of the other gems' effects on this item." },
             { id = "socket_cell", text = "+1 SOCKET", count = tools.socket_cell or 0, tip = "Permanently add one extra socket to this item." },
         }
         for i, tool in ipairs(toolButtons) do
@@ -461,17 +461,22 @@ local function OpenGemMenu(skipRequest)
             toolButton:SetSize((right:GetWide() - 52) / 3, 30)
             toolButton:SetText("")
             toolButton:SetTooltip(tool.tip .. " Available: " .. tool.count)
-            toolButton:SetEnabled(tool.count > 0)
+            toolButton:SetEnabled(tool.count > 0 and not (tool.id == "copier" and record.copycat))
             toolButton.Paint = function(self, w, h)
-                local bg = tool.count > 0 and (self:IsHovered() and Color(65, 75, 58) or Color(35, 45, 34)) or Color(28, 30, 32)
+                local available = tool.count > 0 and not (tool.id == "copier" and record.copycat)
+                local bg = available and (self:IsHovered() and Color(65, 75, 58) or Color(35, 45, 34)) or Color(28, 30, 32)
                 draw.RoundedBox(2, 0, 0, w, h, bg)
-                surface.SetDrawColor(tool.count > 0 and Color(145, 180, 110) or Color(80, 85, 90))
+                surface.SetDrawColor(available and Color(145, 180, 110) or Color(80, 85, 90))
                 surface.DrawOutlinedRect(0, 0, w, h, 1)
-                draw.SimpleText(tool.text .. " (" .. tool.count .. ")", "DermaDefaultBold", w / 2, h / 2, tool.count > 0 and Color(215, 230, 195) or THEME.dim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                draw.SimpleText(tool.text .. " (" .. tool.count .. ")", "DermaDefaultBold", w / 2, h / 2, available and Color(215, 230, 195) or THEME.dim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             end
             toolButton.DoClick = function()
                 if tool.id == "extractor" and not (record.gems and record.gems[SelectedSocket]) then
                     chat.AddText(Color(240, 190, 90), "[Gems] Select a filled socket first.")
+                    return
+                end
+                if tool.id == "copier" and record.copycat then
+                    chat.AddText(Color(240, 190, 90), "[Gems] Echo Prism has already been used on this item.")
                     return
                 end
                 if tool.id == "socket_cell" and record.socketCellUsed then
