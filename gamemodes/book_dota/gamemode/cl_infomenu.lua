@@ -249,6 +249,9 @@ local function BuildGems(parent)
     AddLine(parent, "TURQUOISE — 1 Sapphire + 1 Emerald → 1 Turquoise.", nil, Color(70, 215, 190), 3)
     AddLine(parent, "AQUAMARINE — 1 Sapphire + 1 Topaz → 1 Aquamarine.", nil, Color(115, 210, 250), 8)
 
+    AddLine(parent, "Neutral creeps", "BookDota_Info_Head", THEME.gold, 4)
+    AddLine(parent, "Ordinary neutral melee and ranged creeps have a 10% chance to drop one random Common gem as a physical pickup when killed.", nil, THEME.dim, 6)
+
     AddLine(parent, "Mining", "BookDota_Info_Head", THEME.gold, 4)
     AddLine(parent, "Deal 80 valid damage to a mineable rock to receive 1 Common gem of a random color. Progress is shared by everyone hitting the same rock.", nil, THEME.dim, 3)
     AddLine(parent, "When a rock is destroyed, it drops 1–5 Uncommon gems. A rock has a 25% chance to be a Gem Rock; mining it follows the same rules, with a 20% chance to upgrade a mined Common gem to Uncommon.", nil, THEME.dim, 8)
