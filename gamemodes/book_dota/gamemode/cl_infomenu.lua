@@ -210,7 +210,8 @@ end
 
 local function BuildGems(parent)
     AddLine(parent, "Gems & Sockets", "BookDota_Info_Head", THEME.title, 10)
-    AddLine(parent, "Open the gem interface with I. It is a separate menu from the equipment inventory. You can also type lotb_gems in the console.", nil, THEME.value, 10)
+    local gemsKey = GetConfiguredKeyName("bookdota_bind_gems", "I")
+    AddLine(parent, "Open the gem interface with " .. gemsKey .. ". It is a separate menu from the equipment inventory. You can also type lotb_gems in the console.", nil, THEME.value, 10)
 
     AddSeparator(parent)
     AddLine(parent, "Gem colors & bonuses", "BookDota_Info_Head", THEME.gold, 4)
@@ -250,7 +251,7 @@ local function BuildGems(parent)
         draw.RoundedBox(4, 0, 0, w, h, self:IsHovered() and Color(80, 110, 75, 245) or Color(45, 75, 50, 240))
         surface.SetDrawColor(THEME.cornerTop)
         surface.DrawOutlinedRect(0, 0, w, h, 1)
-        draw.SimpleText("OPEN GEM MENU  ·  I", "BookDota_Info_Head", w / 2, h / 2, THEME.value, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        draw.SimpleText("OPEN GEM MENU  ·  " .. gemsKey, "BookDota_Info_Head", w / 2, h / 2, THEME.value, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end
     openButton.DoClick = function()
         if IsValid(_G._BookDotaInfoFrame) then _G._BookDotaInfoFrame:Remove() end
@@ -511,7 +512,7 @@ local function BuildControls(parent)
         { "E",       "Use ally building / forge / sanctum / altar / portal" },
         { GetConfiguredKeyName("bookdota_bind_shop", "B"), "Open / close shop" },
         { GetConfiguredKeyName("bookdota_bind_equip", "Q"), "Open / close equipment inventory" },
-        { "I",       "Open / close gem sockets menu" },
+        { GetConfiguredKeyName("bookdota_bind_gems", "I"), "Open / close gem sockets menu" },
         { GetConfiguredKeyName("bookdota_bind_ping", "F"), "Ping" },
         { "TAB",     "Scoreboard" },
         { "F3",      "Stats menu" },
@@ -546,7 +547,7 @@ end
 -- =========================================================
 local keyNames = {}
 local KEY_NAMES_MAP = {
-    { "KEY_T", "T" }, { "KEY_B", "B" }, { "KEY_F", "F" }, { "KEY_G", "G" }, { "KEY_H", "H" }, { "KEY_J", "J" },
+    { "KEY_T", "T" }, { "KEY_B", "B" }, { "KEY_F", "F" }, { "KEY_G", "G" }, { "KEY_H", "H" }, { "KEY_I", "I" }, { "KEY_J", "J" },
     { "KEY_K", "K" }, { "KEY_L", "L" }, { "KEY_M", "M" }, { "KEY_N", "N" }, { "KEY_P", "P" }, { "KEY_Q", "Q" },
     { "KEY_R", "R" }, { "KEY_S", "S" }, { "KEY_U", "U" }, { "KEY_V", "V" }, { "KEY_W", "W" }, { "KEY_X", "X" },
     { "KEY_Y", "Y" }, { "KEY_Z", "Z" }, { "KEY_1", "1" }, { "KEY_2", "2" }, { "KEY_3", "3" }, { "KEY_4", "4" },
@@ -656,6 +657,7 @@ local function BuildSettings(parent)
         { name = "Shop",                 cvar = "bookdota_bind_shop",        default = tostring(KEY_B) },
         { name = "Ping",                 cvar = "bookdota_bind_ping",        default = tostring(KEY_F) },
         { name = "Inventory / Equipment", cvar = "bookdota_bind_equip",       default = tostring(KEY_Q) },
+        { name = "Gem Menu",             cvar = "bookdota_bind_gems",        default = tostring(KEY_I) },
         { name = "Active Item",          cvar = "bookdota_bind_active",      default = tostring(KEY_R) },
         { name = "Active Item: Prev",    cvar = "bookdota_bind_active_prev", default = tostring(KEY_Z) },
         { name = "Active Item: Next",    cvar = "bookdota_bind_active_next", default = tostring(KEY_X) },
