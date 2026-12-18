@@ -120,10 +120,9 @@ net.Receive("BookDota_OpenShop", function()
             timer.Remove(refreshTimer)
             return
         end
-        if (BOOK_DOTA.State and BOOK_DOTA.State.phase == "battle") then
-            net.Start("BookDota_RequestShop")
-            net.SendToServer()
-        end
+        -- Keep fountain-only categories synchronized in every game phase.
+        net.Start("BookDota_RequestShop")
+        net.SendToServer()
     end)
 
     local backpackTimer = "BookDota_ShopBackpack_" .. tostring(frame:GetName() or "shop")
