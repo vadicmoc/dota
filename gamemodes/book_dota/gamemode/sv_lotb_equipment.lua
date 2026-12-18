@@ -1890,15 +1890,22 @@ net.Receive("Equip_ActivateActive", function(_, ply)
     -- 3) Применяем эффект. Функция сама сообщит hit / miss.
     local success = ApplyActiveEffect(ply, def, clientAim)
 
+    -- Citrines in equipped gear and in ANY owned SWEP reduce the cooldown
+    -- of the currently selected active equipment slot.
+    local cooldownReduction = LOTB_GEMS and LOTB_GEMS.GetCooldownReduction
+        and LOTB_GEMS.GetCooldownReduction(ply) or 0
+    cooldownReduction = math.Clamp(tonumber(cooldownReduction) or 0, 0, 0.75)
+
     if success then
         -- Попал: списываем ману, полная перезарядка
         if manaCost > 0 then
             ply:SetAmmo(ply:GetAmmoCount("book_mana") - manaCost, "book_mana")
         end
-        ply.EquipActiveCdEnd = now + (def.active.cooldown or 30)
+        local baseCooldown = def.active.cooldown or 30
+        ply.EquipActiveCdEnd = now + baseCooldown * (1 - cooldownReduction)
     else
-        -- Промах: 2 сек КД, мана НЕ тратится
-        ply.EquipActiveCdEnd = now + 2
+        -- Промах: сокращаемый штрафной КД 2 сек, мана НЕ тратится
+        ply.EquipActiveCdEnd = now + 2 * (1 - cooldownReduction)
     end
 
     SyncPlayer(ply)
