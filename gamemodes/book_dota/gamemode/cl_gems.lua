@@ -338,30 +338,41 @@ local function OpenGemMenu(skipRequest)
             local y = 4
             MakeLabel(summaryCanvas, "Bonuses from equipped gear and all owned weapons:", 8, y, summaryScroll:GetWide()-16, 20, "DermaDefaultBold", THEME.value)
             y = y + 24
+            local function AddGemSummary(gem, scale)
+                local rarity = gem.rarity or "common"
+                local v = SPECIAL_GEM_VALUES
+                if gem.color == "red" then totals.damage = totals.damage + GemValue(gem) * scale
+                elseif gem.color == "blue" then totals.armor = totals.armor + GemValue(gem) * scale
+                elseif gem.color == "green" then totals.health = totals.health + GemValue(gem) * scale
+                elseif gem.color == "yellow" then totals.speed = totals.speed + GemValue(gem) * scale
+                elseif gem.color == "purple" then
+                    totals.evasionLeft = totals.evasionLeft * (1 - ((v.purple.evasion[rarity] or 0) * scale) / 100)
+                    totals.mana = totals.mana + (v.purple.mana[rarity] or 0) * scale
+                elseif gem.color == "orange" then
+                    totals.cooldownLeft = totals.cooldownLeft * (1 - ((v.orange.cooldown[rarity] or 0) * scale) / 100)
+                elseif gem.color == "brown" then totals.armorRegen = totals.armorRegen + (v.brown.armor_regen[rarity] or 1) * scale
+                elseif gem.color == "lime" then totals.healthRegen = totals.healthRegen + (v.lime.health_regen[rarity] or 1) * scale
+                elseif gem.color == "turquoise" then totals.manaRegen = totals.manaRegen + (v.turquoise.mana_regen[rarity] or 1) * scale
+                elseif gem.color == "cyan" then
+                    totals.life = totals.life + (v.cyan.lifesteal[rarity] or 1) * scale
+                    totals.spell = totals.spell + (v.cyan.spell_lifesteal[rarity] or 1) * scale
+                end
+            end
+
             for _, item in ipairs(GemData.items or {}) do
                 local active = item.kind == "weapon" or item.location == "equipped"
                 local effects = {}
                 for _, gem in pairs(item.gems or {}) do
-                    local rarity = gem.rarity or "common"
-                    local v = SPECIAL_GEM_VALUES
+                    if active then AddGemSummary(gem, 1) end
+                    effects[#effects+1] = GemEffectText(gem)
+                end
+                if item.copycat then
                     if active then
-                        if gem.color == "red" then totals.damage = totals.damage + GemValue(gem)
-                        elseif gem.color == "blue" then totals.armor = totals.armor + GemValue(gem)
-                        elseif gem.color == "green" then totals.health = totals.health + GemValue(gem)
-                        elseif gem.color == "yellow" then totals.speed = totals.speed + GemValue(gem)
-                        elseif gem.color == "purple" then
-                            totals.evasionLeft = totals.evasionLeft * (1-(v.purple.evasion[rarity] or 0)/100)
-                            totals.mana = totals.mana + (v.purple.mana[rarity] or 0)
-                        elseif gem.color == "orange" then totals.cooldownLeft = totals.cooldownLeft * (1-(v.orange.cooldown[rarity] or 0)/100)
-                        elseif gem.color == "brown" then totals.armorRegen = totals.armorRegen + (v.brown.armor_regen[rarity] or 1)
-                        elseif gem.color == "lime" then totals.healthRegen = totals.healthRegen + (v.lime.health_regen[rarity] or 1)
-                        elseif gem.color == "turquoise" then totals.manaRegen = totals.manaRegen + (v.turquoise.mana_regen[rarity] or 1)
-                        elseif gem.color == "cyan" then
-                            totals.life = totals.life + (v.cyan.lifesteal[rarity] or 1)
-                            totals.spell = totals.spell + (v.cyan.spell_lifesteal[rarity] or 1)
+                        for _, gem in pairs(item.gems or {}) do
+                            AddGemSummary(gem, 0.4)
                         end
                     end
-                    effects[#effects+1] = GemEffectText(gem)
+                    effects[#effects+1] = "Gem Copier: +40% copied effects"
                 end
                 if #effects > 0 then
                     MakeLabel(summaryCanvas, PrettyName(item) .. (active and "  [ACTIVE]" or "  [inactive]"), 8, y, summaryScroll:GetWide()-16, 18, "DermaDefaultBold", active and Color(175,220,175) or THEME.dim)
