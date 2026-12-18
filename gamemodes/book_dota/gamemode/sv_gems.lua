@@ -56,6 +56,7 @@ util.AddNetworkString("LOTB_Gems_Upgrade")
 util.AddNetworkString("LOTB_Gems_UpgradeResult")
 util.AddNetworkString("LOTB_Gems_Craft")
 util.AddNetworkString("LOTB_Gems_CraftResult")
+util.AddNetworkString("LOTB_Gems_UseTool")
 
 local function GetSteamKey(ply)
     if not IsValid(ply) or ply:IsBot() then return nil end
@@ -93,7 +94,7 @@ local function LoadPlayer(ply)
     if not IsValid(ply) then return end
     local sid = GetSteamKey(ply)
     if not sid then
-        ply.LOTBGemData = { nextItemID = 0, nextGemID = 0, gems = {}, items = {}, equipmentMap = { inventory = {}, equipped = {} }, weaponMap = {} }
+        ply.LOTBGemData = { nextItemID = 0, nextGemID = 0, gems = {}, items = {}, tools = { extractor = 0, copier = 0, socket_cell = 0 }, equipmentMap = { inventory = {}, equipped = {} }, weaponMap = {} }
         return
     end
 
@@ -104,6 +105,7 @@ local function LoadPlayer(ply)
         nextGemID = 0,
         gems = {},
         items = {},
+        tools = { extractor = 0, copier = 0, socket_cell = 0 },
         equipmentMap = { inventory = {}, equipped = {} },
         weaponMap = {},
     }
@@ -112,6 +114,10 @@ end
 local function EnsureData(ply)
     if not IsValid(ply) then return nil end
     if not ply.LOTBGemData then LoadPlayer(ply) end
+    ply.LOTBGemData.tools = istable(ply.LOTBGemData.tools) and ply.LOTBGemData.tools or { extractor = 0, copier = 0, socket_cell = 0 }
+    for _, key in ipairs({ "extractor", "copier", "socket_cell" }) do
+        ply.LOTBGemData.tools[key] = math.max(0, math.floor(tonumber(ply.LOTBGemData.tools[key]) or 0))
+    end
     return ply.LOTBGemData
 end
 
@@ -238,10 +244,12 @@ local function GetEquipmentRecord(ply, classname, id, location, slot, inventoryI
     local sockets = GetSocketCount(price, excluded)
     data.items[id] = data.items[id] or { gems = {} }
     data.items[id].gems = istable(data.items[id].gems) and data.items[id].gems or {}
+    local itemData = data.items[id]
+    sockets = sockets + (tonumber(itemData.extraSockets) or 0)
     return {
         id = id, class = classname, name = def.name or def.PrintName or classname,
         kind = "equipment", location = location, slot = slot or "", index = inventoryIndex,
-        sockets = sockets, gems = data.items[id].gems, price = price,
+        sockets = sockets, gems = itemData.gems, copycat = itemData.copycat == true, price = price,
     }
 end
 
@@ -282,10 +290,12 @@ local function GetWeaponRecords(ply, records)
         local sockets = GetSocketCount(price, special)
         data.items[id] = data.items[id] or { gems = {} }
         data.items[id].gems = istable(data.items[id].gems) and data.items[id].gems or {}
+        local itemData = data.items[id]
+        sockets = sockets + (tonumber(itemData.extraSockets) or 0)
         records[#records + 1] = {
             id = id, class = classname, name = stored.PrintName or classname,
             kind = "weapon", location = "weapon", slot = "", entIndex = wep:EntIndex(),
-            sockets = sockets, gems = data.items[id].gems, price = price,
+            sockets = sockets, gems = itemData.gems, copycat = itemData.copycat == true, price = price,
         }
     end
 end
@@ -316,7 +326,7 @@ SendSync = function(ply)
     if not data then return end
     local records = BuildRecords(ply)
     net.Start("LOTB_Gems_Sync")
-        net.WriteTable({ gems = data.gems, items = records })
+        net.WriteTable({ gems = data.gems, items = records, tools = data.tools })
     net.Send(ply)
     QueueSave(ply)
 end
@@ -758,6 +768,7 @@ function G.ResetRound(ply)
         nextGemID = 0,
         gems = {},
         items = {},
+        tools = { extractor = 0, copier = 0, socket_cell = 0 },
         equipmentMap = { inventory = {}, equipped = {} },
         weaponMap = {},
     }
