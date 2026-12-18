@@ -158,6 +158,12 @@ local ACHIEVEMENTS = {
         desc = "Survive 100 waves in Defense mode.",
         icon = "ach/def_100.png"
     },
+    {
+        id = "gem_collector",
+        name = "Gem Collector",
+        desc = "Socket three Legendary gems into a single item.",
+        icon = "ach/gem_collector.png"
+    },
 }
 
 local LB_CATEGORIES = {

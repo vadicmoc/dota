@@ -118,6 +118,12 @@ self._lastGoldTick = CurTime()
         local dmg = dmginfo:GetDamage()
         if dmg <= 0 then return 0 end
 
+        -- Звук попадания по аванпосту.
+        if CurTime() >= (self._NextDamageSound or 0) then
+            self._NextDamageSound = CurTime() + 0.18
+            self:EmitSound("physics/concrete/concrete_impact_hard" .. math.random(1, 3) .. ".wav", 70, math.random(95, 105), 0.75)
+        end
+
         local newHP = self:Health() - dmg
         
         -- Визуальный эффект

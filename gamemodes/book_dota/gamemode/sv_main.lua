@@ -1016,6 +1016,7 @@ SetGlobalFloat("bookdota_match_start", 0)
             data.savedWeapons = {}
             data.lifeKills = 0
             data._hadFirstSpawn = false
+            data._receivedFirstGem = false
 
             data.round_damage_dealt    = 0
             data.round_damage_taken    = 0
@@ -1108,6 +1109,12 @@ data.xpTotal = 0
 
     -- Существующий код ниже
     ply:StripWeapons()
+
+    -- Самоцветы и сокеты не переносятся между раундами.
+    if LOTB_GEMS and LOTB_GEMS.ResetRound then
+        LOTB_GEMS.ResetRound(ply)
+    end
+
     ply:SetTeam(1)
     BOOK_DOTA:SendToLobby(ply)
     BOOK_DOTA:UnfreezeFromSpawn(ply)
@@ -1570,7 +1577,16 @@ hook.Add("PlayerSpawn", "BookDota_Spawn", function(ply)
 
     ply:SetMaxHealth(stats.health or 100)
     ply:SetHealth(stats.health or 100)
-	if data._hadFirstSpawn then
+    if not data._receivedFirstGem then
+        data._receivedFirstGem = true
+        if LOTB_GEMS and LOTB_GEMS.GiveGem then
+            local basicColors = { "red", "blue", "green", "yellow" }
+            local color = basicColors[math.random(#basicColors)]
+            LOTB_GEMS.GiveGem(ply, color, "common")
+        end
+    end
+
+    if data._hadFirstSpawn then
         ply:EmitSound("dota/respawn.ogg", 100, 100)
     else
         data._hadFirstSpawn = true

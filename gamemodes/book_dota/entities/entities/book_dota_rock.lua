@@ -62,6 +62,15 @@ function ENT:Initialize()
     self:DrawShadow(true)
 
     self._alive = true
+    self._gemDamageProgress = 0
+
+    -- 25% chance: this remains a mineable rock, but gets the HL2
+    -- Combine portal/energy material to distinguish a Gem Rock visually.
+    self.IsGemRock = math.random(1, 100) <= 25
+    if self.IsGemRock then
+        self:SetMaterial("models/shadertest/shader5")
+        self:SetColor(Color(255, 255, 255, 255))
+    end
 end
 
 function ENT:OnTakeDamage(dmi)
@@ -69,6 +78,44 @@ function ENT:OnTakeDamage(dmi)
 
     local dmg = math.max(dmi:GetDamage() or 0, 0)
     if dmg <= 0 then return 0 end
+
+    -- Короткий звук каждого попадания (с ограничением частоты).
+    if CurTime() >= (self._NextDamageSound or 0) then
+        self._NextDamageSound = CurTime() + 0.18
+        self:EmitSound("physics/concrete/concrete_impact_hard" .. math.random(1, 3) .. ".wav", 70, math.random(95, 105), 0.8)
+    end
+
+    local attacker = dmi:GetAttacker()
+    local usingPickaxe = IsValid(attacker)
+        and attacker:IsPlayer()
+        and IsValid(attacker:GetActiveWeapon())
+        and attacker:GetActiveWeapon():GetClass() == "weapon_book_pickaxe"
+
+    -- Pickaxe deals double damage to rocks, accelerating mining and gem farming.
+    if usingPickaxe then
+        dmg = dmg * 2
+    end
+
+    -- Gem Rocks grant a gem every 80 damage; ordinary rocks do so three times less often.
+    -- On Gem Rocks, the Pickaxe has a 20% chance to upgrade this gem to Uncommon.
+    if IsValid(attacker) and attacker:IsPlayer() then
+        local damagePerGem = self.IsGemRock and 80 or 240
+        self._gemDamageProgress = (self._gemDamageProgress or 0) + dmg
+        while self._gemDamageProgress >= damagePerGem do
+            self._gemDamageProgress = self._gemDamageProgress - damagePerGem
+            local colors = { "red", "blue", "green", "yellow" }
+            local color = colors[math.random(#colors)]
+            local rarity = "common"
+
+            if self.IsGemRock and usingPickaxe and math.random(1, 100) <= 20 then
+                rarity = "uncommon"
+            end
+
+            if LOTB_GEMS and LOTB_GEMS.GiveGem then
+                LOTB_GEMS.GiveGem(attacker, color, rarity)
+            end
+        end
+    end
 
     local newHp = self:Health() - dmg
     if newHp <= 0 then
@@ -94,6 +141,25 @@ function ENT:_Destruct()
 
     self:EmitSound("physics/concrete/concrete_block_break1.wav",
         75, math.random(95, 105))
+
+    -- Gem Rocks always drop 1-5 Uncommon gems.
+    -- Ordinary rocks have only a 1-in-3 chance to produce this drop.
+    local shouldDropGems = self.IsGemRock or math.random(1, 3) == 1
+    if shouldDropGems then
+        local colors = { "red", "blue", "green", "yellow" }
+        local origin = self:WorldSpaceCenter()
+        for i = 1, math.random(1, 5) do
+            local pickup = ents.Create("book_dota_gem_pickup")
+            if IsValid(pickup) then
+                pickup:SetPos(origin + VectorRand() * 18 + Vector(0, 0, 12))
+                pickup:SetAngles(Angle(0, math.random(0, 359), 0))
+                pickup.GemColor = colors[math.random(#colors)]
+                pickup.GemRarity = "uncommon"
+                pickup:Spawn()
+                pickup:Activate()
+            end
+        end
+    end
 
     self:Remove()
 end

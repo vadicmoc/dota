@@ -170,9 +170,19 @@ local function BuildShop(parent)
     AddLine(parent, "•  Some equipment is crafted in the Forge — see the Forge tab.", nil, THEME.dim, 6)
 end
 
+local function GetConfiguredKeyName(cvarName, fallback)
+    local cv = GetConVar(cvarName)
+    local code = tonumber(cv and cv:GetString() or "")
+    if not code then return fallback end
+    local name = input.GetKeyName(code)
+    if not name or name == "" then return fallback end
+    return string.upper(name)
+end
+
 local function BuildEquipment(parent)
-    AddLine(parent, "Equipment", "BookDota_Info_Head", THEME.title, 10)
-    AddLine(parent, "Open your equipment menu with Q (Default). It shows your inventory, equipped slots and total bonuses.", nil, THEME.value, 10)
+    local inventoryKey = GetConfiguredKeyName("bookdota_bind_equip", "Q")
+    AddLine(parent, "Equipment & Inventory", "BookDota_Info_Head", THEME.title, 10)
+    AddLine(parent, "Press " .. inventoryKey .. " to open or close your equipment inventory. You can also use the Inventory bind in Settings to change this key.", nil, THEME.value, 10)
 
     AddSeparator(parent)
     AddLine(parent, "Slots", "BookDota_Info_Head", THEME.gold, 4)
@@ -196,6 +206,76 @@ local function BuildEquipment(parent)
     AddLine(parent, "Neutral drops", "BookDota_Info_Head", THEME.purple, 4)
     AddLine(parent, "Killing creeps has a small chance to drop a neutral item on the ground. Pick it up by walking over it.", nil, THEME.dim, 3)
     AddLine(parent, "Neutral items cannot be bought in the shop — only found.", nil, THEME.dim, 6)
+end
+
+local function BuildGems(parent)
+    AddLine(parent, "Gems & Sockets", "BookDota_Info_Head", THEME.title, 10)
+    local gemsKey = GetConfiguredKeyName("bookdota_bind_gems", "I")
+    AddLine(parent, "Open the gem interface with " .. gemsKey .. ". It is a separate menu from the equipment inventory. You can also type lotb_gems in the console.", nil, THEME.value, 10)
+
+    AddSeparator(parent)
+    AddLine(parent, "Gem colors & bonuses", "BookDota_Info_Head", THEME.gold, 4)
+    AddLine(parent, "RUBY — Damage: Common +2, Uncommon +4, Rare +6, Epic +8, Legendary +10.", nil, Color(235, 95, 95), 3)
+    AddLine(parent, "SAPPHIRE — Armor: Common +5, Uncommon +10, Rare +15, Epic +20, Legendary +25.", nil, Color(115, 165, 255), 3)
+    AddLine(parent, "EMERALD — Maximum HP: Common +5, Uncommon +10, Rare +15, Epic +20, Legendary +25.", nil, Color(110, 220, 135), 3)
+    AddLine(parent, "TOPAZ — Movement speed: Common +2%, Uncommon +4%, Rare +6%, Epic +8%, Legendary +10%.", nil, Color(245, 215, 100), 3)
+    AddLine(parent, "AMETHYST — Common: +5% evasion and +2 max mana. Uncommon: +7%/+3 mana. Rare: +10%/+4 mana. Epic: +14%/+6 mana. Legendary: +20%/+8 mana.", nil, Color(195, 125, 245), 3)
+    AddLine(parent, "CITRINE — Active item slot cooldown reduction: Common 6%, Uncommon 8%, Rare 10%, Epic 12%, Legendary 15%. Multiple Citrines stack with diminishing returns.", nil, Color(250, 165, 85), 3)
+    AddLine(parent, "JASPER (brown) — Armor regeneration: 1 / 1.5 / 2 / 3 / 4 armor every 4s from Common to Legendary.", nil, Color(165, 115, 80), 3)
+    AddLine(parent, "PERIDOT (lime) — Health regeneration: 1 / 1.5 / 2 / 3 / 4 HP every 4s from Common to Legendary.", nil, Color(185, 235, 95), 3)
+    AddLine(parent, "TURQUOISE — Mana regeneration: 1 / 1.5 / 2 / 3 / 4 mana every 4s from Common to Legendary.", nil, Color(70, 215, 190), 3)
+    AddLine(parent, "AQUAMARINE (light blue) — Physical and magical lifesteal: 1% / 1.5% / 2% / 3% / 4% each from Common to Legendary.", nil, Color(115, 210, 250), 8)
+    AddLine(parent, "Gem tools — available only at your fountain before the battle begins: Extractor 150g (returns a socketed gem and is consumed), Echo Prism 200g (copies 30% of the other gems' effects on one item, usable once), Socket Cell 200g (+1 socket once per item). Use purchased tools in the Gem Sockets menu.", nil, THEME.dim, 8)
+
+    AddLine(parent, "Rarity", "BookDota_Info_Head", THEME.gold, 4)
+    AddLine(parent, "Common → Uncommon → Rare → Epic → Legendary. Higher rarity increases the bonus. Gem color determines which stat is improved.", nil, THEME.dim, 8)
+
+    AddLine(parent, "Sockets", "BookDota_Info_Head", THEME.gold, 4)
+    AddLine(parent, "Eligible equipment and weapons receive 1 socket for each full 100 gold of their shop price (for example, a 250g item has 2 sockets).", nil, THEME.dim, 3)
+    AddLine(parent, "Special-category items, consumables, one-use items and temporary items cannot have sockets. Any gem color can be inserted into any socket.", nil, THEME.dim, 3)
+    AddLine(parent, "Inserting a gem into an occupied socket replaces and destroys the old gem. Gems cannot be extracted.", nil, THEME.dim, 8)
+
+    AddLine(parent, "When bonuses are active", "BookDota_Info_Head", THEME.gold, 4)
+    AddLine(parent, "Equipment gem bonuses apply only while that equipment is equipped. Weapon gem bonuses apply while the weapon is in your inventory, even when it is not the active weapon. Citrines in any owned SWEP and equipped gear reduce the cooldown of your currently selected active item slot.", nil, THEME.dim, 8)
+
+    AddLine(parent, "Upgrade gems — 3 to 1", "BookDota_Info_Head", THEME.gold, 4)
+    AddLine(parent, "Combine 3 gems of the same color and rarity to receive 1 gem of the next rarity. This works for all gem types, including every crafted gem. Legendary is the highest rarity.", nil, THEME.dim, 3)
+
+    AddLine(parent, "Crafting recipes", "BookDota_Info_Head", THEME.gold, 4)
+    AddLine(parent, "Every recipe consumes 2 basic gems of the same rarity and creates 1 crafted gem of that rarity. Every successful craft has a 50% chance to create one additional gem of the same crafted type and rarity.", nil, THEME.dim, 6)
+    AddLine(parent, "AMETHYST — 1 Ruby + 1 Sapphire → 1 Amethyst.", nil, Color(195, 125, 245), 3)
+    AddLine(parent, "CITRINE — 1 Ruby + 1 Topaz → 1 Citrine.", nil, Color(250, 165, 85), 3)
+    AddLine(parent, "JASPER — 1 Ruby + 1 Sapphire → 1 Jasper.", nil, Color(165, 115, 80), 3)
+    AddLine(parent, "PERIDOT — 1 Emerald + 1 Topaz → 1 Peridot.", nil, Color(185, 235, 95), 3)
+    AddLine(parent, "TURQUOISE — 1 Sapphire + 1 Emerald → 1 Turquoise.", nil, Color(70, 215, 190), 3)
+    AddLine(parent, "AQUAMARINE — 1 Sapphire + 1 Topaz → 1 Aquamarine.", nil, Color(115, 210, 250), 8)
+
+    AddLine(parent, "Neutral creeps", "BookDota_Info_Head", THEME.gold, 4)
+    AddLine(parent, "Ordinary neutral melee and ranged creeps have a 10% chance to drop one random Common gem as a physical pickup when killed.", nil, THEME.dim, 6)
+
+    AddLine(parent, "Mining", "BookDota_Info_Head", THEME.gold, 4)
+    AddLine(parent, "Deal 80 valid damage to a mineable rock to receive 1 Common gem of a random color. Progress is shared by everyone hitting the same rock.", nil, THEME.dim, 3)
+    AddLine(parent, "When a rock is destroyed, it drops 1–5 Uncommon gems. A rock has a 25% chance to be a Gem Rock; mining it follows the same rules, with a 20% chance to upgrade a mined Common gem to Uncommon.", nil, THEME.dim, 8)
+
+    AddLine(parent, "Gem Merchant", "BookDota_Info_Head", THEME.gold, 4)
+    AddLine(parent, "The merchant appears at a random tree location, stays there for 60 seconds, then moves. Its stock is shared by all players; buying a gem removes that stock slot for everyone. Stock refreshes every 3 minutes.", nil, THEME.dim, 3)
+    AddLine(parent, "Prices: Common 25g · Uncommon 50g · Rare 100g · Epic 200g · Legendary 400g.", nil, THEME.dim, 8)
+
+    local openButton = vgui.Create("DButton", parent)
+    openButton:SetTall(38)
+    openButton:Dock(TOP)
+    openButton:DockMargin(0, 4, 0, 8)
+    openButton:SetText("")
+    openButton.Paint = function(self, w, h)
+        draw.RoundedBox(4, 0, 0, w, h, self:IsHovered() and Color(80, 110, 75, 245) or Color(45, 75, 50, 240))
+        surface.SetDrawColor(THEME.cornerTop)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+        draw.SimpleText("OPEN GEM MENU  ·  " .. gemsKey, "BookDota_Info_Head", w / 2, h / 2, THEME.value, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+    end
+    openButton.DoClick = function()
+        if IsValid(_G._BookDotaInfoFrame) then _G._BookDotaInfoFrame:Remove() end
+        RunConsoleCommand("lotb_gems")
+    end
 end
 
 local function BuildForge(parent)
@@ -447,13 +527,14 @@ end
 local function BuildControls(parent)
     AddLine(parent, "Controls", "BookDota_Info_Head", THEME.title, 10)
     local rows = {
-        { "T",       "Start / cancel TP to spawn" },
+        { GetConfiguredKeyName("bookdota_bind_tp", "T"), "Start / cancel TP to spawn" },
         { "E",       "Use ally building / forge / sanctum / altar / portal" },
-        { "B",       "Open / close shop" },
-        { "Q",       "Open / close equipment menu" },
-        { "F",       "Ping" },
+        { GetConfiguredKeyName("bookdota_bind_shop", "B"), "Open / close shop" },
+        { GetConfiguredKeyName("bookdota_bind_equip", "Q"), "Open / close equipment inventory" },
+        { GetConfiguredKeyName("bookdota_bind_gems", "I"), "Open / close gem sockets menu" },
+        { GetConfiguredKeyName("bookdota_bind_ping", "F"), "Ping" },
         { "TAB",     "Scoreboard" },
-		{ "F3",      "Stats menu" },
+        { "F3",      "Stats menu" },
         { "F4",      "Help menu" },
         { "1 – 6",   "Quick-select weapon slot (press again to cycle)" },
         { "Mouse Wheel",   "Browse weapons" },
@@ -485,7 +566,7 @@ end
 -- =========================================================
 local keyNames = {}
 local KEY_NAMES_MAP = {
-    { "KEY_T", "T" }, { "KEY_B", "B" }, { "KEY_F", "F" }, { "KEY_G", "G" }, { "KEY_H", "H" }, { "KEY_J", "J" },
+    { "KEY_T", "T" }, { "KEY_B", "B" }, { "KEY_F", "F" }, { "KEY_G", "G" }, { "KEY_H", "H" }, { "KEY_I", "I" }, { "KEY_J", "J" },
     { "KEY_K", "K" }, { "KEY_L", "L" }, { "KEY_M", "M" }, { "KEY_N", "N" }, { "KEY_P", "P" }, { "KEY_Q", "Q" },
     { "KEY_R", "R" }, { "KEY_S", "S" }, { "KEY_U", "U" }, { "KEY_V", "V" }, { "KEY_W", "W" }, { "KEY_X", "X" },
     { "KEY_Y", "Y" }, { "KEY_Z", "Z" }, { "KEY_1", "1" }, { "KEY_2", "2" }, { "KEY_3", "3" }, { "KEY_4", "4" },
@@ -594,7 +675,8 @@ local function BuildSettings(parent)
         { name = "Teleport (spawn)",     cvar = "bookdota_bind_tp",          default = tostring(KEY_T) },
         { name = "Shop",                 cvar = "bookdota_bind_shop",        default = tostring(KEY_B) },
         { name = "Ping",                 cvar = "bookdota_bind_ping",        default = tostring(KEY_F) },
-        { name = "Equipment",            cvar = "bookdota_bind_equip",       default = tostring(KEY_Q) },
+        { name = "Inventory / Equipment", cvar = "bookdota_bind_equip",       default = tostring(KEY_Q) },
+        { name = "Gem Menu",             cvar = "bookdota_bind_gems",        default = tostring(KEY_I) },
         { name = "Active Item",          cvar = "bookdota_bind_active",      default = tostring(KEY_R) },
         { name = "Active Item: Prev",    cvar = "bookdota_bind_active_prev", default = tostring(KEY_Z) },
         { name = "Active Item: Next",    cvar = "bookdota_bind_active_next", default = tostring(KEY_X) },
@@ -695,6 +777,7 @@ local CATEGORIES = {
     { id = "roles",      name = "Roles",      build = BuildRoles      },
     { id = "shop",       name = "Shop",       build = BuildShop       },
     { id = "equipment",  name = "Equipment",  build = BuildEquipment  },
+    { id = "gems",       name = "Gems",       build = BuildGems       },
     { id = "forge",      name = "Forge",      build = BuildForge      },
     { id = "runes",      name = "Runes",      build = BuildRunes      },
     { id = "roshan",     name = "Roshan",     build = BuildRoshan     },

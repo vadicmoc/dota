@@ -323,6 +323,25 @@ local function ApplyBuffs(ply)
         newBuffs.mana   = (newBuffs.mana   or 0) + (lvlBuffs.mana   or 0)
     end
 
+    -- Самоцветы добавляются к уже рассчитанным бонусам экипировки и уровня.
+    -- Это сохраняет совместимость с существующей системой характеристик.
+    if LOTB_GEMS and LOTB_GEMS.GetBonusesForPlayer then
+        local gemBuffs = LOTB_GEMS.GetBonusesForPlayer(ply)
+        newBuffs.health = (newBuffs.health or 0) + (gemBuffs.health or 0)
+        newBuffs.armor  = (newBuffs.armor or 0) + (gemBuffs.armor or 0)
+        newBuffs.damage = (newBuffs.damage or 0) + (gemBuffs.damage or 0)
+        newBuffs.speed  = (newBuffs.speed or 0) + (gemBuffs.speed or 0)
+        newBuffs.mana   = (newBuffs.mana or 0) + (gemBuffs.mana or 0)
+        -- Evasion from amethysts is kept separate and stacks multiplicatively
+        -- with the player's existing equipment evasion.
+        newBuffs.gemEvasion = gemBuffs.gemEvasion or 0
+        newBuffs.gemArmorRegen = gemBuffs.gemArmorRegen or 0
+        newBuffs.gemHealthRegen = gemBuffs.gemHealthRegen or 0
+        newBuffs.gemManaRegen = gemBuffs.gemManaRegen or 0
+        newBuffs.gemLifesteal = gemBuffs.gemLifesteal or 0
+        newBuffs.gemSpellLifesteal = gemBuffs.gemSpellLifesteal or 0
+    end
+
     ply.EquipBuffs = newBuffs
 
     local base = GetRoleBase(ply)
@@ -1598,14 +1617,15 @@ end
 -- MANA REGEN (Ring of Basilius)
 -- =========================================================
 local function GetManaRegenPerSec(ply)
-    if not IsValid(ply) or not ply.Equipped then return 0 end
+    if not IsValid(ply) then return 0 end
     local total = 0
-    for _, classname in pairs(ply.Equipped) do
+    for _, classname in pairs(ply.Equipped or {}) do
         local def = EQUIPMENT.Definitions[classname]
         if def and def.mana_regen_per_sec then
             total = total + def.mana_regen_per_sec
         end
     end
+    total = total + ((ply.EquipBuffs and ply.EquipBuffs.gemManaRegen) or 0)
     return total
 end
 -- Является ли target крипом BookDota (или производным от base)?
@@ -1693,6 +1713,11 @@ local function GetEvasionStats(ply)
     -- 1) Пассивка от предметов
     if ply.EquipBuffs and ply.EquipBuffs.evasion then
         total = math.max(total, ply.EquipBuffs.evasion / 100)
+    end
+
+    -- Amethyst evasion stacks multiplicatively with normal item evasion.
+    if ply.EquipBuffs and ply.EquipBuffs.gemEvasion and ply.EquipBuffs.gemEvasion > 0 then
+        total = 1 - (1 - total) * (1 - ply.EquipBuffs.gemEvasion / 100)
     end
 
     -- 2) Временные бонусы (Blast Rig proc)
@@ -1871,15 +1896,22 @@ net.Receive("Equip_ActivateActive", function(_, ply)
     -- 3) Применяем эффект. Функция сама сообщит hit / miss.
     local success = ApplyActiveEffect(ply, def, clientAim)
 
+    -- Citrines in equipped gear and in ANY owned SWEP reduce the cooldown
+    -- of the currently selected active equipment slot.
+    local cooldownReduction = LOTB_GEMS and LOTB_GEMS.GetCooldownReduction
+        and LOTB_GEMS.GetCooldownReduction(ply) or 0
+    cooldownReduction = math.Clamp(tonumber(cooldownReduction) or 0, 0, 0.75)
+
     if success then
         -- Попал: списываем ману, полная перезарядка
         if manaCost > 0 then
             ply:SetAmmo(ply:GetAmmoCount("book_mana") - manaCost, "book_mana")
         end
-        ply.EquipActiveCdEnd = now + (def.active.cooldown or 30)
+        local baseCooldown = def.active.cooldown or 30
+        ply.EquipActiveCdEnd = now + baseCooldown * (1 - cooldownReduction)
     else
-        -- Промах: 2 сек КД, мана НЕ тратится
-        ply.EquipActiveCdEnd = now + 2
+        -- Промах: сокращаемый штрафной КД 2 сек, мана НЕ тратится
+        ply.EquipActiveCdEnd = now + 2 * (1 - cooldownReduction)
     end
 
     SyncPlayer(ply)
@@ -2083,6 +2115,9 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
     local chance, multi   = GetCritStats(attacker)
     local hasCrit         = chance > 0 and multi > 1
     local hasProc         = false
+    if attacker.EquipBuffs and ((attacker.EquipBuffs.gemLifesteal or 0) > 0 or (attacker.EquipBuffs.gemSpellLifesteal or 0) > 0) then
+        hasProc = true
+    end
     if attacker.Equipped then
         for _, classname in pairs(attacker.Equipped) do
             local d = EQUIPMENT.Definitions[classname]
@@ -2302,12 +2337,22 @@ attacker:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 75, 100)
     local inflictor = dmg:GetInflictor()
     if CanLifestealFrom(target, attacker) and IsArtifactWeapon(inflictor) then
         local ls = GetLifestealStats(attacker)
-        if ls and finalDamage > 1 then
-            local percent = ls.percent or 0
+        local gemPercent = (attacker.EquipBuffs and attacker.EquipBuffs.gemLifesteal) or 0
+        if (ls or gemPercent > 0) and finalDamage > 1 then
+            local basePercent = ls and ls.percent or 0
+            local multiplier = 1
             if attacker._SatanicActiveUntil and CurTime() < attacker._SatanicActiveUntil then
-                percent = percent * (attacker._SatanicMultiplier or 4)
+                multiplier = attacker._SatanicMultiplier or 4
             end
-            local heal = math.floor(finalDamage * percent)
+            local heal = math.floor(finalDamage * basePercent * multiplier)
+            if gemPercent > 0 and attacker:Health() < attacker:GetMaxHealth() then
+                attacker._GemPhysicalLifestealAccum = (attacker._GemPhysicalLifestealAccum or 0) + finalDamage * gemPercent * multiplier
+                local gemHeal = math.floor(attacker._GemPhysicalLifestealAccum)
+                attacker._GemPhysicalLifestealAccum = attacker._GemPhysicalLifestealAccum - gemHeal
+                heal = heal + gemHeal
+            elseif gemPercent > 0 then
+                attacker._GemPhysicalLifestealAccum = 0
+            end
             if heal > 0 then
                 local maxHp = math.max(attacker:GetMaxHealth(), 1)
                 local newHp = math.min(attacker:Health() + heal, maxHp)
@@ -2328,14 +2373,23 @@ attacker:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 75, 100)
     -- 10b) SPELL LIFESTEAL (Voodoo Mask / Bloodstone)
     if CanLifestealFrom(target, attacker) and not IsArtifactWeapon(inflictor) then
         local sls = GetSpellLifestealStats(attacker)
-        if sls and finalDamage > 1 then
-            local percent = sls.percent or 0
-
+        local gemPercent = (attacker.EquipBuffs and attacker.EquipBuffs.gemSpellLifesteal) or 0
+        if (sls or gemPercent > 0) and finalDamage > 1 then
+            local basePercent = sls and sls.percent or 0
+            local multiplier = 1
             if attacker._BloodstoneActiveUntil and CurTime() < attacker._BloodstoneActiveUntil then
-                percent = percent * (attacker._BloodstoneMultiplier or 4)
+                multiplier = attacker._BloodstoneMultiplier or 4
             end
 
-            local heal = math.floor(finalDamage * percent)
+            local heal = math.floor(finalDamage * basePercent * multiplier)
+            if gemPercent > 0 and attacker:Health() < attacker:GetMaxHealth() then
+                attacker._GemSpellLifestealAccum = (attacker._GemSpellLifestealAccum or 0) + finalDamage * gemPercent * multiplier
+                local gemHeal = math.floor(attacker._GemSpellLifestealAccum)
+                attacker._GemSpellLifestealAccum = attacker._GemSpellLifestealAccum - gemHeal
+                heal = heal + gemHeal
+            elseif gemPercent > 0 then
+                attacker._GemSpellLifestealAccum = 0
+            end
             if heal > 0 then
                 local maxHp = math.max(attacker:GetMaxHealth(), 1)
                 local newHp = math.min(attacker:Health() + heal, maxHp)
@@ -3156,6 +3210,40 @@ timer.Create("Equip_ManaRegen", 1, 0, function()
         if newMana > cur then
             ply:SetAmmo(newMana, "book_mana")
         end
+    end
+end)
+
+-- =========================================================
+-- GEM REGEN: HP / Armor
+-- Common gems restore 1 point every 4 seconds.
+-- =========================================================
+timer.Create("LOTB_GemRegen", 1, 0, function()
+    for _, ply in ipairs(player.GetAll()) do
+        if not IsValid(ply) then continue end
+        if not ply:Alive() then
+            ply._GemHealthRegenAccum = 0
+            ply._GemArmorRegenAccum = 0
+            continue
+        end
+        local buffs = ply.EquipBuffs or {}
+        local hpRate = buffs.gemHealthRegen or 0
+        if hpRate > 0 then
+            ply._GemHealthRegenAccum = (ply._GemHealthRegenAccum or 0) + hpRate
+            local add = math.floor(ply._GemHealthRegenAccum)
+            if add > 0 then
+                ply._GemHealthRegenAccum = ply._GemHealthRegenAccum - add
+                ply:SetHealth(math.min(ply:Health() + add, ply:GetMaxHealth()))
+            end
+        else ply._GemHealthRegenAccum = 0 end
+        local armorRate = buffs.gemArmorRegen or 0
+        if armorRate > 0 then
+            ply._GemArmorRegenAccum = (ply._GemArmorRegenAccum or 0) + armorRate
+            local add = math.floor(ply._GemArmorRegenAccum)
+            if add > 0 then
+                ply._GemArmorRegenAccum = ply._GemArmorRegenAccum - add
+                ply:SetArmor(math.min(ply:Armor() + add, ply:GetMaxArmor()))
+            end
+        else ply._GemArmorRegenAccum = 0 end
     end
 end)
 

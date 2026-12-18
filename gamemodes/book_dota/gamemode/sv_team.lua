@@ -112,23 +112,30 @@ function BOOK_DOTA:ForceJoinTeam(ply, team, role)
     if team ~= 2 and team ~= 3 then return false, "bad team" end
     if not BOOK_DOTA.ROLES[role] then return false, "bad role" end
     -- =========================================================
-    -- АВТОБАЛАНС (для ботов тоже)
+    -- АВТОБАЛАНС: применяется только к реальным игрокам.
+    -- Боты могут быть добавлены в любую указанную команду.
     -- =========================================================
-    local maxDiff = BOOK_DOTA.CONFIG.TEAM_BALANCE_MAX_DIFF or 1
+    if not ply:IsBot() then
+        local maxDiff = BOOK_DOTA.CONFIG.TEAM_BALANCE_MAX_DIFF or 1
 
-    local countA = 0
-    local countD = 0
-    for _, p in ipairs(player.GetAll()) do
-        local pd = BOOK_DOTA.State.players[p:SteamID64()]
-        if pd and pd.team == BOOK_DOTA.CONFIG.TEAM_ATTACKER then countA = countA + 1 end
-        if pd and pd.team == BOOK_DOTA.CONFIG.TEAM_DEFENDER then countD = countD + 1 end
-    end
+        local countA = 0
+        local countD = 0
+        for _, p in ipairs(player.GetAll()) do
+            -- Считаем только реальных игроков: боты не влияют
+            -- на автобаланс при выборе команды человеком.
+            if not IsValid(p) or p:IsBot() then continue end
 
-    local afterA = countA + (team == BOOK_DOTA.CONFIG.TEAM_ATTACKER and 1 or 0)
-    local afterD = countD + (team == BOOK_DOTA.CONFIG.TEAM_DEFENDER and 1 or 0)
+            local pd = BOOK_DOTA.State.players[p:SteamID64()]
+            if pd and pd.team == BOOK_DOTA.CONFIG.TEAM_ATTACKER then countA = countA + 1 end
+            if pd and pd.team == BOOK_DOTA.CONFIG.TEAM_DEFENDER then countD = countD + 1 end
+        end
 
-    if math.abs(afterA - afterD) > maxDiff then
-        return false, "team not balanced"
+        local afterA = countA + (team == BOOK_DOTA.CONFIG.TEAM_ATTACKER and 1 or 0)
+        local afterD = countD + (team == BOOK_DOTA.CONFIG.TEAM_DEFENDER and 1 or 0)
+
+        if math.abs(afterA - afterD) > maxDiff then
+            return false, "team not balanced"
+        end
     end
     local sid = ply:SteamID64()
     if not sid or sid == "" then

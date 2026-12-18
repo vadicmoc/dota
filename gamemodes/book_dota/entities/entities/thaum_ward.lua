@@ -106,6 +106,14 @@ if SERVER then
         end
 
         local dmgAmount = dmg:GetDamage()
+        if dmgAmount <= 0 then return 0 end
+
+        -- Звук попадания по наблюдающему варду.
+        if CurTime() >= (self._NextDamageSound or 0) then
+            self._NextDamageSound = CurTime() + 0.18
+            self:EmitSound("physics/concrete/concrete_impact_hard" .. math.random(1, 3) .. ".wav", 70, math.random(95, 105), 0.8)
+        end
+
         self:SetHealth(self:Health() - dmgAmount)
 
         if self:Health() <= 0 then

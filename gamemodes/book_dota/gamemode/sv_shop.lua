@@ -2,6 +2,7 @@ BOOK_DOTA = BOOK_DOTA or {}
 
 util.AddNetworkString("BookDota_OpenShop")
 util.AddNetworkString("BookDota_BuyWeapon")
+util.AddNetworkString("BookDota_BuyGemTool")
 util.AddNetworkString("BookDota_ShopSync")
 -- =========================================================
 -- ХЕЛПЕР: находится ли игрок у своего фонтана
@@ -217,11 +218,44 @@ function BOOK_DOTA:OpenShop(ply)
         allowed = BOOK_DOTA.ROLE_SHOP[data.role] or {},
         prices = BOOK_DOTA.PRICES,
         nearFountain = IsNearOwnFountain(ply),
-        equipment = BOOK_DOTA:GetEquipmentShopList(ply),  -- <-- новое
+        -- Gem tools are available in every game phase, but only at the player's own fountain.
+        gemShopAvailable = IsNearOwnFountain(ply),
+        gemTools = {
+            { id = "extractor", class = "book_dota_gem_tool_extractor", name = "Gem Extractor", desc = "Extracts a socketed gem and returns it to your gem inventory. Consumed on use.", price = 150 },
+            { id = "copier", class = "book_dota_gem_tool_copier", name = "Echo Prism", desc = "Adds a permanent 30% copy of the effects of every other gem socketed in this item. Can be used only once per item.", price = 200 },
+            { id = "socket_cell", class = "book_dota_gem_tool_socket_cell", name = "Gem Socket Cell", desc = "Permanently adds one extra gem socket to one item. One use per item.", price = 200 },
+        },
+        equipment = BOOK_DOTA:GetEquipmentShopList(ply),
     })
 net.Send(ply)
 end
 -- =========================================================
+net.Receive("BookDota_BuyGemTool", function(_, ply)
+    if not IsValid(ply) then return end
+    local toolID = net.ReadString()
+    local prices = { extractor = 150, copier = 200, socket_cell = 200 }
+    local price = prices[toolID]
+    if not price then return end
+
+    local data = BOOK_DOTA.State and BOOK_DOTA.State.players[ply:SteamID64()]
+    if not data or not data.role then return end
+
+    if not IsNearOwnFountain(ply) then
+        ply:ChatPrint("Gem tools can only be purchased at your fountain.")
+        return
+    end
+    if (data.gold or 0) < price then
+        ply:ChatPrint("Not enough gold.")
+        return
+    end
+    if not LOTB_GEMS or not LOTB_GEMS.AddTool or not LOTB_GEMS.AddTool(ply, toolID, 1) then return end
+
+    data.gold = data.gold - price
+    ply:ChatPrint("Bought " .. (toolID == "extractor" and "Gem Extractor" or (toolID == "copier" and "Echo Prism" or "Gem Socket Cell")) .. " for " .. price .. "g")
+    ply:EmitSound("dota/ui_buy.ogg", 75, 100)
+    BOOK_DOTA:OpenShop(ply)
+end)
+
 net.Receive("BookDota_BuyWeapon", function(_, ply)
     local classname = net.ReadString()
     if not isstring(classname) then return end
