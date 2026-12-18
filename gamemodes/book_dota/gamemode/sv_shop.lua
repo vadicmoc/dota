@@ -218,7 +218,8 @@ function BOOK_DOTA:OpenShop(ply)
         allowed = BOOK_DOTA.ROLE_SHOP[data.role] or {},
         prices = BOOK_DOTA.PRICES,
         nearFountain = IsNearOwnFountain(ply),
-        gemShopAvailable = (phase == "waiting" or phase == "prep") and IsNearOwnFountain(ply),
+        -- Gem tools are available in every game phase, but only at the player's own fountain.
+        gemShopAvailable = IsNearOwnFountain(ply),
         gemTools = {
             { id = "extractor", class = "book_dota_gem_tool_extractor", name = "Gem Extractor", desc = "Extracts a socketed gem and returns it to your gem inventory. Consumed on use.", price = 150 },
             { id = "copier", class = "book_dota_gem_tool_copier", name = "Gem Copier", desc = "Adds a 40% copy of the effects of every other gem socketed in this item. Multiple copies stack.", price = 200 },
@@ -239,11 +240,6 @@ net.Receive("BookDota_BuyGemTool", function(_, ply)
     local data = BOOK_DOTA.State and BOOK_DOTA.State.players[ply:SteamID64()]
     if not data or not data.role then return end
 
-    local phase = BOOK_DOTA.State.phase or "waiting"
-    if phase ~= "waiting" and phase ~= "prep" then
-        ply:ChatPrint("Gem tools can only be purchased at the beginning of the game.")
-        return
-    end
     if not IsNearOwnFountain(ply) then
         ply:ChatPrint("Gem tools can only be purchased at your fountain.")
         return
