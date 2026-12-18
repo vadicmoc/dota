@@ -106,7 +106,7 @@ if SERVER then
         -- Звук попадания по наблюдателю.
         if CurTime() >= (self._NextDamageSound or 0) then
             self._NextDamageSound = CurTime() + 0.18
-            self:EmitSound("physics/metal/metal_solid_impact_hard" .. math.random(1, 3) .. ".wav", 70, math.random(95, 105), 0.75)
+            self:EmitSound("physics/concrete/concrete_impact_hard" .. math.random(1, 3) .. ".wav", 70, math.random(95, 105), 0.8)
         end
 
         local newHP = self:Health() - dmg
