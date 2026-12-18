@@ -562,7 +562,7 @@ local function OpenGemMenu(skipRequest)
         local craftFrame = vgui.Create("DFrame")
         CraftFrame = craftFrame
         CraftPending = false
-        craftFrame:SetSize(470, 440)
+        craftFrame:SetSize(700, 500)
         craftFrame:Center()
         craftFrame:SetTitle("")
         craftFrame:MakePopup()
@@ -576,7 +576,7 @@ local function OpenGemMenu(skipRequest)
         end
 
         local closeCraft = vgui.Create("DButton", craftFrame)
-        closeCraft:SetPos(430, 8)
+        closeCraft:SetPos(660, 8)
         closeCraft:SetSize(30, 28)
         closeCraft:SetText("X")
         closeCraft.DoClick = function()
@@ -592,15 +592,31 @@ local function OpenGemMenu(skipRequest)
         end
 
         local rarities = {"common", "uncommon", "rare", "epic", "legendary"}
-        for row, rarity in ipairs(rarities) do
-            local y = 94 + (row - 1) * 64
-            for col, recipe in ipairs({"purple", "orange"}) do
-                local ingredients = recipe == "purple" and {"red", "blue"} or {"red", "yellow"}
-                local countA = CountGemSet(ingredients[1], rarity)
-                local countB = CountGemSet(ingredients[2], rarity)
-                local btn = vgui.Create("DButton", craftFrame)
-                btn:SetPos(16 + (col - 1) * 220, y)
-                btn:SetSize(210, 54)
+        local recipes = {
+            { color = "purple", ingredients = {"red", "blue"}, input = "Ruby + Sapphire" },
+            { color = "orange", ingredients = {"red", "yellow"}, input = "Ruby + Topaz" },
+            { color = "brown", ingredients = {"red", "blue"}, input = "Ruby + Sapphire" },
+            { color = "lime", ingredients = {"green", "yellow"}, input = "Emerald + Topaz" },
+            { color = "turquoise", ingredients = {"blue", "green"}, input = "Sapphire + Emerald" },
+            { color = "cyan", ingredients = {"blue", "yellow"}, input = "Sapphire + Topaz" },
+        }
+
+        local craftScroll = vgui.Create("DScrollPanel", craftFrame)
+        craftScroll:SetPos(12, 94)
+        craftScroll:SetSize(676, 392)
+        local craftCanvas = craftScroll:GetCanvas()
+        local cardIndex = 0
+
+        for _, rarity in ipairs(rarities) do
+            for _, recipeData in ipairs(recipes) do
+                cardIndex = cardIndex + 1
+                local recipe = recipeData.color
+                local ingredients = recipeData.ingredients
+                local col = (cardIndex - 1) % 3
+                local row = math.floor((cardIndex - 1) / 3)
+                local btn = vgui.Create("DButton", craftCanvas)
+                btn:SetPos(8 + col * 222, row * 60)
+                btn:SetSize(214, 52)
                 btn:SetText("")
                 btn.Paint = function(self, w, h)
                     local a = CountGemSet(ingredients[1], rarity)
@@ -610,10 +626,8 @@ local function OpenGemMenu(skipRequest)
                     draw.RoundedBox(2, 0, 0, w, h, canCraft and (self:IsHovered() and Color(55, 48, 42) or Color(30, 28, 27)) or Color(20, 21, 21))
                     surface.SetDrawColor(canCraft and COLORS[recipe] or THEME.frameOuter)
                     surface.DrawOutlinedRect(0, 0, w, h, 1)
-                    local title = (RARITIES[rarity].name .. " " .. GEM_NAMES[recipe])
-                    draw.SimpleText(title, "Gem_Small", 8, 8, COLORS[recipe])
-                    local inputs = recipe == "purple" and "Ruby + Sapphire" or "Ruby + Topaz"
-                    draw.SimpleText(inputs .. "  (" .. a .. "/1, " .. b .. "/1)", "DermaDefault", 8, 29, canCraft and THEME.value or THEME.dim)
+                    draw.SimpleText(RARITIES[rarity].name .. " " .. GEM_NAMES[recipe], "Gem_Small", 8, 7, COLORS[recipe])
+                    draw.SimpleText(recipeData.input .. "  (" .. a .. "/1, " .. b .. "/1)", "DermaDefault", 8, 29, canCraft and THEME.value or THEME.dim)
                 end
                 btn.DoClick = function()
                     if CraftPending then return end
@@ -623,6 +637,7 @@ local function OpenGemMenu(skipRequest)
                 end
             end
         end
+        craftCanvas:SetTall(math.ceil(cardIndex / 3) * 60)
     end
 
     upgradeButton.DoClick = function()
