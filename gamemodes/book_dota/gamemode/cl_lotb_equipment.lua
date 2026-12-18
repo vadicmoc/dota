@@ -83,13 +83,13 @@ local function GetGemTooltip(classname, kind, location, slot, instanceID)
     if not data or not data.items then return nil end
     local parts = {}
     local values = {
-        red={common=2,uncommon=4,rare=6,epic=8,legendary=10},
-        blue={common=5,uncommon=10,rare=15,epic=20,legendary=25},
-        green={common=5,uncommon=10,rare=15,epic=20,legendary=25},
-        yellow={common=2,uncommon=4,rare=6,epic=8,legendary=10}
+        red={common=1,uncommon=2,rare=4,epic=6,legendary=8},
+        blue={common=4,uncommon=8,rare=12,epic=16,legendary=20},
+        green={common=4,uncommon=8,rare=12,epic=16,legendary=20},
+        yellow={common=1,uncommon=2,rare=3,epic=4,legendary=5}
     }
     local specialValues = {
-        purple = { evasion={common=5,uncommon=7,rare=10,epic=14,legendary=20}, mana={common=2,uncommon=3,rare=4,epic=6,legendary=8} },
+        purple = { evasion={common=2,uncommon=4,rare=6,epic=8,legendary=10}, mana={common=2,uncommon=3,rare=4,epic=6,legendary=8} },
         orange = { cooldown={common=6,uncommon=8,rare=10,epic=12,legendary=15} },
         brown = { regen={common=1,uncommon=1.5,rare=2,epic=3,legendary=4} },
         lime = { regen={common=1,uncommon=1.5,rare=2,epic=3,legendary=4} },
@@ -113,11 +113,11 @@ local function GetGemTooltip(classname, kind, location, slot, instanceID)
                     elseif gem.color == "orange" then
                         text = text .. string.format(" — Active cooldown -%d%%", v.cooldown[rarity])
                     elseif gem.color == "brown" then
-                        text = text .. string.format(" — Armor +%g per 4s", v.regen[rarity])
+                        text = text .. string.format(" — Armor +%g per 8s", v.regen[rarity])
                     elseif gem.color == "lime" then
-                        text = text .. string.format(" — HP +%g per 4s", v.regen[rarity])
+                        text = text .. string.format(" — HP +%g per 8s", v.regen[rarity])
                     elseif gem.color == "turquoise" then
-                        text = text .. string.format(" — Mana +%g per 4s", v.regen[rarity])
+                        text = text .. string.format(" — Mana +%g per 8s", v.regen[rarity])
                     elseif gem.color == "cyan" then
                         text = text .. string.format(" — Physical +%g%% / magical +%g%% lifesteal", v.life[rarity], v.life[rarity])
                     end
