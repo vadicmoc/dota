@@ -260,7 +260,7 @@ local function GetEquipmentRecord(ply, classname, id, location, slot, inventoryI
     return {
         id = id, class = classname, name = def.name or def.PrintName or classname,
         kind = "equipment", location = location, slot = slot or "", index = inventoryIndex,
-        sockets = sockets, gems = itemData.gems, copycat = itemData.copycat == true, price = price,
+        sockets = sockets, gems = itemData.gems, copycat = itemData.copycat == true, socketCellUsed = itemData.socketCellUsed == true, price = price,
     }
 end
 
