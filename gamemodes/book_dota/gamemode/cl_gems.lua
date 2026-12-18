@@ -306,8 +306,11 @@ local function OpenGemMenu(skipRequest)
         if not SelectedItem then
             MakeLabel(right, "TOTAL GEM SUMMARY", 20, 16, right:GetWide() - 40, 28, "DermaLarge", THEME.gold)
             local totals = { damage=0, armor=0, health=0, speed=0, mana=0, armorRegen=0, healthRegen=0, manaRegen=0, life=0, spell=0, evasionLeft=1, cooldownLeft=1 }
-            local y = 52
-            MakeLabel(right, "Bonuses from equipped gear and all owned weapons:", 22, y, right:GetWide()-44, 20, "DermaDefaultBold", THEME.value)
+            local summaryScroll = vgui.Create("DScrollPanel", right)
+            summaryScroll:SetPos(12, 48)
+            summaryScroll:SetSize(right:GetWide() - 24, right:GetTall() - 136)
+            local y = 4
+            MakeLabel(summaryScroll, "Bonuses from equipped gear and all owned weapons:", 8, y, summaryScroll:GetWide()-16, 20, "DermaDefaultBold", THEME.value)
             y = y + 24
             for _, item in ipairs(GemData.items or {}) do
                 local active = item.kind == "weapon" or item.location == "equipped"
@@ -335,12 +338,13 @@ local function OpenGemMenu(skipRequest)
                     effects[#effects+1] = GemEffectText(gem)
                 end
                 if #effects > 0 then
-                    MakeLabel(right, PrettyName(item) .. (active and "  [ACTIVE]" or "  [inactive]"), 22, y, right:GetWide()-44, 18, "DermaDefaultBold", active and Color(175,220,175) or THEME.dim)
+                    MakeLabel(summaryScroll, PrettyName(item) .. (active and "  [ACTIVE]" or "  [inactive]"), 8, y, summaryScroll:GetWide()-16, 18, "DermaDefaultBold", active and Color(175,220,175) or THEME.dim)
                     y = y + 17
-                    MakeLabel(right, table.concat(effects, "  ·  "), 34, y, right:GetWide()-56, 32, "DermaDefault", Color(195,190,210))
+                    MakeLabel(summaryScroll, table.concat(effects, "  ·  "), 20, y, summaryScroll:GetWide()-28, 32, "DermaDefault", Color(195,190,210))
                     y = y + 34
                 end
             end
+            summaryScroll:GetCanvas():SetTall(y + 8)
             local summary = string.format("DMG +%d | Armor +%d | HP +%d | Speed +%d%% | Mana +%d | Armor regen %.1f/4s | HP regen %.1f/4s | Mana regen %.1f/4s | Lifesteal %.1f%% / Spell %.1f%% | Evasion %.1f%% | Active CD -%.1f%%",
                 totals.damage, totals.armor, totals.health, totals.speed, totals.mana, totals.armorRegen, totals.healthRegen, totals.manaRegen, totals.life, totals.spell, (1-totals.evasionLeft)*100, (1-totals.cooldownLeft)*100)
             MakeLabel(right, summary, 22, right:GetTall()-76, right:GetWide()-44, 68, "DermaDefaultBold", Color(175,215,180))
@@ -403,7 +407,7 @@ local function OpenGemMenu(skipRequest)
         colorFilter:SetSize(190, 28)
         colorFilter:SetValue(SelectedGemColor == "all" and "All colors" or ((GEM_NAMES[SelectedGemColor] or SelectedGemColor:upper())))
         colorFilter:AddChoice("All colors", "all")
-        for _, colorName in ipairs({"red", "blue", "green", "yellow", "purple", "orange"}) do
+        for _, colorName in ipairs({"red", "blue", "green", "yellow", "purple", "orange", "brown", "lime", "turquoise", "cyan"}) do
             colorFilter:AddChoice(GEM_NAMES[colorName] or colorName:upper(), colorName)
         end
         colorFilter.OnSelect = function(_, _, _, data)
@@ -616,7 +620,7 @@ local function OpenGemMenu(skipRequest)
         local upgradeFrame = vgui.Create("DFrame")
         UpgradeFrame = upgradeFrame
         UpgradePending = false
-        upgradeFrame:SetSize(430, 500)
+        upgradeFrame:SetSize(660, 500)
         upgradeFrame:Center()
         upgradeFrame:SetTitle("")
         upgradeFrame:MakePopup()
@@ -629,7 +633,7 @@ local function OpenGemMenu(skipRequest)
             draw.SimpleText("The upgraded gem keeps its original color.", "Gem_Small", w / 2, 70, THEME.gold, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
         end
         local closeUpgrade = vgui.Create("DButton", upgradeFrame)
-        closeUpgrade:SetPos(390, 8)
+        closeUpgrade:SetPos(620, 8)
         closeUpgrade:SetSize(30, 28)
         closeUpgrade:SetText("X")
         closeUpgrade.DoClick = function()
@@ -646,7 +650,7 @@ local function OpenGemMenu(skipRequest)
 
         local upgradeRarities = {"common", "uncommon", "rare", "epic"}
         for rarityIndex, rarity in ipairs(upgradeRarities) do
-            for colorIndex, color in ipairs({"red", "blue", "green", "yellow", "purple", "orange"}) do
+            for colorIndex, color in ipairs({"red", "blue", "green", "yellow", "purple", "orange", "brown", "lime", "turquoise", "cyan"}) do
                 local count = CountGemSet(color, rarity)
                 local nextRarity = ({
                     common = "uncommon",
@@ -655,9 +659,9 @@ local function OpenGemMenu(skipRequest)
                     epic = "legendary",
                 })[rarity]
                 local btn = vgui.Create("DButton", upgradeFrame)
-                local col = (colorIndex - 1) % 3
-                local row = math.floor((colorIndex - 1) / 3)
-                btn:SetPos(14 + col * 134, 100 + (rarityIndex - 1) * 92 + row * 44)
+                local col = (colorIndex - 1) % 5
+                local row = math.floor((colorIndex - 1) / 5)
+                btn:SetPos(14 + col * 128, 100 + (rarityIndex - 1) * 92 + row * 44)
                 btn:SetSize(126, 42)
                 btn:SetText("")
                 btn:SetEnabled(count >= 3)
