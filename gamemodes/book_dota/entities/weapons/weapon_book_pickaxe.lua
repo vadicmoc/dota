@@ -93,12 +93,30 @@ function SWEP:DoPickaxeHit(range, damage)
     })
 
     if not tr.Hit or not IsValid(tr.Entity) then return end
-    if not self:IsDamageableEntity(tr.Entity) then return end
-
-    -- Shared melee pipeline from weapon_book_base_melee.
-    self:ApplyMeleeHit(tr, damage, 500, DMG_CLUB, true)
 
     local ent = tr.Entity
+
+    -- Resource entities use their own OnTakeDamage health logic.
+    -- Bypass the generic melee filter/pipeline: it may reject custom
+    -- base_gmodentity entities or handle their damage differently.
+    local class = ent:GetClass()
+    if class == "book_dota_rock" or class == "book_dota_tree" then
+        local dmgInfo = DamageInfo()
+        dmgInfo:SetDamage(damage)
+        dmgInfo:SetDamageType(DMG_CLUB)
+        dmgInfo:SetAttacker(ply)
+        dmgInfo:SetInflictor(self)
+        dmgInfo:SetDamageForce(ply:GetAimVector() * 500)
+        dmgInfo:SetDamagePosition(tr.HitPos)
+        ent:TakeDamageInfo(dmgInfo)
+        return
+    end
+
+    if not self:IsDamageableEntity(ent) then return end
+
+    -- Shared melee pipeline for players/NPCs and other supported targets.
+    self:ApplyMeleeHit(tr, damage, 500, DMG_CLUB, true)
+
     if ent:IsPlayer() then
         ent:ViewPunch(Angle(math.Rand(-12, 12), math.Rand(-10, 10), math.Rand(-10, 10)))
     end
