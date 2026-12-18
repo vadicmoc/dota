@@ -130,6 +130,39 @@ local function GetGemTooltip(classname, kind, location, slot, instanceID)
     return "Socketed gems:\n" .. table.concat(parts, "\n")
 end
 
+local GEM_SOCKET_COLORS = {
+    red=Color(235,65,65), blue=Color(75,145,255), green=Color(75,205,105),
+    yellow=Color(245,205,65), purple=Color(175,95,235), orange=Color(245,145,55),
+    brown=Color(135,85,55), lime=Color(175,225,75), turquoise=Color(55,205,185),
+    cyan=Color(105,205,245)
+}
+
+local function FindGemItem(classname, kind, location, slot, instanceID)
+    local data = LOTB_GEMS and LOTB_GEMS.ClientData
+    if not data or not data.items then return nil end
+    for _, record in ipairs(data.items) do
+        if record.class == classname and record.kind == kind
+            and (not location or record.location == location)
+            and (not slot or record.slot == slot)
+            and (not instanceID or record.entIndex == instanceID or record.index == instanceID) then
+            return record
+        end
+    end
+end
+
+local function DrawGemSocketSquares(record, x, y, size, gap)
+    if not record then return end
+    size = size or 8
+    gap = gap or 2
+    for i = 1, (record.sockets or 0) do
+        local gem = record.gems and record.gems[i]
+        local sx = x + (i - 1) * (size + gap)
+        draw.RoundedBox(1, sx, y, size, size, gem and (GEM_SOCKET_COLORS[gem.color] or color_white) or Color(12,15,18,245))
+        surface.SetDrawColor(gem and Color(235,235,235,220) or Color(115,120,130,220))
+        surface.DrawOutlinedRect(sx, y, size, size, 1)
+    end
+end
+
 local function GetWeaponIcon(class)
     if not class or class == "" then return nil end
     if WEAPON_ICON_CACHE_CLIENT[class] ~= nil then return WEAPON_ICON_CACHE_CLIENT[class] or nil end
@@ -318,6 +351,13 @@ surface.SetDrawColor(borderColor.r, borderColor.g, borderColor.b, 220)
         draw.SimpleText(text, "Equip_Item",
             cx, h2 - 8, col, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
 
+        local gemRecord = FindGemItem(equippedClass, "equipment", "equipped", slotId)
+        if gemRecord then
+            local socketCount = gemRecord.sockets or 0
+            local socketWidth = socketCount * 8 + math.max(socketCount - 1, 0) * 2
+            DrawGemSocketSquares(gemRecord, w2 - socketWidth - 7, 7, 8, 2)
+        end
+
         if SellMode and equippedClass then
             draw.SimpleText("UNEQUIP FIRST", "Equip_Small",
                 cx, h2 - 22, Color(220, 140, 100), TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
@@ -474,7 +514,7 @@ local function BuildContent(f)
             local row = invScroll:Add("DButton")
             row:Dock(TOP)
             row:DockMargin(0, 0, 0, 2)
-            row:SetTall(30)
+            row:SetTall(38)
             row:SetText("")
 
             row:SetTooltip(GetGemTooltip(class, "weapon", nil, nil, wep:EntIndex()) or class)
@@ -526,8 +566,11 @@ local function BuildContent(f)
 
                 local textLeft = iconX + iconSize + 6
                 draw.SimpleText(name, "Equip_Item",
-                    textLeft, h2 / 2, isActive and THEME.title or THEME.value,
+                    textLeft, 10, isActive and THEME.title or THEME.value,
                     TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+
+                local gemRecord = FindGemItem(class, "weapon", nil, nil, wep:EntIndex())
+                DrawGemSocketSquares(gemRecord, textLeft, 25, 8, 2)
 
                 -- пометки справа
                 local rightX = w2 - 8
@@ -594,7 +637,7 @@ local function BuildContent(f)
         local row = invScroll:Add("DButton")
         row:Dock(TOP)
         row:DockMargin(0, 0, 0, 2)
-        row:SetTall(32)
+        row:SetTall(40)
         row:SetText("")
 
         row:SetTooltip(GetGemTooltip(classname, "equipment", "inventory", nil, inventoryIndex) or def.name)
@@ -628,8 +671,12 @@ local function BuildContent(f)
 
             local textLeft = iconX + iconSize + 6
             draw.SimpleText(def.name, "Equip_Item",
-                textLeft, h2 / 2, rarityColor,
+                textLeft, 10, rarityColor,
                 TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+
+            local gemRecord = FindGemItem(classname, "equipment", "inventory", nil, inventoryIndex)
+            DrawGemSocketSquares(gemRecord, textLeft, 25, 8, 2)
+
             draw.SimpleText(def.slot, "Equip_Small",
                 w2 - 8, h2 / 2, THEME.dim,
                 TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
