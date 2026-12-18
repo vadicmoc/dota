@@ -567,6 +567,65 @@ net.Receive("LOTB_Gems_Craft", function(_, ply)
     net.Start("LOTB_Gems_CraftResult") net.WriteBool(true) net.Send(ply)
 end)
 
+net.Receive("LOTB_Gems_UseTool", function(_, ply)
+    if not IsValid(ply) then return end
+    local tool = net.ReadString()
+    local itemID = net.ReadString()
+    local socket = net.ReadUInt(8)
+    if itemID == "" then return end
+
+    local data = EnsureData(ply)
+    if not data or (data.tools[tool] or 0) < 1 then
+        ply:ChatPrint("[Gems] You do not have this tool.")
+        return
+    end
+
+    local record = FindItemRecord(ply, itemID)
+    if not record then return end
+    local itemData = data.items[itemID]
+    if not itemData then return end
+    itemData.gems = istable(itemData.gems) and itemData.gems or {}
+
+    if tool == "extractor" then
+        if socket < 1 or socket > (record.sockets or 0) then return end
+        local gem = itemData.gems[socket]
+        if not istable(gem) then
+            ply:ChatPrint("[Gems] This socket is empty.")
+            return
+        end
+        itemData.gems[socket] = nil
+        data.gems[#data.gems + 1] = gem
+    elseif tool == "copier" then
+        if itemData.copycat then
+            ply:ChatPrint("[Gems] This item already has a Gem Copier.")
+            return
+        end
+        local hasGem = false
+        for _, gem in pairs(itemData.gems) do
+            if istable(gem) then hasGem = true break end
+        end
+        if not hasGem then
+            ply:ChatPrint("[Gems] Insert at least one gem before using the copier.")
+            return
+        end
+        itemData.copycat = true
+    elseif tool == "socket_cell" then
+        if itemData.socketCellUsed then
+            ply:ChatPrint("[Gems] A Socket Cell has already been used on this item.")
+            return
+        end
+        itemData.socketCellUsed = true
+        itemData.extraSockets = (tonumber(itemData.extraSockets) or 0) + 1
+    else
+        return
+    end
+
+    data.tools[tool] = math.max(0, (data.tools[tool] or 0) - 1)
+    if EQUIPMENT and EQUIPMENT.ApplyBuffs then EQUIPMENT.ApplyBuffs(ply) end
+    SavePlayer(ply)
+    SendSync(ply)
+end)
+
 net.Receive("LOTB_Gems_Insert", function(_, ply)
     if not IsValid(ply) then return end
     local itemID = net.ReadString()
