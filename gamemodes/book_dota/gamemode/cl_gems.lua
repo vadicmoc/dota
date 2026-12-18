@@ -313,16 +313,17 @@ local function OpenGemMenu(skipRequest)
         closeUpgrade:SetText("X")
         closeUpgrade.DoClick = function() upgradeFrame:Remove() end
 
-        local y = 112
         for _, rarity in ipairs({"common", "rare"}) do
-            for _, color in ipairs({"red", "blue", "green", "yellow"}) do
+            for colorIndex, color in ipairs({"red", "blue", "green", "yellow"}) do
                 local count = 0
                 for _, owned in ipairs(GemData.gems or {}) do
                     if owned.color == color and owned.rarity == rarity then count = count + 1 end
                 end
                 local nextRarity = rarity == "common" and "rare" or "epic"
                 local btn = vgui.Create("DButton", upgradeFrame)
-                btn:SetPos(18 + (rarity == "rare" and 205 or 0), y)
+                local col = (colorIndex - 1) % 2
+                local row = math.floor((colorIndex - 1) / 2)
+                btn:SetPos(18 + col * 200, 112 + row * 48 + (rarity == "rare" and 104 or 0))
                 btn:SetSize(190, 42)
                 btn:SetText("")
                 btn:SetEnabled(count >= 3)
@@ -338,7 +339,7 @@ local function OpenGemMenu(skipRequest)
                     upgradeFrame:Remove()
                 end
             end
-            y = y + 92
+            end
         end
     end
 
