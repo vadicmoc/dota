@@ -391,10 +391,10 @@ function G.GetBonusesForPlayer(ply)
         for _, gem in pairs(record.gems or {}) do
             AddGemBonus(gem, 1)
         end
-        local copierCount = math.max(0, tonumber(record.copycatCount) or (record.copycat and 1 or 0))
+        local copierCount = (record.copycat or (tonumber(record.copycatCount) or 0) > 0) and 1 or 0
         if copierCount > 0 then
             for _, gem in pairs(record.gems or {}) do
-                AddGemBonus(gem, 0.3 * copierCount)
+                AddGemBonus(gem, 0.3)
             end
         end
     end
@@ -597,16 +597,20 @@ net.Receive("LOTB_Gems_UseTool", function(_, ply)
         itemData.gems[socket] = nil
         data.gems[#data.gems + 1] = gem
     elseif tool == "copier" then
+        if itemData.copycat == true or (tonumber(itemData.copycatCount) or 0) > 0 then
+            ply:ChatPrint("[Gems] Echo Prism has already been used on this item.")
+            return
+        end
         local hasGem = false
         for _, gem in pairs(itemData.gems) do
             if istable(gem) then hasGem = true break end
         end
         if not hasGem then
-            ply:ChatPrint("[Gems] Insert at least one gem before using the copier.")
+            ply:ChatPrint("[Gems] Insert at least one gem before using Echo Prism.")
             return
         end
         itemData.copycat = true
-        itemData.copycatCount = (tonumber(itemData.copycatCount) or 0) + 1
+        itemData.copycatCount = 1
     elseif tool == "socket_cell" then
         if itemData.socketCellUsed then
             ply:ChatPrint("[Gems] A Socket Cell has already been used on this item.")
