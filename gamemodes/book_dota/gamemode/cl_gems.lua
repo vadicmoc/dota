@@ -88,6 +88,12 @@ local RARITIES = {
     epic = { name = "Epic", color = Color(195, 90, 255) },
     legendary = { name = "Legendary", color = Color(255, 190, 65) },
 }
+local GEM_NAMES = {
+    red = "RUBY",
+    blue = "SAPPHIRE",
+    green = "EMERALD",
+    yellow = "TOPAZ",
+}
 local STAT_NAMES = {
     red = "Damage",
     blue = "Armor",
@@ -292,10 +298,10 @@ local function OpenGemMenu(skipRequest)
         local colorFilter = vgui.Create("DComboBox", right)
         colorFilter:SetPos(22, socketY + 34)
         colorFilter:SetSize(190, 28)
-        colorFilter:SetValue(SelectedGemColor == "all" and "All colors" or (SelectedGemColor:upper()))
+        colorFilter:SetValue(SelectedGemColor == "all" and "All colors" or ((GEM_NAMES[SelectedGemColor] or SelectedGemColor:upper())))
         colorFilter:AddChoice("All colors", "all")
         for _, colorName in ipairs({"red", "blue", "green", "yellow"}) do
-            colorFilter:AddChoice(colorName:upper(), colorName)
+            colorFilter:AddChoice(GEM_NAMES[colorName] or colorName:upper(), colorName)
         end
         colorFilter.OnSelect = function(_, _, _, data)
             SelectedGemColor = data or "all"
@@ -465,7 +471,7 @@ local function OpenGemMenu(skipRequest)
                     draw.RoundedBox(2, 0, 0, w, h, canUpgrade and (self:IsHovered() and Color(58, 54, 38) or Color(31, 30, 24)) or Color(20, 21, 21))
                     surface.SetDrawColor(canUpgrade and THEME.gold or THEME.frameOuter)
                     surface.DrawOutlinedRect(0, 0, w, h, 1)
-                    draw.SimpleText((RARITIES[rarity].name .. " " .. color:upper()), "Gem_Small", 8, 8, COLORS[color])
+                    draw.SimpleText((RARITIES[rarity].name .. " " .. (GEM_NAMES[color] or color:upper())), "Gem_Small", 8, 8, COLORS[color])
                     draw.SimpleText(currentCount .. "/3  →  " .. nextRarity:upper(), "Gem_Small", 8, 25, canUpgrade and THEME.value or THEME.dim)
                 end
                 btn.DoClick = function()
