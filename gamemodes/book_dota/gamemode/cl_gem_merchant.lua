@@ -210,7 +210,7 @@ local function OpenMerchant(data)
 
     local frame = vgui.Create("DFrame")
     merchantFrame = frame
-    frame:SetSize(720, 535)
+    frame:SetSize(720, 640)
     frame:Center()
     frame:SetTitle("")
     frame:ShowCloseButton(false)
@@ -270,18 +270,18 @@ local function OpenMerchant(data)
     local list = vgui.Create("DPanel", frame)
     frame.ItemList = list
     list:SetPos(12, 94)
-    list:SetSize(696, 310)
+    list:SetSize(696, 425)
     list.Paint = function() end
 
     local status = vgui.Create("DLabel", frame)
     frame.StatusLabel = status
-    status:SetPos(20, 414)
+    status:SetPos(20, 528)
     status:SetSize(680, 24)
     status:SetFont("GemMerchant_Small")
     status:SetContentAlignment(5)
 
     local footer = vgui.Create("DLabel", frame)
-    footer:SetPos(20, 454)
+    footer:SetPos(20, 562)
     footer:SetSize(680, 48)
     footer:SetFont("GemMerchant_Small")
     footer:SetTextColor(THEME.dim)
