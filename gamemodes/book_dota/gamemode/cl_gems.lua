@@ -339,7 +339,6 @@ local function OpenGemMenu(skipRequest)
                     upgradeFrame:Remove()
                 end
             end
-            end
         end
     end
 
