@@ -64,19 +64,13 @@ function ENT:Initialize()
     self._alive = true
     self._gemDamageProgress = 0
 
-    -- One rock in four is replaced by a collectible random gem.
-    if math.random(1, 100) <= 25 then
-        local pickup = ents.Create("book_dota_gem_pickup")
-        if IsValid(pickup) then
-            pickup:SetPos(self:GetPos() + Vector(0, 0, 18))
-            pickup:SetAngles(Angle(0, math.random(0, 359), 0))
-            pickup.GemColor = ({ "red", "blue", "green", "yellow" })[math.random(4)]
-            pickup.GemRarity = "common"
-            pickup:Spawn()
-            pickup:Activate()
-            self:Remove()
-            return
-        end
+    -- 25% chance: this remains a mineable rock, but gets the HL2
+    -- Combine portal/energy material to distinguish a Gem Rock visually.
+    self.IsGemRock = math.random(1, 100) <= 25
+    if self.IsGemRock then
+        self:SetMaterial("models/props_combine/portalball001_sheet")
+        self:SetColor(Color(190, 145, 255))
+        self:SetRenderMode(RENDERMODE_TRANSCOLOR)
     end
 end
 
