@@ -744,6 +744,10 @@ function ENT:Die(dmg)
 
     local attacker = dmg and dmg:GetAttacker() or nil
     if IsValid(attacker) and attacker:IsPlayer() then
+        if BOOK_DOTA and BOOK_DOTA.TryPickaxeCreepReward then
+            BOOK_DOTA.TryPickaxeCreepReward(attacker, self)
+        end
+
         local wep = attacker:GetActiveWeapon()
         if IsValid(wep) and wep:GetClass() == "weapon_book_frostmourne"
            and wep.GainSoul then
