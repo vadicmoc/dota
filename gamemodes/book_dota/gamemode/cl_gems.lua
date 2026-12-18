@@ -9,6 +9,46 @@ local GemFrame
 local SelectedItem
 local SelectedSocket = 1
 
+surface.CreateFont("Gem_Title", { font = "Segoe UI", size = 22, weight = 900, antialias = true })
+surface.CreateFont("Gem_Label", { font = "Segoe UI", size = 16, weight = 800, antialias = true })
+surface.CreateFont("Gem_Item", { font = "Segoe UI", size = 16, weight = 700, antialias = true })
+surface.CreateFont("Gem_Small", { font = "Segoe UI", size = 14, weight = 700, antialias = true })
+
+local THEME = {
+    shadow = Color(0, 0, 0, 180),
+    frameOuter = Color(45, 50, 55, 255),
+    frameInner = Color(12, 14, 16, 245),
+    cornerTop = Color(110, 120, 130, 220),
+    cornerBot = Color(30, 35, 40, 255),
+    cornerSide = Color(70, 78, 86, 230),
+    value = Color(235, 235, 235, 255),
+    title = Color(255, 220, 120, 255),
+    dim = Color(150, 150, 160, 220),
+    gold = Color(255, 220, 120, 255),
+    ok = Color(100, 200, 100),
+    bad = Color(220, 100, 100),
+}
+
+local function DrawPanelFrame(x, y, w, h)
+    draw.RoundedBox(3, x - 3, y - 3, w + 6, h + 6, THEME.shadow)
+    draw.RoundedBox(2, x - 1, y - 1, w + 2, h + 2, THEME.frameOuter)
+    draw.RoundedBox(1, x + 2, y + 2, w - 4, h - 4, THEME.frameInner)
+    surface.SetDrawColor(THEME.cornerTop)
+    surface.DrawRect(x, y, w, 1)
+    surface.SetDrawColor(THEME.cornerBot)
+    surface.DrawRect(x, y + h - 1, w, 1)
+    surface.SetDrawColor(THEME.cornerSide)
+    surface.DrawRect(x - 5, y + 4, 3, h - 8)
+    surface.DrawRect(x + w + 2, y + 4, 3, h - 8)
+end
+
+local function UpgradeGems(color, rarity)
+    net.Start("LOTB_Gems_Upgrade")
+        net.WriteString(color)
+        net.WriteString(rarity)
+    net.SendToServer()
+end
+
 local COLORS = {
     red = Color(235, 65, 65),
     blue = Color(75, 145, 255),
@@ -82,12 +122,13 @@ local function OpenGemMenu(skipRequest)
     frame:SetDraggable(true)
     frame:MakePopup()
     frame.Paint = function(self, w, h)
-        draw.RoundedBox(6, 0, 0, w, h, Color(17, 19, 27, 250))
-        draw.RoundedBoxEx(6, 0, 0, w, 52, Color(31, 35, 48, 255), true, true, false, false)
-        surface.SetDrawColor(95, 105, 135, 220)
-        surface.DrawOutlinedRect(0, 0, w, h, 1)
-        draw.SimpleText("GEM SOCKETS", "DermaLarge", 22, 26, Color(230, 225, 245), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText("Insert a gem to replace the current one. Replaced gems are destroyed.", "DermaDefault", 235, 28, Color(155, 160, 180), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        draw.RoundedBox(0, 0, 0, w, h, Color(10, 12, 14, 245))
+        surface.SetDrawColor(THEME.frameOuter)
+        surface.DrawOutlinedRect(0, 0, w, h, 2)
+        draw.SimpleTextOutlined("GEM SOCKETS", "Gem_Title", w / 2, 12, THEME.title, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, Color(0, 0, 0, 255))
+        surface.SetDrawColor(THEME.cornerTop)
+        surface.DrawRect(20, 46, w - 40, 1)
+        draw.SimpleText("Insert a gem to replace the current one. Replaced gems are destroyed.", "Gem_Small", w / 2, 57, THEME.dim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end
 
     local close = vgui.Create("DButton", frame)
@@ -97,7 +138,9 @@ local function OpenGemMenu(skipRequest)
     close:SetSize(34, 30)
     close:SetPos(frame:GetWide() - 44, 11)
     close.Paint = function(self, w, h)
-        draw.RoundedBox(4, 0, 0, w, h, self:IsHovered() and Color(145, 55, 65) or Color(75, 42, 50))
+        draw.RoundedBox(2, 0, 0, w, h, self:IsHovered() and Color(140, 50, 50, 240) or Color(60, 30, 35, 230))
+        surface.SetDrawColor(THEME.frameOuter)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
     end
     close.DoClick = function() frame:Close() end
 
@@ -105,19 +148,19 @@ local function OpenGemMenu(skipRequest)
     left:SetPos(16, 66)
     left:SetSize(330, frame:GetTall() - 84)
     left.Paint = function(self, w, h)
-        draw.RoundedBox(5, 0, 0, w, h, Color(25, 28, 38, 255))
-        draw.SimpleText("INVENTORY", "DermaDefaultBold", 14, 14, Color(190, 195, 215))
+        DrawPanelFrame(2, 2, w - 4, h - 4)
+        draw.SimpleText("INVENTORY", "Gem_Label", 14, 14, THEME.gold)
     end
 
     local itemList = vgui.Create("DScrollPanel", left)
     itemList:SetPos(8, 40)
-    itemList:SetSize(left:GetWide() - 16, left:GetTall() - 48)
+    itemList:SetSize(left:GetWide() - 16, left:GetTall() - 94)
 
     local right = vgui.Create("DPanel", frame)
     right:SetPos(360, 66)
     right:SetSize(frame:GetWide() - 376, frame:GetTall() - 84)
     right.Paint = function(self, w, h)
-        draw.RoundedBox(5, 0, 0, w, h, Color(25, 28, 38, 255))
+        DrawPanelFrame(2, 2, w - 4, h - 4)
     end
 
     local function RefreshRight()
@@ -158,8 +201,8 @@ local function OpenGemMenu(skipRequest)
             socket:SetText("")
             socket.Paint = function(self, w, h)
                 local active = SelectedSocket == i
-                draw.RoundedBox(4, 0, 0, w, h, active and Color(56, 61, 82) or Color(36, 40, 53))
-                surface.SetDrawColor(active and Color(130, 145, 195) or Color(75, 80, 100))
+                draw.RoundedBox(2, 0, 0, w, h, active and Color(65, 68, 58, 255) or Color(22, 25, 27, 245))
+                surface.SetDrawColor(active and THEME.gold or THEME.frameOuter)
                 surface.DrawOutlinedRect(0, 0, w, h, 1)
                 if gem then
                     draw.RoundedBox(3, 10, 9, 22, 22, COLORS[gem.color] or color_white)
@@ -188,7 +231,9 @@ local function OpenGemMenu(skipRequest)
             button:SetTall(42)
             button:SetText("")
             button.Paint = function(self, w, h)
-                draw.RoundedBox(4, 0, 0, w, h, self:IsHovered() and Color(54, 59, 76) or Color(36, 40, 53))
+                draw.RoundedBox(2, 0, 0, w, h, self:IsHovered() and Color(48, 52, 48) or Color(20, 23, 24))
+                surface.SetDrawColor(THEME.frameOuter)
+                surface.DrawOutlinedRect(0, 0, w, h, 1)
                 draw.RoundedBox(3, 9, 9, 22, 22, COLORS[gem.color] or color_white)
                 draw.SimpleText(gem.name or "Gem", "DermaDefaultBold", 42, 12, Color(230, 230, 240))
                 draw.SimpleText((STAT_NAMES[gem.color] or "Stat") .. " +" .. GemValue(gem), "DermaDefault", 42, 27, (RARITIES[gem.rarity] or {}).color or color_white)
@@ -220,10 +265,12 @@ local function OpenGemMenu(skipRequest)
         btn:SetText("")
         btn.Paint = function(self, w, h)
             local active = SelectedItem == record.id
-            draw.RoundedBox(4, 0, 0, w, h, active and Color(65, 68, 91) or (self:IsHovered() and Color(48, 52, 68) or Color(34, 37, 49)))
-            draw.SimpleText(PrettyName(record), "DermaDefaultBold", 10, 9, Color(230, 230, 240))
+            draw.RoundedBox(2, 0, 0, w, h, active and Color(55, 58, 48) or (self:IsHovered() and Color(38, 42, 40) or Color(18, 21, 22)))
+            surface.SetDrawColor(active and THEME.gold or THEME.frameOuter)
+            surface.DrawOutlinedRect(0, 0, w, h, 1)
+            draw.SimpleText(PrettyName(record), "Gem_Item", 10, 9, THEME.value)
             local location = record.kind == "weapon" and "Weapon" or (record.location == "equipped" and "Equipped" or "Inventory")
-            draw.SimpleText(location .. "  ·  " .. tostring(record.sockets or 0) .. " sockets", "DermaDefault", 10, 28, Color(155, 165, 185))
+            draw.SimpleText(location .. "  ·  " .. tostring(record.sockets or 0) .. " sockets", "Gem_Small", 10, 28, THEME.dim)
         end
         btn.DoClick = function()
             SelectedItem = record.id
@@ -233,7 +280,66 @@ local function OpenGemMenu(skipRequest)
     end
 
     if #records == 0 then
-        MakeLabel(itemList, "No eligible items found.", 8, 8, 260, 24)
+        MakeLabel(itemList, "No eligible items found.", 8, 8, 260, 24, "Gem_Small", THEME.dim)
+    end
+
+    local upgradeButton = vgui.Create("DButton", left)
+    upgradeButton:SetPos(8, left:GetTall() - 46)
+    upgradeButton:SetSize(left:GetWide() - 16, 38)
+    upgradeButton:SetText("")
+    upgradeButton.Paint = function(self, w, h)
+        draw.RoundedBox(2, 0, 0, w, h, self:IsHovered() and Color(62, 55, 35) or Color(35, 32, 24))
+        surface.SetDrawColor(THEME.gold)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+        draw.SimpleText("UPGRADE GEMS  ·  3 TO 1", "Gem_Label", w / 2, h / 2, THEME.gold, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+    end
+    upgradeButton.DoClick = function()
+        local upgradeFrame = vgui.Create("DFrame")
+        upgradeFrame:SetSize(430, 360)
+        upgradeFrame:Center()
+        upgradeFrame:SetTitle("")
+        upgradeFrame:MakePopup()
+        upgradeFrame:ShowCloseButton(false)
+        upgradeFrame.Paint = function(self, w, h)
+            draw.RoundedBox(0, 0, 0, w, h, Color(10, 12, 14, 250))
+            DrawPanelFrame(2, 2, w - 4, h - 4)
+            draw.SimpleTextOutlined("GEM UPGRADING", "Gem_Title", w / 2, 16, THEME.title, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, Color(0,0,0,255))
+            draw.SimpleText("3 gems of the same color and rarity become 1 stronger gem.", "Gem_Small", w / 2, 50, THEME.dim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw.SimpleText("The upgraded gem keeps its original color.", "Gem_Small", w / 2, 70, THEME.gold, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        end
+        local closeUpgrade = vgui.Create("DButton", upgradeFrame)
+        closeUpgrade:SetPos(390, 8)
+        closeUpgrade:SetSize(30, 28)
+        closeUpgrade:SetText("X")
+        closeUpgrade.DoClick = function() upgradeFrame:Remove() end
+
+        local y = 112
+        for _, rarity in ipairs({"common", "rare"}) do
+            for _, color in ipairs({"red", "blue", "green", "yellow"}) do
+                local count = 0
+                for _, owned in ipairs(GemData.gems or {}) do
+                    if owned.color == color and owned.rarity == rarity then count = count + 1 end
+                end
+                local nextRarity = rarity == "common" and "rare" or "epic"
+                local btn = vgui.Create("DButton", upgradeFrame)
+                btn:SetPos(18 + (rarity == "rare" and 205 or 0), y)
+                btn:SetSize(190, 42)
+                btn:SetText("")
+                btn:SetEnabled(count >= 3)
+                btn.Paint = function(self, w, h)
+                    draw.RoundedBox(2, 0, 0, w, h, self:IsEnabled() and (self:IsHovered() and Color(58, 54, 38) or Color(31, 30, 24)) or Color(20, 21, 21))
+                    surface.SetDrawColor(self:IsEnabled() and THEME.gold or THEME.frameOuter)
+                    surface.DrawOutlinedRect(0, 0, w, h, 1)
+                    draw.SimpleText((RARITIES[rarity].name .. " " .. color:upper()), "Gem_Small", 8, 8, COLORS[color])
+                    draw.SimpleText(count .. "/3  →  " .. nextRarity:upper(), "Gem_Small", 8, 25, self:IsEnabled() and THEME.value or THEME.dim)
+                end
+                btn.DoClick = function()
+                    UpgradeGems(color, rarity)
+                    upgradeFrame:Remove()
+                end
+            end
+            y = y + 92
+        end
     end
 
     RefreshRight()
