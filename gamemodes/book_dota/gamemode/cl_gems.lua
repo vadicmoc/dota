@@ -175,6 +175,19 @@ local function GemEffectText(gem)
     return (STAT_NAMES[gem.color] or "Stat") .. " +" .. GemValue(gem)
 end
 
+local function DrawSocketIndicators(record, x, y, size, gap)
+    if not record then return end
+    size = size or 10
+    gap = gap or 3
+    for i = 1, (record.sockets or 0) do
+        local gem = record.gems and record.gems[i]
+        local sx = x + (i - 1) * (size + gap)
+        draw.RoundedBox(1, sx, y, size, size, gem and (COLORS[gem.color] or color_white) or Color(12, 15, 18, 245))
+        surface.SetDrawColor(gem and Color(235, 235, 235, 220) or Color(110, 115, 125, 220))
+        surface.DrawOutlinedRect(sx, y, size, size, 1)
+    end
+end
+
 -- Иконки используются теми же путями, что и в основном инвентаре.
 local GEM_EQUIP_ICON_CACHE = {}
 local GEM_WEAPON_ICON_CACHE = {}
@@ -379,21 +392,16 @@ local function OpenGemMenu(skipRequest)
         for i = 1, (record.sockets or 0) do
             local gem = record.gems and record.gems[i]
             local socket = vgui.Create("DButton", right)
-            socket:SetPos(22, socketY)
-            socket:SetSize(right:GetWide() - 44, 42)
+            socket:SetPos(22 + (i - 1) * 40, socketY + 4)
+            socket:SetSize(32, 32)
             socket:SetText("")
+            socket:SetTooltip(gem and (GemEffectText(gem) .. " · " .. ((RARITIES[gem.rarity] or {}).name or "Common")) or ("Empty socket " .. i))
             socket.Paint = function(self, w, h)
                 local active = SelectedSocket == i
-                draw.RoundedBox(2, 0, 0, w, h, active and Color(65, 68, 58, 255) or Color(22, 25, 27, 245))
-                surface.SetDrawColor(active and THEME.gold or THEME.frameOuter)
-                surface.DrawOutlinedRect(0, 0, w, h, 1)
-                if gem then
-                    draw.RoundedBox(3, 10, 9, 22, 22, COLORS[gem.color] or color_white)
-                    draw.SimpleText("Socket " .. i .. "  ·  " .. (gem.name or "Gem"), "DermaDefaultBold", 44, 13, Color(230, 230, 240))
-                    draw.SimpleText(GemEffectText(gem) .. "  ·  " .. ((RARITIES[gem.rarity] or {}).name or "Common"), "DermaDefault", 44, 28, (RARITIES[gem.rarity] or {}).color or color_white)
-                else
-                    draw.SimpleText("Socket " .. i .. "  ·  Empty", "DermaDefaultBold", 14, 21, Color(160, 165, 185), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-                end
+                draw.RoundedBox(2, 0, 0, w, h, gem and (COLORS[gem.color] or color_white) or Color(12, 15, 18, 245))
+                surface.SetDrawColor(active and THEME.gold or (gem and Color(235, 235, 235, 220) or Color(110, 115, 125, 220)))
+                surface.DrawOutlinedRect(0, 0, w, h, active and 2 or 1)
+                draw.SimpleText(tostring(i), "DermaDefaultBold", w / 2, h / 2, gem and Color(20, 20, 20) or Color(155, 160, 170), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             end
             socket.DoClick = function()
                 SelectedSocket = i
@@ -402,7 +410,7 @@ local function OpenGemMenu(skipRequest)
             socketY = socketY + 48
         end
 
-        MakeLabel(right, "AVAILABLE GEMS  ·  click one to insert into selected socket", 22, socketY + 8, right:GetWide() - 44, 22, "DermaDefaultBold", Color(190, 195, 215))
+        MakeLabel(right, "SOCKETS  ·  select a square, then click a gem", 22, socketY + 8, right:GetWide() - 44, 22, "DermaDefaultBold", Color(190, 195, 215))
 
         local colorFilter = vgui.Create("DComboBox", right)
         colorFilter:SetPos(22, socketY + 34)
@@ -494,7 +502,7 @@ local function OpenGemMenu(skipRequest)
         local btn = vgui.Create("DButton", itemList)
         btn:Dock(TOP)
         btn:DockMargin(0, 0, 0, 5)
-        btn:SetTall(48)
+        btn:SetTall(60)
         btn:SetText("")
         btn.Paint = function(self, w, h)
             local active = SelectedItem == record.id
@@ -509,9 +517,10 @@ local function OpenGemMenu(skipRequest)
             DrawGemItemIcon(record.class, record.kind == "weapon", iconX + 1, iconY + 1, iconSize - 2, PrettyName(record))
 
             local textX = iconX + iconSize + 8
-            draw.SimpleText(PrettyName(record), "Gem_Item", textX, 9, THEME.value)
+            draw.SimpleText(PrettyName(record), "Gem_Item", textX, 7, THEME.value)
             local location = record.kind == "weapon" and "Weapon" or (record.location == "equipped" and "Equipped" or "Inventory")
-            draw.SimpleText(location .. "  ·  " .. tostring(record.sockets or 0) .. " sockets", "Gem_Small", textX, 28, THEME.dim)
+            draw.SimpleText(location .. "  ·  " .. tostring(record.sockets or 0) .. " sockets", "Gem_Small", textX, 27, THEME.dim)
+            DrawSocketIndicators(record, textX, 44, 9, 3)
         end
         btn.DoClick = function()
             SelectedItem = record.id
