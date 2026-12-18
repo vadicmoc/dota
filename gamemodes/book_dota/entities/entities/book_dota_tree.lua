@@ -62,6 +62,12 @@ function ENT:OnTakeDamage(dmi)
     local dmg = math.max(dmi:GetDamage() or 0, 0)
     if dmg <= 0 then return 0 end
 
+    -- Дерево издаёт деревянный звук при попадании.
+    if CurTime() >= (self._NextDamageSound or 0) then
+        self._NextDamageSound = CurTime() + 0.18
+        self:EmitSound("physics/wood/wood_plank_impact_hard" .. math.random(1, 3) .. ".wav", 70, math.random(95, 105), 0.8)
+    end
+
     local newHp = self:Health() - dmg
     if newHp <= 0 then
         self:SetHealth(0)
