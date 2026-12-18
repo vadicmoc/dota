@@ -22,6 +22,10 @@ local function PlayGemUISound()
     surface.PlaySound("menus/jar" .. math.random(1, 4) .. ".ogg")
 end
 
+net.Receive("LOTB_Gems_PlayReceiveSound", function()
+    surface.PlaySound("menus/crystal.ogg")
+end)
+
 surface.CreateFont("Gem_Title", { font = "Segoe UI", size = 22, weight = 900, antialias = true })
 surface.CreateFont("Gem_Label", { font = "Segoe UI", size = 16, weight = 800, antialias = true })
 surface.CreateFont("Gem_Item", { font = "Segoe UI", size = 16, weight = 700, antialias = true })
