@@ -225,7 +225,7 @@ local function BuildGems(parent)
     AddLine(parent, "PERIDOT (lime) — Health regeneration: 1 / 1.5 / 2 / 3 / 4 HP every 4s from Common to Legendary.", nil, Color(185, 235, 95), 3)
     AddLine(parent, "TURQUOISE — Mana regeneration: 1 / 1.5 / 2 / 3 / 4 mana every 4s from Common to Legendary.", nil, Color(70, 215, 190), 3)
     AddLine(parent, "AQUAMARINE (light blue) — Physical and magical lifesteal: 1% / 1.5% / 2% / 3% / 4% each from Common to Legendary.", nil, Color(115, 210, 250), 8)
-    AddLine(parent, "Gem tools — available only at your fountain before the battle begins: Extractor 150g (returns a socketed gem and is consumed), Gem Copier 200g (+30% of the other gems' effects on one item), Socket Cell 200g (+1 socket once per item). Use purchased tools in the Gem Sockets menu.", nil, THEME.dim, 8)
+    AddLine(parent, "Gem tools — available only at your fountain before the battle begins: Extractor 150g (returns a socketed gem and is consumed), Echo Prism 200g (copies 30% of the other gems' effects on one item, usable once), Socket Cell 200g (+1 socket once per item). Use purchased tools in the Gem Sockets menu.", nil, THEME.dim, 8)
 
     AddLine(parent, "Rarity", "BookDota_Info_Head", THEME.gold, 4)
     AddLine(parent, "Common → Uncommon → Rare → Epic → Legendary. Higher rarity increases the bonus. Gem color determines which stat is improved.", nil, THEME.dim, 8)
