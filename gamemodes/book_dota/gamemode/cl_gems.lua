@@ -1,8 +1,11 @@
 -- =========================================================
 -- LOTB GEM / SOCKET MENU
--- Key: I. Separate from the Q equipment inventory.
+-- Key is configurable in the F4 menu. Default: I.
+-- Separate from the Q equipment inventory.
 -- =========================================================
 LOTB_GEMS = LOTB_GEMS or {}
+
+CreateClientConVar("bookdota_bind_gems", tostring(KEY_I), true, false, "Key to open the gem sockets menu")
 
 local GemData = { gems = {}, items = {} }
 local GemFrame
@@ -503,7 +506,9 @@ net.Receive("LOTB_Gems_Sync", function()
 end)
 
 hook.Add("PlayerButtonDown", "LOTB_Gems_OpenMenu", function(ply, key)
-    if ply ~= LocalPlayer() or key ~= KEY_I then return end
+    local bind = GetConVar("bookdota_bind_gems")
+    local gemKey = tonumber(bind and bind:GetString() or tostring(KEY_I)) or KEY_I
+    if ply ~= LocalPlayer() or gemKey <= 0 or key ~= gemKey then return end
     if vgui.GetKeyboardFocus() and vgui.CursorVisible() then return end
     if CurTime() < (LOTB_GEMS.NextToggle or 0) then return end
     LOTB_GEMS.NextToggle = CurTime() + 0.25
