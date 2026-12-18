@@ -37,12 +37,10 @@ local function GetSteamKey(ply)
     return sid
 end
 
+-- Самоцветы существуют только в пределах текущей сессии/раунда.
+-- Функция оставлена для совместимости с остальным кодом системы.
 local function SavePlayer(ply)
-    local sid = GetSteamKey(ply)
-    if not sid or not ply.LOTBGemData then return end
-    if not file.IsDir("book_dota", "DATA") then file.CreateDir("book_dota") end
-    if not file.IsDir(DATA_DIR, "DATA") then file.CreateDir(DATA_DIR) end
-    file.Write(DATA_PREFIX .. sid .. ".json", util.TableToJSON(ply.LOTBGemData, true) or "{}")
+    return
 end
 
 local function QueueSave(ply)
@@ -72,20 +70,16 @@ local function LoadPlayer(ply)
         return
     end
 
-    if not file.IsDir(DATA_DIR, "DATA") then file.CreateDir(DATA_DIR) end
-    local path = DATA_PREFIX .. sid .. ".json"
-    local data = file.Exists(path, "DATA") and util.JSONToTable(file.Read(path, "DATA") or "") or nil
-    if not istable(data) then data = {} end
-
-    data.nextItemID = tonumber(data.nextItemID) or 0
-    data.nextGemID = tonumber(data.nextGemID) or 0
-    data.gems = istable(data.gems) and data.gems or {}
-    data.items = istable(data.items) and data.items or {}
-    data.equipmentMap = istable(data.equipmentMap) and data.equipmentMap or {}
-    data.equipmentMap.inventory = istable(data.equipmentMap.inventory) and data.equipmentMap.inventory or {}
-    data.equipmentMap.equipped = istable(data.equipmentMap.equipped) and data.equipmentMap.equipped or {}
-    data.weaponMap = istable(data.weaponMap) and data.weaponMap or {}
-    ply.LOTBGemData = data
+    -- Не загружаем JSON с диска: каждый новый заход начинает
+    -- новую сессию без самоцветов и старых сокетов.
+    ply.LOTBGemData = {
+        nextItemID = 0,
+        nextGemID = 0,
+        gems = {},
+        items = {},
+        equipmentMap = { inventory = {}, equipped = {} },
+        weaponMap = {},
+    }
 end
 
 local function EnsureData(ply)
@@ -525,23 +519,37 @@ if oldRestore then
     end
 end
 
--- Give the initial test set once per Steam account, not once per respawn.
+-- При входе игрок получает пустой инвентарь самоцветов.
+-- Никаких стартовых самоцветов не выдаём.
 hook.Add("PlayerInitialSpawn", "LOTB_Gems_LoadAndGrantStarter", function(ply)
     timer.Simple(1, function()
         if not IsValid(ply) then return end
         local data = EnsureData(ply)
         if not data then return end
-        if not data.starterGranted then
-            for i = 1, 3 do
-                data.gems[#data.gems + 1] = RandomGem(data)
-            end
-            data.starterGranted = true
-            SavePlayer(ply)
-        end
         EnsureEquipmentIDs(ply)
         SendSync(ply)
     end)
 end)
+
+-- Полный сброс самоцветов и сокетов в начале каждого нового раунда.
+function G.ResetRound(ply)
+    if not IsValid(ply) then return end
+
+    ply.LOTBGemData = {
+        nextItemID = 0,
+        nextGemID = 0,
+        gems = {},
+        items = {},
+        equipmentMap = { inventory = {}, equipped = {} },
+        weaponMap = {},
+    }
+
+    EnsureEquipmentIDs(ply)
+    if EQUIPMENT and EQUIPMENT.ApplyBuffs then
+        EQUIPMENT.ApplyBuffs(ply)
+    end
+    SendSync(ply)
+end
 
 hook.Add("PlayerSpawn", "LOTB_Gems_ReapplyStats", function(ply)
     timer.Simple(0.6, function()
