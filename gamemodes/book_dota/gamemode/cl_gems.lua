@@ -77,7 +77,7 @@ end
 
 local function CanUpgradeAnyGem()
     for _, rarity in ipairs({"common", "uncommon", "rare", "epic"}) do
-        for _, color in ipairs({"red", "blue", "green", "yellow", "purple", "orange"}) do
+        for _, color in ipairs({"red", "blue", "green", "yellow", "purple", "orange", "brown", "lime", "turquoise", "cyan"}) do
             if CountGemSet(color, rarity) >= 3 then return true end
         end
     end
@@ -91,6 +91,10 @@ local COLORS = {
     yellow = Color(245, 205, 65),
     purple = Color(175, 95, 235),
     orange = Color(245, 145, 55),
+    brown = Color(135, 85, 55),
+    lime = Color(175, 225, 75),
+    turquoise = Color(55, 205, 185),
+    cyan = Color(105, 205, 245),
 }
 local RARITIES = {
     common = { name = "Common", color = Color(175, 175, 175) },
@@ -106,6 +110,10 @@ local GEM_NAMES = {
     yellow = "TOPAZ",
     purple = "AMETHYST",
     orange = "CITRINE",
+    brown = "JASPER",
+    lime = "PERIDOT",
+    turquoise = "TURQUOISE",
+    cyan = "AQUAMARINE",
 }
 local STAT_NAMES = {
     red = "Damage",
@@ -114,6 +122,10 @@ local STAT_NAMES = {
     yellow = "Movement speed",
     purple = "Evasion + Mana",
     orange = "Active item cooldown",
+    brown = "Armor regeneration",
+    lime = "Health regeneration",
+    turquoise = "Mana regeneration",
+    cyan = "Physical + magical lifesteal",
 }
 
 local function GemValue(gem)
@@ -134,6 +146,13 @@ local SPECIAL_GEM_VALUES = {
     orange = {
         cooldown = { common = 6, uncommon = 8, rare = 10, epic = 12, legendary = 15 },
     },
+    brown = { armor_regen = { common = 1, uncommon = 1.5, rare = 2, epic = 3, legendary = 4 } },
+    lime = { health_regen = { common = 1, uncommon = 1.5, rare = 2, epic = 3, legendary = 4 } },
+    turquoise = { mana_regen = { common = 1, uncommon = 1.5, rare = 2, epic = 3, legendary = 4 } },
+    cyan = {
+        lifesteal = { common = 1, uncommon = 1.5, rare = 2, epic = 3, legendary = 4 },
+        spell_lifesteal = { common = 1, uncommon = 1.5, rare = 2, epic = 3, legendary = 4 },
+    },
 }
 
 local function GemEffectText(gem)
@@ -143,6 +162,15 @@ local function GemEffectText(gem)
         return string.format("Evasion +%d%%  ·  Mana +%d", v.evasion[rarity] or 0, v.mana[rarity] or 0)
     elseif gem.color == "orange" then
         return string.format("Active item cooldown -%d%%", SPECIAL_GEM_VALUES.orange.cooldown[rarity] or 0)
+    elseif gem.color == "brown" then
+        return string.format("Armor regen +%g per 4s", SPECIAL_GEM_VALUES.brown.armor_regen[rarity] or 1)
+    elseif gem.color == "lime" then
+        return string.format("Health regen +%g per 4s", SPECIAL_GEM_VALUES.lime.health_regen[rarity] or 1)
+    elseif gem.color == "turquoise" then
+        return string.format("Mana regen +%g per 4s", SPECIAL_GEM_VALUES.turquoise.mana_regen[rarity] or 1)
+    elseif gem.color == "cyan" then
+        local v = SPECIAL_GEM_VALUES.cyan
+        return string.format("Lifesteal +%g%% / Spell +%g%%", v.lifesteal[rarity] or 1, v.spell_lifesteal[rarity] or 1)
     end
     return (STAT_NAMES[gem.color] or "Stat") .. " +" .. GemValue(gem)
 end
@@ -276,7 +304,44 @@ local function OpenGemMenu(skipRequest)
     local function RefreshRight()
         right:Clear()
         if not SelectedItem then
-            MakeLabel(right, "Select an item from the inventory.", 20, 20, right:GetWide() - 40, 30, "DermaDefaultBold", Color(180, 185, 205))
+            MakeLabel(right, "TOTAL GEM SUMMARY", 20, 16, right:GetWide() - 40, 28, "DermaLarge", THEME.gold)
+            local totals = { damage=0, armor=0, health=0, speed=0, mana=0, armorRegen=0, healthRegen=0, manaRegen=0, life=0, spell=0, evasionLeft=1, cooldownLeft=1 }
+            local y = 52
+            MakeLabel(right, "Bonuses from equipped gear and all owned weapons:", 22, y, right:GetWide()-44, 20, "DermaDefaultBold", THEME.value)
+            y = y + 24
+            for _, item in ipairs(GemData.items or {}) do
+                local active = item.kind == "weapon" or item.location == "equipped"
+                local effects = {}
+                for _, gem in pairs(item.gems or {}) do
+                    local rarity = gem.rarity or "common"
+                    local v = SPECIAL_GEM_VALUES
+                    if gem.color == "red" then totals.damage = totals.damage + GemValue(gem)
+                    elseif gem.color == "blue" then totals.armor = totals.armor + GemValue(gem)
+                    elseif gem.color == "green" then totals.health = totals.health + GemValue(gem)
+                    elseif gem.color == "yellow" then totals.speed = totals.speed + GemValue(gem)
+                    elseif gem.color == "purple" then
+                        totals.evasionLeft = totals.evasionLeft * (1-(v.purple.evasion[rarity] or 0)/100)
+                        totals.mana = totals.mana + (v.purple.mana[rarity] or 0)
+                    elseif gem.color == "orange" then totals.cooldownLeft = totals.cooldownLeft * (1-(v.orange.cooldown[rarity] or 0)/100)
+                    elseif gem.color == "brown" then totals.armorRegen = totals.armorRegen + (v.brown.armor_regen[rarity] or 1)
+                    elseif gem.color == "lime" then totals.healthRegen = totals.healthRegen + (v.lime.health_regen[rarity] or 1)
+                    elseif gem.color == "turquoise" then totals.manaRegen = totals.manaRegen + (v.turquoise.mana_regen[rarity] or 1)
+                    elseif gem.color == "cyan" then
+                        totals.life = totals.life + (v.cyan.lifesteal[rarity] or 1)
+                        totals.spell = totals.spell + (v.cyan.spell_lifesteal[rarity] or 1)
+                    end
+                    effects[#effects+1] = GemEffectText(gem)
+                end
+                if #effects > 0 then
+                    MakeLabel(right, PrettyName(item) .. (active and "  [ACTIVE]" or "  [inactive]"), 22, y, right:GetWide()-44, 18, "DermaDefaultBold", active and Color(175,220,175) or THEME.dim)
+                    y = y + 17
+                    MakeLabel(right, table.concat(effects, "  ·  "), 34, y, right:GetWide()-56, 32, "DermaDefault", Color(195,190,210))
+                    y = y + 34
+                end
+            end
+            local summary = string.format("DMG +%d | Armor +%d | HP +%d | Speed +%d%% | Mana +%d | Armor regen %.1f/4s | HP regen %.1f/4s | Mana regen %.1f/4s | Lifesteal %.1f%% / Spell %.1f%% | Evasion %.1f%% | Active CD -%.1f%%",
+                totals.damage, totals.armor, totals.health, totals.speed, totals.mana, totals.armorRegen, totals.healthRegen, totals.manaRegen, totals.life, totals.spell, (1-totals.evasionLeft)*100, (1-totals.cooldownLeft)*100)
+            MakeLabel(right, summary, 22, right:GetTall()-76, right:GetWide()-44, 68, "DermaDefaultBold", Color(175,215,180))
             return
         end
 
@@ -625,6 +690,7 @@ net.Receive("LOTB_Gems_Sync", function()
     local data = net.ReadTable() or {}
     GemData.gems = data.gems or {}
     GemData.items = data.items or {}
+    LOTB_GEMS.ClientData = GemData
 
     if IsValid(GemFrame) then
         local oldSelection = SelectedItem
