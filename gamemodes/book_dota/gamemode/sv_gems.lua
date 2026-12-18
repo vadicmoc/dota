@@ -128,7 +128,7 @@ local function CreateGem(data, color, rarity)
 end
 
 local function RandomGem(data, forcedRarity, forcedColor)
-    local colors = { "red", "blue", "green", "yellow", "purple", "orange", "brown", "lime", "turquoise", "cyan" }
+    local colors = { "red", "blue", "green", "yellow", "brown", "lime", "turquoise", "cyan" }
     local color = forcedColor or colors[math.random(#colors)]
     local roll = math.random(1, 100)
     local rarity = forcedRarity or (roll <= 60 and "common"
