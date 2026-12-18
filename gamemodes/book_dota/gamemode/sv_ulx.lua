@@ -321,9 +321,25 @@ local function TryRegisterULX()
         end
     end, "Gives a player gems with the specified amount, rarity and color.", {
         { type = ULib.cmds.PlayerArg, hint = "player" },
-        { type = ULib.cmds.NumArg, hint = "amount" },
-        { type = ULib.cmds.StringArg, hint = "rarity" },
-        { type = ULib.cmds.StringArg, hint = "color" },
+        { type = ULib.cmds.NumArg, min = 1, max = 1000, hint = "amount" },
+        {
+            type = ULib.cmds.StringArg,
+            hint = "rarity",
+            completes = { "common", "uncommon", "rare", "epic", "legendary" },
+            error = "Invalid rarity: %s",
+            ULib.cmds.restrictToCompletes,
+        },
+        {
+            type = ULib.cmds.StringArg,
+            hint = "gem color",
+            completes = {
+                "ruby", "sapphire", "emerald", "topaz",
+                "amethyst", "citrine", "jasper", "peridot",
+                "turquoise", "aquamarine",
+            },
+            error = "Invalid gem color: %s",
+            ULib.cmds.restrictToCompletes,
+        },
     })
 
     -- Принудительно возродить игрока.
