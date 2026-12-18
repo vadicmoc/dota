@@ -482,19 +482,20 @@ local function OpenGemMenu(skipRequest)
     if not skipRequest then RequestSync() end
 end
 
+net.Receive("LOTB_Gems_UpgradeResult", function()
+    local success = net.ReadBool()
+    if not IsValid(UpgradeFrame) or not UpgradePending then return end
+
+    UpgradePending = false
+    if success and not CanUpgradeAnyGem() then
+        UpgradeFrame:Remove()
+    end
+end)
+
 net.Receive("LOTB_Gems_Sync", function()
     local data = net.ReadTable() or {}
     GemData.gems = data.gems or {}
     GemData.items = data.items or {}
-
-    -- Wait for the authoritative server inventory after a combine.
-    -- Keep the window open if at least one more 3-to-1 upgrade is possible.
-    if IsValid(UpgradeFrame) and UpgradePending then
-        UpgradePending = false
-        if not CanUpgradeAnyGem() then
-            UpgradeFrame:Remove()
-        end
-    end
 
     if IsValid(GemFrame) then
         local oldSelection = SelectedItem
