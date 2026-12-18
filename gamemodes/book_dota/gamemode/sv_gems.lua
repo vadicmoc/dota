@@ -19,10 +19,10 @@ G.Rarities = {
 }
 
 G.Colors = {
-    red    = { name = "Red",    stat = "damage", values = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 }, color = Color(235, 65, 65) },
-    blue   = { name = "Blue",   stat = "armor",  values = { common = 5, uncommon = 8, rare = 12, epic = 25, legendary = 50 }, color = Color(75, 145, 255) },
-    green  = { name = "Green",  stat = "health", values = { common = 10, uncommon = 15, rare = 25, epic = 50, legendary = 100 }, color = Color(75, 205, 105) },
-    yellow = { name = "Yellow", stat = "speed",  values = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 }, color = Color(245, 205, 65) },
+    red    = { name = "Ruby",    stat = "damage", values = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 }, color = Color(235, 65, 65) },
+    blue   = { name = "Sapphire",   stat = "armor",  values = { common = 5, uncommon = 8, rare = 12, epic = 25, legendary = 50 }, color = Color(75, 145, 255) },
+    green  = { name = "Emerald",  stat = "health", values = { common = 10, uncommon = 15, rare = 25, epic = 50, legendary = 100 }, color = Color(75, 205, 105) },
+    yellow = { name = "Topaz", stat = "speed",  values = { common = 2, uncommon = 3, rare = 5, epic = 10, legendary = 20 }, color = Color(245, 205, 65) },
 }
 
 util.AddNetworkString("LOTB_Gems_Sync")
@@ -97,7 +97,7 @@ local function CreateGem(data, color, rarity)
         id = NewGemID(data),
         color = color,
         rarity = rarity,
-        name = rar.name .. " " .. def.name .. " Gem",
+        name = rar.name .. " " .. def.name,
     }
 end
 
