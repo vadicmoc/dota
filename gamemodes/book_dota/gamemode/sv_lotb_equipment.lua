@@ -2338,11 +2338,21 @@ attacker:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 75, 100)
     if CanLifestealFrom(target, attacker) and IsArtifactWeapon(inflictor) then
         local ls = GetLifestealStats(attacker)
         if ls and finalDamage > 1 then
-            local percent = (ls.percent or 0) + ((attacker.EquipBuffs and attacker.EquipBuffs.gemLifesteal) or 0)
+            local basePercent = ls.percent or 0
+            local gemPercent = (attacker.EquipBuffs and attacker.EquipBuffs.gemLifesteal) or 0
+            local multiplier = 1
             if attacker._SatanicActiveUntil and CurTime() < attacker._SatanicActiveUntil then
-                percent = percent * (attacker._SatanicMultiplier or 4)
+                multiplier = attacker._SatanicMultiplier or 4
             end
-            local heal = math.floor(finalDamage * percent)
+            local heal = math.floor(finalDamage * basePercent * multiplier)
+            if gemPercent > 0 and attacker:Health() < attacker:GetMaxHealth() then
+                attacker._GemPhysicalLifestealAccum = (attacker._GemPhysicalLifestealAccum or 0) + finalDamage * gemPercent * multiplier
+                local gemHeal = math.floor(attacker._GemPhysicalLifestealAccum)
+                attacker._GemPhysicalLifestealAccum = attacker._GemPhysicalLifestealAccum - gemHeal
+                heal = heal + gemHeal
+            elseif gemPercent > 0 then
+                attacker._GemPhysicalLifestealAccum = 0
+            end
             if heal > 0 then
                 local maxHp = math.max(attacker:GetMaxHealth(), 1)
                 local newHp = math.min(attacker:Health() + heal, maxHp)
@@ -2364,13 +2374,22 @@ attacker:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 75, 100)
     if CanLifestealFrom(target, attacker) and not IsArtifactWeapon(inflictor) then
         local sls = GetSpellLifestealStats(attacker)
         if sls and finalDamage > 1 then
-            local percent = (sls.percent or 0) + ((attacker.EquipBuffs and attacker.EquipBuffs.gemSpellLifesteal) or 0)
-
+            local basePercent = sls.percent or 0
+            local gemPercent = (attacker.EquipBuffs and attacker.EquipBuffs.gemSpellLifesteal) or 0
+            local multiplier = 1
             if attacker._BloodstoneActiveUntil and CurTime() < attacker._BloodstoneActiveUntil then
-                percent = percent * (attacker._BloodstoneMultiplier or 4)
+                multiplier = attacker._BloodstoneMultiplier or 4
             end
 
-            local heal = math.floor(finalDamage * percent)
+            local heal = math.floor(finalDamage * basePercent * multiplier)
+            if gemPercent > 0 and attacker:Health() < attacker:GetMaxHealth() then
+                attacker._GemSpellLifestealAccum = (attacker._GemSpellLifestealAccum or 0) + finalDamage * gemPercent * multiplier
+                local gemHeal = math.floor(attacker._GemSpellLifestealAccum)
+                attacker._GemSpellLifestealAccum = attacker._GemSpellLifestealAccum - gemHeal
+                heal = heal + gemHeal
+            elseif gemPercent > 0 then
+                attacker._GemSpellLifestealAccum = 0
+            end
             if heal > 0 then
                 local maxHp = math.max(attacker:GetMaxHealth(), 1)
                 local newHp = math.min(attacker:Health() + heal, maxHp)
