@@ -227,7 +227,7 @@ local function EnsureEquipmentIDs(ply)
     end
 end
 
-local function GetEquipmentRecord(ply, classname, id, location, slot)
+local function GetEquipmentRecord(ply, classname, id, location, slot, inventoryIndex)
     local data = EnsureData(ply)
     local def = EQUIPMENT.Definitions and EQUIPMENT.Definitions[classname]
     if not def then return nil end
@@ -238,7 +238,7 @@ local function GetEquipmentRecord(ply, classname, id, location, slot)
     data.items[id].gems = istable(data.items[id].gems) and data.items[id].gems or {}
     return {
         id = id, class = classname, name = def.name or def.PrintName or classname,
-        kind = "equipment", location = location, slot = slot or "",
+        kind = "equipment", location = location, slot = slot or "", index = inventoryIndex,
         sockets = sockets, gems = data.items[id].gems, price = price,
     }
 end
@@ -282,7 +282,7 @@ local function GetWeaponRecords(ply, records)
         data.items[id].gems = istable(data.items[id].gems) and data.items[id].gems or {}
         records[#records + 1] = {
             id = id, class = classname, name = stored.PrintName or classname,
-            kind = "weapon", location = "weapon", slot = "",
+            kind = "weapon", location = "weapon", slot = "", entIndex = wep:EntIndex(),
             sockets = sockets, gems = data.items[id].gems, price = price,
         }
     end
@@ -295,7 +295,7 @@ local function BuildRecords(ply)
 
     for i, classname in ipairs(ply.EquipInventory or {}) do
         local entry = map.inventory[tostring(i)]
-        local rec = GetEquipmentRecord(ply, classname, entry.id, "inventory")
+        local rec = GetEquipmentRecord(ply, classname, entry.id, "inventory", nil, i)
         if rec then records[#records + 1] = rec end
     end
     for slot, classname in pairs(ply.Equipped or {}) do
