@@ -543,10 +543,10 @@ local function OpenGemMenu(skipRequest)
         guideScroll:SetSize(592, 466)
 
         local guideEntries = {
-            { color = "red", name = "RUBY", effect = "Increases attack damage.", values = "+2 / +3 / +5 / +10 / +20 damage" },
-            { color = "blue", name = "SAPPHIRE", effect = "Increases armor.", values = "+5 / +8 / +12 / +25 / +50 armor" },
-            { color = "green", name = "EMERALD", effect = "Increases maximum health.", values = "+10 / +15 / +25 / +50 / +100 max HP" },
-            { color = "yellow", name = "TOPAZ", effect = "Increases movement speed.", values = "+2% / +3% / +5% / +10% / +20% speed" },
+            { color = "red", name = "RUBY", effect = "Increases attack damage.", values = "+2 / +4 / +6 / +8 / +10 damage" },
+            { color = "blue", name = "SAPPHIRE", effect = "Increases armor.", values = "+5 / +10 / +15 / +20 / +25 armor" },
+            { color = "green", name = "EMERALD", effect = "Increases maximum health.", values = "+5 / +10 / +15 / +20 / +25 max HP" },
+            { color = "yellow", name = "TOPAZ", effect = "Increases movement speed.", values = "+2% / +4% / +6% / +8% / +10% speed" },
             { color = "purple", name = "AMETHYST", effect = "Grants evasion and increases maximum mana.", values = "Evasion: 5% / 7% / 10% / 14% / 20%; Mana: +2 / +3 / +4 / +6 / +8" },
             { color = "orange", name = "CITRINE", effect = "Reduces the cooldown of the active item slot.", values = "Cooldown reduction: 6% / 8% / 10% / 12% / 15%" },
             { color = "brown", name = "JASPER", effect = "Regenerates armor over time.", values = "+1 / +1.5 / +2 / +3 / +4 armor per 4 sec" },
