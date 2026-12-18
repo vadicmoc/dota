@@ -70,17 +70,17 @@ local ORBIT_DAMAGE = {
 }
 
 local FEAST_REWARDS = {
-    common    = { health = 15, armor = 10, gold = 25 },
-    uncommon  = { health = 25, armor = 18, gold = 40 },
-    rare      = { health = 40, armor = 28, gold = 65 },
-    epic      = { health = 60, armor = 42, gold = 100 },
-    legendary = { health = 90, armor = 60, gold = 150 },
+    common    = { health = 8,  armor = 5,  gold = 12 },
+    uncommon  = { health = 12, armor = 8,  gold = 20 },
+    rare      = { health = 20, armor = 12, gold = 32 },
+    epic      = { health = 30, armor = 18, gold = 50 },
+    legendary = { health = 45, armor = 25, gold = 75 },
 }
 
 local GEM_MODEL = "models/props_junk/rock001a.mdl"
 local ORBIT_DURATION = 12
-local ORBIT_RADIUS = 76
-local ORBIT_HEIGHT = 62
+local ORBIT_RADIUS = 42
+local ORBIT_HEIGHT = 56
 local ORBIT_SPEED = 3.8
 
 local function GetPickaxeGems(ply, wep)
@@ -125,6 +125,19 @@ local function SpawnOrbitGem(owner, wep, gem, index, total, castID)
     orb:SetOwner(owner)
     orb:Spawn()
     orb:Activate()
+
+    -- Short colored trail follows each orbiting gem.
+    util.SpriteTrail(
+        orb,
+        0,
+        tint,
+        false,
+        9,
+        0,
+        0.35,
+        1 / 8,
+        "trails/laser"
+    )
 
     local timerName = "BookDota_PickaxeOrbit_" .. owner:EntIndex() .. "_" .. castID .. "_" .. index
     local started = CurTime()
@@ -221,8 +234,14 @@ function BOOK_DOTA.PickaxeConsumeGems(wep)
     local state = BOOK_DOTA.State
     local data = state and state.players and state.players[ply:SteamID64()]
     if data then
-        local roleStats = data.role and BOOK_DOTA.GetRoleStats and BOOK_DOTA.GetRoleStats(data.role)
-        local maxArmor = roleStats and roleStats.maxArmor or (ply.GetMaxArmor and ply:GetMaxArmor()) or 100
+        -- GetMaxArmor() already contains the role base plus equipment bonuses.
+        -- Do not prefer ROLE_STATS.maxArmor here: that would discard item bonuses.
+        local maxArmor = ply.GetMaxArmor and tonumber(ply:GetMaxArmor()) or nil
+        if not maxArmor or maxArmor <= 0 then
+            local roleStats = data.role and BOOK_DOTA.GetRoleStats and BOOK_DOTA.GetRoleStats(data.role)
+            maxArmor = (roleStats and tonumber(roleStats.maxArmor)) or 100
+        end
+
         if maxArmor > 0 then
             ply:SetArmor(math.min(maxArmor, ply:Armor() + totalArmor))
         end
