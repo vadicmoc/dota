@@ -7,7 +7,7 @@ LOTB_GEMS = LOTB_GEMS or {}
 
 CreateClientConVar("bookdota_bind_gems", tostring(KEY_I), true, false, "Key to open the gem sockets menu")
 
-local GemData = { gems = {}, items = {} }
+local GemData = { gems = {}, items = {}, tools = { extractor = 0, copier = 0, socket_cell = 0 } }
 local GemFrame
 local UpgradeFrame
 local UpgradePending = false
@@ -246,6 +246,14 @@ local function InsertGem(itemID, socket, gemID)
     net.SendToServer()
 end
 
+local function UseGemTool(tool, itemID, socket)
+    net.Start("LOTB_Gems_UseTool")
+        net.WriteString(tool)
+        net.WriteString(itemID)
+        net.WriteUInt(socket or 0, 8)
+    net.SendToServer()
+end
+
 local function MakeLabel(parent, text, x, y, w, h, font, color)
     local lbl = vgui.Create("DLabel", parent)
     lbl:SetPos(x, y)
@@ -388,6 +396,9 @@ local function OpenGemMenu(skipRequest)
         for _, gem in pairs(record.gems or {}) do
             effectParts[#effectParts + 1] = GemEffectText(gem)
         end
+        if record.copycat then
+            effectParts[#effectParts + 1] = "Gem Copier: +40% of all other socketed gem effects"
+        end
         local bonusText = #effectParts > 0 and ("Gem bonuses: " .. table.concat(effectParts, "  ·  ")) or "Gem bonuses: none"
         MakeLabel(right, bonusText, 22, 108, right:GetWide() - 44, 34, "DermaDefault", Color(175, 205, 175))
 
@@ -416,8 +427,48 @@ local function OpenGemMenu(skipRequest)
 
         MakeLabel(right, "SOCKETS  ·  select a square, then click a gem", 22, socketY + 8, right:GetWide() - 44, 22, "DermaDefaultBold", Color(190, 195, 215))
 
+        local tools = GemData.tools or {}
+        local toolY = socketY + 34
+        MakeLabel(right, "GEM TOOLS  ·  " .. string.format("Extractor %d  |  Copier %d  |  Socket Cell %d", tools.extractor or 0, tools.copier or 0, tools.socket_cell or 0), 22, toolY, right:GetWide() - 44, 20, "DermaDefaultBold", Color(195, 190, 210))
+
+        local toolButtons = {
+            { id = "extractor", text = "EXTRACT", count = tools.extractor or 0, tip = "Extract the gem from the selected socket and return it to your inventory." },
+            { id = "copier", text = "COPY +40%", count = tools.copier or 0, tip = "Apply a permanent 40% copy of the other gems' effects to this item." },
+            { id = "socket_cell", text = "+1 SOCKET", count = tools.socket_cell or 0, tip = "Permanently add one extra socket to this item." },
+        }
+        for i, tool in ipairs(toolButtons) do
+            local toolButton = vgui.Create("DButton", right)
+            toolButton:SetPos(22 + (i - 1) * ((right:GetWide() - 44) / 3 + 2), toolY + 22)
+            toolButton:SetSize((right:GetWide() - 52) / 3, 30)
+            toolButton:SetText("")
+            toolButton:SetTooltip(tool.tip .. " Available: " .. tool.count)
+            toolButton:SetEnabled(tool.count > 0)
+            toolButton.Paint = function(self, w, h)
+                local bg = tool.count > 0 and (self:IsHovered() and Color(65, 75, 58) or Color(35, 45, 34)) or Color(28, 30, 32)
+                draw.RoundedBox(2, 0, 0, w, h, bg)
+                surface.SetDrawColor(tool.count > 0 and Color(145, 180, 110) or Color(80, 85, 90))
+                surface.DrawOutlinedRect(0, 0, w, h, 1)
+                draw.SimpleText(tool.text .. " (" .. tool.count .. ")", "DermaDefaultBold", w / 2, h / 2, tool.count > 0 and Color(215, 230, 195) or THEME.dim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            end
+            toolButton.DoClick = function()
+                if tool.id == "extractor" and not (record.gems and record.gems[SelectedSocket]) then
+                    chat.AddText(Color(240, 190, 90), "[Gems] Select a filled socket first.")
+                    return
+                end
+                if tool.id == "copier" and record.copycat then
+                    chat.AddText(Color(240, 190, 90), "[Gems] This item already has a Gem Copier.")
+                    return
+                end
+                if tool.id == "socket_cell" and record.socketCellUsed then
+                    chat.AddText(Color(240, 190, 90), "[Gems] A Socket Cell has already been used on this item.")
+                    return
+                end
+                UseGemTool(tool.id, record.id, SelectedSocket or 0)
+            end
+        end
+
         local colorFilter = vgui.Create("DComboBox", right)
-        colorFilter:SetPos(22, socketY + 34)
+        colorFilter:SetPos(22, socketY + 92)
         colorFilter:SetSize(190, 28)
         colorFilter:SetValue(SelectedGemColor == "all" and "All colors" or ((GEM_NAMES[SelectedGemColor] or SelectedGemColor:upper())))
         colorFilter:AddChoice("All colors", "all")
@@ -430,7 +481,7 @@ local function OpenGemMenu(skipRequest)
         end
 
         local rarityFilter = vgui.Create("DComboBox", right)
-        rarityFilter:SetPos(222, socketY + 34)
+        rarityFilter:SetPos(222, socketY + 92)
         rarityFilter:SetSize(190, 28)
         rarityFilter:SetValue(SelectedGemRarity == "all" and "All rarities" or ((RARITIES[SelectedGemRarity] or {}).name or "All rarities"))
         rarityFilter:AddChoice("All rarities", "all")
@@ -443,8 +494,8 @@ local function OpenGemMenu(skipRequest)
         end
 
         local gemsPanel = vgui.Create("DScrollPanel", right)
-        gemsPanel:SetPos(22, socketY + 70)
-        gemsPanel:SetSize(right:GetWide() - 44, right:GetTall() - socketY - 84)
+        gemsPanel:SetPos(22, socketY + 128)
+        gemsPanel:SetSize(right:GetWide() - 44, right:GetTall() - socketY - 142)
 
         local shownGems = 0
         for _, gem in ipairs(GemData.gems or {}) do
@@ -848,6 +899,7 @@ net.Receive("LOTB_Gems_Sync", function()
     local data = net.ReadTable() or {}
     GemData.gems = data.gems or {}
     GemData.items = data.items or {}
+    GemData.tools = data.tools or { extractor = 0, copier = 0, socket_cell = 0 }
     LOTB_GEMS.ClientData = GemData
 
     local pendingInsert = _G.LOTB_GemPendingInsert
