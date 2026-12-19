@@ -434,19 +434,46 @@ local function TryRegisterULX()
             return
         end
 
-        local triggered = 0
+        local totalSpawned = 0
+        local successfulNodes = 0
+        local diagnostics = {}
+
         for _, node in ipairs(nodes) do
             if not IsValid(node) then continue end
-            -- Manual admin spawn bypasses only the battle-phase gate.
-            -- The node still uses its configured waveCount and normal spawn placement.
-            BOOK_DOTA.SpawnFromNode(node, true)
-            triggered = triggered + 1
+
+            -- Force only bypasses the battle-phase gate; wave size and placement
+            -- remain controlled by the spawn node and creep configuration.
+            local spawned, reason = BOOK_DOTA.SpawnFromNode(node, true)
+            spawned = tonumber(spawned) or 0
+            totalSpawned = totalSpawned + spawned
+
+            if spawned > 0 then
+                successfulNodes = successfulNodes + 1
+            else
+                local class = node:GetSpawnClass() or "unknown"
+                local detail = string.format("node %d (%s): 0 created", node:EntIndex(), class)
+                if reason then detail = detail .. " [" .. tostring(reason) .. "]" end
+                diagnostics[#diagnostics + 1] = detail
+                print("[Dota] Spawnwave diagnostic: " .. detail)
+            end
         end
 
-        Tell(calling_ply, string.format(
-            "Spawned the configured lane wave from %d spawn node(s).",
-            triggered
-        ))
+        if totalSpawned > 0 then
+            Tell(calling_ply, string.format(
+                "Created %d creep(s) from %d/%d spawn node(s).",
+                totalSpawned,
+                successfulNodes,
+                #nodes
+            ))
+        else
+            Tell(calling_ply, string.format(
+                "Created 0 creeps from %d lane node(s). Check server console for Spawnwave diagnostics.",
+                #nodes
+            ))
+            for _, detail in ipairs(diagnostics) do
+                print("[Dota] " .. detail)
+            end
+        end
     end, "Spawns the configured lane-creep wave from every lane spawn node, regardless of match phase.")
 
     -- =========================================================
