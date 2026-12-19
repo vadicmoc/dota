@@ -392,6 +392,31 @@ self:SetHealth(self:Health() - dmg)
         self:EmitSound(destroySound, 140, 100)
 
         -- =========================================================
+        -- ВЫПАДЕНИЕ САМОЦВЕТОВ ПРИ РАЗРУШЕНИИ БАШНИ
+        -- 1–5 случайных самоцветов базовой редкости.
+        -- =========================================================
+        if LOTB_GEMS and LOTB_GEMS.Colors then
+            local gemCount = math.random(1, 5)
+            local gemColors = { "red", "blue", "green", "yellow" }
+
+            for i = 1, gemCount do
+                local gem = ents.Create("book_dota_gem_pickup")
+                if IsValid(gem) then
+                    gem.GemColor = gemColors[math.random(#gemColors)]
+                    gem.GemRarity = math.random(1, 2) == 1 and "common" or "uncommon"
+
+                    local offset = VectorRand()
+                    offset.z = math.abs(offset.z) + 0.35
+                    offset:Normalize()
+
+                    gem:SetPos(pos + Vector(0, 0, 24) + offset * math.random(12, 42))
+                    gem:Spawn()
+                    gem:Activate()
+                end
+            end
+        end
+
+        -- =========================================================
         -- ОПРЕДЕЛЯЕМ КОМАНДУ-ПОБЕДИТЕЛЯ
         -- =========================================================
         local killerTeam = 0
