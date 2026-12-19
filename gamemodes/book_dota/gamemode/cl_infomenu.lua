@@ -463,20 +463,23 @@ local function BuildEconomy(parent)
     AddLine(parent, "Selling", "BookDota_Info_Head", THEME.gold, 2)
     AddLine(parent, "Weapons and equipment sell for 60% of shop price. Neutral equipment sells for 0g (discarded).", nil, THEME.dim, 6)
 
+    AddLine(parent, "Experience & levels", "BookDota_Info_Head", THEME.gold, 2)
+    AddLine(parent, "The maximum level is 30. Hero-kill XP is shared among living allies within 1000 units of the victim; creep XP is shared among nearby living allies around the creep. Your role determines the HP, armor, mana and damage gained per level.", nil, THEME.dim, 6)
+
     AddLine(parent, "Death costs", "BookDota_Info_Head", THEME.gold, 2)
     AddLine(parent, "On death you lose 10% of your gold (max 50g) — that gold goes to the killer. Respawn time scales with your KDA and current gold.", nil, THEME.dim, 6)
 end
 
 local function BuildDayNight(parent)
     AddLine(parent, "Day & Night", "BookDota_Info_Head", THEME.title, 10)
-    AddLine(parent, "The map cycles between day and night during the battle phase. Each cycle lasts about 5 minutes, with a short smooth transition.", nil, THEME.value, 10)
+    AddLine(parent, "The map alternates between day and night during battle. Each period lasts about 5 minutes, so a full day-and-night cycle takes about 10 minutes; transitions are blended smoothly.", nil, THEME.value, 10)
 
     AddSeparator(parent)
     AddLine(parent, "HUD indicator", "BookDota_Info_Head", THEME.gold, 4)
     AddLine(parent, "Under the central timer you'll see a small sun/moon icon with the time left until the next phase. During the transition it shows an arrow and the remaining blend time.", nil, THEME.dim, 6)
 
     AddLine(parent, "Effect on speed", "BookDota_Info_Head", THEME.gold, 4)
-    AddLine(parent, "At night, all players get +30 flat movement speed. During the first ~12s of a new battle, the bonus is temporarily disabled to avoid a speed jump from prep.", nil, THEME.dim, 6)
+    AddLine(parent, "At night, players receive +30 flat movement speed. The night-speed bonus is suppressed briefly at the start of battle to prevent a sudden speed jump from the preparation phase.", nil, THEME.dim, 6)
 
     AddLine(parent, "Admins", "BookDota_Info_Head", THEME.gold, 4)
     AddLine(parent, "Admins can force day/night with dota_day, dota_night, or set the exact hour with dota_time <0..24|day|noon|dusk|night|midnight|dawn>.", nil, THEME.dim, 6)
