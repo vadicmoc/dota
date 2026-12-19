@@ -292,6 +292,20 @@ end
 
 dmg = dmg * attackerDmgMult
 
+        -- Damage floater должен получать урон уже после множителя башни.
+        if IsValid(attacker) and attacker:IsPlayer() then
+            local shownDamage = math.min(dmg, math.max(self:Health(), 0))
+            local dmgInt = math.min(math.floor(shownDamage + 0.5), 65535)
+            if dmgInt > 0 then
+                net.Start("BookDota_DamageHit")
+                    net.WriteEntity(self)
+                    net.WriteEntity(attacker)
+                    net.WriteUInt(dmgInt, 16)
+                    net.WriteBool(false)
+                net.Send(attacker)
+            end
+        end
+
         -- Звук попадания по башне; не чаще одного раза за 0.18 сек.
         if dmg > 0 and CurTime() >= (self._NextDamageSound or 0) then
             self._NextDamageSound = CurTime() + 0.18
