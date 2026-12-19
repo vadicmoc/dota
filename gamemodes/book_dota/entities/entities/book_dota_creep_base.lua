@@ -1427,6 +1427,7 @@ function ENT:UpdateActivity(act, speed)
     if (speed or 0) <= 0 then
         self._movingSpeed = 0
         self._movingDir   = nil
+        self._lastManualMoveTime = nil
         self:SetVelocity(Vector(0, 0, 0))
     end
 
