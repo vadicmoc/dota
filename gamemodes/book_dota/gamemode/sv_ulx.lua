@@ -439,7 +439,7 @@ local function TryRegisterULX()
             if not IsValid(node) then continue end
             -- Manual admin spawn bypasses only the battle-phase gate.
             -- The node still uses its configured waveCount and normal spawn placement.
-            BOOK_DOTA:SpawnFromNode(node, true)
+            BOOK_DOTA.SpawnFromNode(node, true)
             triggered = triggered + 1
         end
 
