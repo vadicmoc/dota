@@ -384,6 +384,183 @@ local function TryRegisterULX()
         calling_ply:ConCommand("dota_edit")
     end, "Enables the existing node editing mode.")
 
+
+    -- =========================================================
+    -- Spawn one lane-creep wave across all configured creep nodes.
+    -- This is an admin-only manual action and does not alter the
+    -- normal wave scheduler or spawn-node timers.
+    -- =========================================================
+    AddCommand("spawnwave", function(calling_ply)
+        if not BOOK_DOTA or not BOOK_DOTA.CREEPS then
+            Tell(calling_ply, "Creep configuration is not ready.")
+            return
+        end
+
+        local nodes = {}
+        for _, node in ipairs(ents.FindByClass("ent_book_dota_ent_spawn")) do
+            if not IsValid(node) then continue end
+
+            local class = node:GetSpawnClass() or ""
+            local teamId = node:GetTeamId() or 0
+            if not BOOK_DOTA.CREEPS[class] then continue end
+            if not string.find(class, "lane", 1, true) then continue end
+            if teamId ~= 2 and teamId ~= 3 then continue end
+
+            nodes[#nodes + 1] = node
+        end
+
+        if #nodes == 0 then
+            Tell(calling_ply, "No valid lane-creep spawn nodes found (team 2/3).")
+            return
+        end
+
+        local totalToSpawn = 100
+        local spawned = 0
+        local failed = 0
+        local waveId = (BOOK_DOTA._ManualWaveId or 0) + 1
+        BOOK_DOTA._ManualWaveId = waveId
+
+        -- Distribute evenly over the configured spawn nodes.
+        local assignments = {}
+        for i = 1, totalToSpawn do
+            local node = nodes[((i - 1) % #nodes) + 1]
+            assignments[#assignments + 1] = node
+        end
+
+        -- Spawn in small batches to avoid a single large server-frame spike.
+        local cursor = 1
+        local timerName = "BookDota_ULX_ManualWave_" .. waveId
+        timer.Create(timerName, 0.05, math.ceil(totalToSpawn / 5), function()
+            if cursor > totalToSpawn then
+                timer.Remove(timerName)
+                return
+            end
+
+            for _ = 1, 5 do
+                if cursor > totalToSpawn then break end
+
+                local node = assignments[cursor]
+                cursor = cursor + 1
+
+                if not IsValid(node) then
+                    failed = failed + 1
+                    continue
+                end
+
+                local class = node:GetSpawnClass() or ""
+                if not BOOK_DOTA.CREEPS[class] then
+                    failed = failed + 1
+                    continue
+                end
+
+                local radius = math.max(0, node:GetSpawnRadius() or 60)
+                local angle = math.Rand(0, math.pi * 2)
+                local distance = math.Rand(0, radius)
+                local pos = node:GetPos() + Vector(math.cos(angle) * distance, math.sin(angle) * distance, 48)
+
+                local laneId = (node.GetNWString and node:GetNWString("BookDota_Lane", "")) or ""
+                if laneId == "" and node.GetSpawnLane then
+                    local rawLane = node:GetSpawnLane() or ""
+                    if rawLane ~= "" then laneId = rawLane:match("^([^:]+)") or rawLane end
+                end
+
+                local creep = ents.Create(class)
+                if not IsValid(creep) then
+                    failed = failed + 1
+                    continue
+                end
+
+                creep:SetPos(pos)
+                creep:SetAngles(Angle(0, math.Rand(0, 360), 0))
+                if laneId ~= "" then creep.LaneId = laneId end
+                creep.HomeNodeIndex = node:EntIndex()
+                creep.TeamIdAssign = node:GetTeamId() or 0
+                creep.BookDotaManualWave = waveId
+                creep:Spawn()
+                creep:Activate()
+
+                if creep.SetTeamId then creep:SetTeamId(creep.TeamIdAssign) end
+                if creep.SetHomeNode then creep:SetHomeNode(node:EntIndex()) end
+
+                node._spawnedEnts = node._spawnedEnts or {}
+                node._spawnedEnts[#node._spawnedEnts + 1] = creep
+                spawned = spawned + 1
+            end
+
+            if cursor > totalToSpawn then
+                timer.Remove(timerName)
+                local msg = string.format("Manual wave #%d finished: %d/%d creeps spawned across %d nodes (%d failed).",
+                    waveId, spawned, totalToSpawn, #nodes, failed)
+                Tell(calling_ply, msg)
+                print("[Dota] " .. msg)
+            end
+        end)
+
+        Tell(calling_ply, string.format("Spawning a 100-creep lane wave across %d spawn nodes...", #nodes))
+    end, "Spawns a 100-creep lane wave from configured team 2/3 creep spawn nodes.")
+
+    -- =========================================================
+    -- Create bots using the existing ForceJoinTeam flow.
+    -- ULX StringArg completions provide dropdowns in XGUI.
+    -- =========================================================
+    AddCommand("bot", function(calling_ply, teamArg, role, count)
+        local teamId = tonumber(teamArg)
+        count = math.Clamp(math.floor(tonumber(count) or 1), 1, 10)
+
+        if teamId ~= 2 and teamId ~= 3 then
+            Tell(calling_ply, "Invalid team. Choose 2 or 3.")
+            return
+        end
+        if not BOOK_DOTA or not BOOK_DOTA.ROLES or not BOOK_DOTA.ForceJoinTeam then
+            Tell(calling_ply, "Bot/team system is not ready.")
+            return
+        end
+        if not BOOK_DOTA.ROLES[role] then
+            Tell(calling_ply, "Invalid role.")
+            return
+        end
+
+        local created = 0
+        for i = 1, count do
+            local botName = string.format("DotaBot_%d_%s_ULX_%d", teamId, role, i)
+            local bot = player.CreateNextBot(botName)
+            if not IsValid(bot) then
+                Tell(calling_ply, "Could not create bot " .. botName .. ".")
+                continue
+            end
+
+            created = created + 1
+            timer.Simple(0.2 * i, function()
+                if not IsValid(bot) then return end
+                local ok, err = BOOK_DOTA:ForceJoinTeam(bot, teamId, role)
+                if not ok then
+                    local msg = string.format("Bot %s failed to join team %d / %s: %s",
+                        botName, teamId, role, tostring(err))
+                    Tell(calling_ply, msg)
+                    print("[Dota] " .. msg)
+                end
+            end)
+        end
+
+        Tell(calling_ply, string.format("Creating %d bot(s): team %d / %s.", created, teamId, role))
+    end, "Creates bots on the selected team and role.", {
+        {
+            type = ULib.cmds.StringArg,
+            hint = "team",
+            completes = { "2", "3" },
+            error = "Invalid team: %s",
+            ULib.cmds.restrictToCompletes,
+        },
+        {
+            type = ULib.cmds.StringArg,
+            hint = "role",
+            completes = { "carry", "mid", "support", "hardlane" },
+            error = "Invalid role: %s",
+            ULib.cmds.restrictToCompletes,
+        },
+        { type = ULib.cmds.NumArg, min = 1, max = 10, hint = "count" },
+    })
+
     REGISTERED = true
     print("[Dota] ULX commands registered under category: " .. CATEGORY)
     return true
