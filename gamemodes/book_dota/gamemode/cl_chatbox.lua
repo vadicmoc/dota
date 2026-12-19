@@ -818,14 +818,74 @@ hook.Add("Think", "BookDota_Chat_DragThink", function()
 end)
 
 
+-- UTF-8 helpers implemented locally instead of utf8.sub/utf8.len.
+-- Garry's Mod's utf8.sub can receive an unexpected boolean bound in some
+-- selection paths; byte-based slicing here keeps all selection indices numeric.
 local function UTF8Len(value)
-    if utf8 and utf8.len then return utf8.len(value) or #value end
-    return #value
+    value = tostring(value or "")
+    local count, i, byteLen = 0, 1, #value
+
+    while i <= byteLen do
+        local c = string.byte(value, i)
+        local charBytes = 1
+
+        if c >= 240 then
+            charBytes = 4
+        elseif c >= 224 then
+            charBytes = 3
+        elseif c >= 192 then
+            charBytes = 2
+        end
+
+        count = count + 1
+        i = i + charBytes
+    end
+
+    return count
 end
 
 local function UTF8Sub(value, first, last)
-    if utf8 and utf8.sub then return utf8.sub(value, first, last) end
-    return string.sub(value, first, last)
+    value = tostring(value or "")
+
+    local total = UTF8Len(value)
+    first = isnumber(first) and math.floor(first) or 1
+    last = isnumber(last) and math.floor(last) or total
+
+    if first < 0 then first = total + first + 1 end
+    if last < 0 then last = total + last + 1 end
+
+    first = math.max(1, first)
+    last = math.min(total, last)
+
+    if first > last or first > total then return "" end
+
+    local byteStart, byteEnd
+    local charIndex, i = 0, 1
+
+    while i <= #value do
+        local c = string.byte(value, i)
+        local charBytes = 1
+
+        if c >= 240 then
+            charBytes = 4
+        elseif c >= 224 then
+            charBytes = 3
+        elseif c >= 192 then
+            charBytes = 2
+        end
+
+        charIndex = charIndex + 1
+        if charIndex == first then byteStart = i end
+        if charIndex == last then
+            byteEnd = math.min(#value, i + charBytes - 1)
+            break
+        end
+
+        i = i + charBytes
+    end
+
+    if not byteStart or not byteEnd then return "" end
+    return string.sub(value, byteStart, byteEnd)
 end
 
 local function WrapPlainText(text, font, maxWidth)
