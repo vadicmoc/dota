@@ -1871,12 +1871,12 @@ local LANE_CREEP_CLASSES = {
 	 ["book_dota_creep_lane_catapult"] = true,
 }
 
-local function SpawnFromNode(node)
+local function SpawnFromNode(node, forceSpawn)
     if not IsValid(node) then return end
     if node._spawning then return end
 
     node._spawning = true
-    local ok, err = pcall(RawSpawnFromNode, node)
+    local ok, err = pcall(RawSpawnFromNode, node, forceSpawn == true)
     node._spawning = nil
 
     if not ok then
@@ -1884,11 +1884,12 @@ local function SpawnFromNode(node)
     end
 end
 
-RawSpawnFromNode = function(node)
+-- Publish the node-spawn function as soon as the gamemode file is loaded.
+BOOK_DOTA.SpawnFromNode = SpawnFromNode
+
+RawSpawnFromNode = function(node, forceSpawn)
     local class = node:GetSpawnClass()
     if not class or class == "" then return end
-
-    BOOK_DOTA.SpawnFromNode = SpawnFromNode
 
     local timerName = "BookDota_NodeRespawn_" .. node:EntIndex()
 
@@ -1927,7 +1928,7 @@ RawSpawnFromNode = function(node)
     -- =========================================================
     if BOOK_DOTA.CREEPS and BOOK_DOTA.CREEPS[class] then
         local phase = BOOK_DOTA.State and BOOK_DOTA.State.phase
-        if phase ~= "battle" then
+        if phase ~= "battle" and not forceSpawn then
             ScheduleNext(1)
             return
         end
