@@ -1199,7 +1199,13 @@ net.Receive("Equip_ApplyPush", function()
     print("[Push client] GOT vel =", tostring(vel))
 end)
 
+local nextRadianceParticle = 0
+
 hook.Add("Think", "Equip_RadianceFX", function()
+    local now = CurTime()
+    if now < nextRadianceParticle then return end
+    nextRadianceParticle = now + 0.05
+
     for _, ply in ipairs(player.GetAll()) do
         if not IsValid(ply) or not ply.Equipped then continue end
         local hasRadiance = false
