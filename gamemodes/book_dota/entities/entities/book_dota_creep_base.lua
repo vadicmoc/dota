@@ -870,10 +870,6 @@ function ENT:Die(dmg)
     self:SetNotSolid(true)
     self:SetMoveType(MOVETYPE_NONE)
 
-    local deathPos   = pos
-    local deathModel = self:GetModel()
-    local entIndex   = self:EntIndex()
-
     self:Remove()
 
     -- OnRemove already performs one nearby-ragdoll cleanup.
