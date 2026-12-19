@@ -1597,8 +1597,10 @@ hook.Add("PlayerSpawn", "BookDota_Spawn", function(ply)
     end
 
     local speedMult = stats.speed or 1.0
-    ply:SetWalkSpeed(200 * speedMult)
-    ply:SetRunSpeed(400 * speedMult)
+    local moveSpeed = 400 * speedMult
+    -- No separate walk/sprint speeds: Shift no longer changes movement speed.
+    ply:SetWalkSpeed(moveSpeed)
+    ply:SetRunSpeed(moveSpeed)
 
     ply:StripWeapons()
     ply:Give("weapon_book_throwing_kniver")
