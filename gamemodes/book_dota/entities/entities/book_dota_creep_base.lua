@@ -691,6 +691,17 @@ hook.Add("EntityTakeDamage", "BookDota_CreepDamage", function(target, dmg)
         end
     end
 
+    if target.IsSiegeUnit then
+        local isAttackerSiege = IsValid(attacker) and attacker.IsSiegeUnit == true
+        if isAttackerSiege then
+            dmgAmount = dmgAmount * 2.0
+        else
+            dmgAmount = dmgAmount * 0.5
+        end
+        if dmgAmount < 1 then dmgAmount = 1 end
+    end
+
+    -- Отправляем уже итоговый урон после множителя осадного юнита.
     if IsValid(attacker) and attacker:IsPlayer() then
         local dmgInt = math.min(math.floor(dmgAmount + 0.5), 65535)
         if dmgInt > 0 then
@@ -701,16 +712,6 @@ hook.Add("EntityTakeDamage", "BookDota_CreepDamage", function(target, dmg)
                 net.WriteBool(false)
             net.Send(attacker)
         end
-    end
-
-    if target.IsSiegeUnit then
-        local isAttackerSiege = IsValid(attacker) and attacker.IsSiegeUnit == true
-        if isAttackerSiege then
-            dmgAmount = dmgAmount * 2.0
-        else
-            dmgAmount = dmgAmount * 0.5
-        end
-        if dmgAmount < 1 then dmgAmount = 1 end
     end
 
     local newHP = target:Health() - dmgAmount
