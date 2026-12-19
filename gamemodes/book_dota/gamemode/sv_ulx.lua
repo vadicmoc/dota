@@ -145,6 +145,17 @@ local function TryRegisterULX()
             return
         end
 
+        -- StartPrep performs the waiting-phase setup, most importantly
+        -- unfreezing players held at their spawn points.
+        if phase == "waiting" then
+            BOOK_DOTA:StartPrep()
+
+            if BOOK_DOTA.State.phase ~= "prep" then
+                Tell(calling_ply, "Could not start preparation phase.")
+                return
+            end
+        end
+
         timer.Remove("BookDota_PrepSiren")
         timer.Remove("BookDota_PrepEnd")
         BOOK_DOTA:StartBattle()
@@ -401,33 +412,39 @@ local function TryRegisterULX()
             return
         end
 
+        local laneClasses = {
+            ["book_dota_creep_lane_melee"] = true,
+            ["book_dota_creep_lane_ranged"] = true,
+            ["book_dota_creep_lane_catapult"] = true,
+        }
+
         local nodes = {}
         for _, node in ipairs(ents.FindByClass("ent_book_dota_ent_spawn")) do
             if not IsValid(node) then continue end
 
             local class = node:GetSpawnClass() or ""
-            local teamId = node:GetTeamId() or 0
+            if not laneClasses[class] then continue end
             if not BOOK_DOTA.CREEPS[class] then continue end
-            if not string.StartWith(class, "book_dota_creep_lane_") then continue end
-            if teamId ~= 2 and teamId ~= 3 then continue end
 
             nodes[#nodes + 1] = node
         end
 
         if #nodes == 0 then
-            Tell(calling_ply, "No valid lane-creep spawn nodes found (team 2/3).")
+            Tell(calling_ply, "No valid lane-creep spawn nodes found. Check the node classes and creep configuration.")
             return
         end
 
         local triggered = 0
         for _, node in ipairs(nodes) do
             if not IsValid(node) then continue end
-            BOOK_DOTA:SpawnFromNode(node)
+            -- Manual admin spawn bypasses only the battle-phase gate.
+            -- The node still uses its configured waveCount and normal spawn placement.
+            BOOK_DOTA:SpawnFromNode(node, true)
             triggered = triggered + 1
         end
 
         Tell(calling_ply, string.format(
-            "Triggered the default lane wave from %d spawn node(s). Each node uses its configured creep count.",
+            "Spawned the configured lane wave from %d spawn node(s).",
             triggered
         ))
     end, "Spawns the normal configured lane-creep wave from every team 2/3 lane spawn node.")
