@@ -106,14 +106,20 @@ function ENT:ManualMove(dir, speed)
 
     speed = speed or self.RunSpeed or 140
 
-    -- Creep movement is scheduled at ~33 Hz rather than every server tick.
-    -- Integrate actual elapsed time so the movement speed remains unchanged.
+    -- Move on a fixed 30 Hz cadence. coroutine.wait() is not guaranteed
+    -- to resume at exactly the requested interval on every server tick.
+    -- A fixed step prevents multiple early resumes from multiplying speed.
     local now = CurTime()
+    local moveInterval = 1 / 30
     local lastMove = self._lastManualMoveTime
-    local delta = lastMove and math.Clamp(now - lastMove, 0, 0.1) or 0.03
+
+    if lastMove and now - lastMove < moveInterval then
+        return true
+    end
+
     self._lastManualMoveTime = now
 
-    local step = speed * delta
+    local step = speed * moveInterval
     if step <= 0 then return false end
 
     local pos = self:GetPos()
@@ -153,7 +159,8 @@ maxs   = self.CollisionMaxs or Vector(16, 16, 72),
         mins   = Vector(-16, -16, 0),
         maxs   = Vector(16, 16, 72),
         filter = self,
-        mask   = MASK_PLAYERSOLID_BRUSHONLY,
+        -- Include displacement and other player-solid ground surfaces.
+        mask   = MASK_PLAYERSOLID,
     })
 
     if not groundTr.Hit or groundTr.StartSolid then
