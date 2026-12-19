@@ -876,23 +876,8 @@ function ENT:Die(dmg)
 
     self:Remove()
 
-    local checks = 0
-    timer.Create("BookDota_CreepRagCleanup_" .. tostring(entIndex), 0.1, 10, function()
-        checks = checks + 1
-        if not deathPos then
-            timer.Remove("BookDota_CreepRagCleanup_" .. tostring(entIndex))
-            return
-        end
-        for _, rag in ipairs(ents.FindInSphere(deathPos, 120)) do
-            if IsValid(rag) and rag:GetClass() == "prop_ragdoll"
-                and rag:GetModel() == deathModel then
-                rag:Remove()
-            end
-        end
-        if checks >= 10 then
-            timer.Remove("BookDota_CreepRagCleanup_" .. tostring(entIndex))
-        end
-    end)
+    -- OnRemove already performs one nearby-ragdoll cleanup.
+    -- Repeating the same spatial search ten more times per death was redundant.
 end
 
 -- =========================================================
