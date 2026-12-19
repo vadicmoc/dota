@@ -311,32 +311,20 @@ hook.Add("Think", "BookDota_TrackHealthChanges", function()
     local now = CurTime()
     local lp = LocalPlayer()
 
-    for _, ent in ipairs(ents.GetAll()) do
-        if not IsValid(ent) then
-            TargetHealthCache[ent] = nil
-            continue
-        end
-
-        if not ent.Health or not ent:Health() then continue end
-        if not (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot() or ent.GetTeamId or ent.CreepClass) then continue end
-        if ent:IsWorld() then continue end
-
-        local hp     = ent:Health()
-        local lastHp = TargetHealthCache[ent]
+    -- Damage floaters for other entities arrive through net messages.
+    -- Only local-player healing needs HP-difference tracking.
+    if IsValid(lp) then
+        local hp = lp:Health()
+        local lastHp = TargetHealthCache[lp]
 
         if lastHp then
             local diff = hp - lastHp
-
-            if diff > 0 then
-                -- Лечение показываем только для LocalPlayer
-                if diff < 500 and ent == lp then
-                    AddFloater(ent, diff, "heal", true)
-                end
+            if diff > 0 and diff < 500 then
+                AddFloater(lp, diff, "heal", true)
             end
-            -- Урон (diff < 0) НЕ обрабатываем: он приходит через net
         end
 
-        TargetHealthCache[ent] = hp
+        TargetHealthCache[lp] = hp
     end
 
     -- Чистим старые флоатеры
