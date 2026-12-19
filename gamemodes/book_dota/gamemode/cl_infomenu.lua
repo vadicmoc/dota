@@ -55,6 +55,9 @@ local function GetPhaseText()
         local left = math.max(0, (S.phaseEnd or 0) - CurTime())
         return string.format("Preparation — %.0fs left", left), Color(120, 200, 255)
     elseif phase == "battle" then
+        if BOOK_DOTA.GAME_MODE == 4 then
+            return "Defense — survive the waves", Color(255, 150, 150)
+        end
         local left = math.max(0, (S.phaseEnd or 0) - CurTime())
         return string.format("Battle — %02d:%02d", math.floor(left/60), math.floor(left%60)), Color(255, 150, 150)
     elseif phase == "ended" then
@@ -108,9 +111,14 @@ local function BuildOverview(parent)
     local d = (S.teamKills and S.teamKills[cfg.TEAM_DEFENDER]) or 0
     AddLine(parent, "Score:  DIRE " .. a .. "  —  " .. d .. "  RADIANT", "BookDota_Info_Head", THEME.value, 6)
 
-    AddLine(parent, "Kills to win: " .. (cfg.KILLS_TO_WIN or 75))
-    AddLine(parent, "Match time: " .. math.floor((cfg.MATCH_TIME or 900) / 60) .. " min")
-    AddLine(parent, "Respawn time: " .. (cfg.RESPAWN_TIME or 5) .. "s")
+    if BOOK_DOTA.GAME_MODE == 4 then
+        AddLine(parent, "Objective: defend your fountain against endless Dire waves.")
+        AddLine(parent, "Run duration: until your fountain is destroyed.")
+    else
+        AddLine(parent, "Kills to win: " .. (cfg.KILLS_TO_WIN or 75))
+        AddLine(parent, "Match time: " .. math.floor((cfg.MATCH_TIME or 900) / 60) .. " min")
+    end
+    AddLine(parent, "Respawn time: " .. (cfg.RESPAWN_TIME or 10) .. "s")
 
     AddSeparator(parent)
     AddLine(parent, "Your Status", "BookDota_Info_Head", THEME.title, 8)
@@ -225,7 +233,7 @@ local function BuildGems(parent)
     AddLine(parent, "PERIDOT (lime) — Health regeneration: 1 / 1.5 / 2 / 3 / 4 HP every 8s from Rough to Perfect.", nil, Color(185, 235, 95), 3)
     AddLine(parent, "TURQUOISE — Mana regeneration: 1 / 1.5 / 2 / 3 / 4 mana every 8s from Rough to Perfect.", nil, Color(70, 215, 190), 3)
     AddLine(parent, "AQUAMARINE (light blue) — Physical and magical lifesteal: 1% / 1.5% / 2% / 3% / 4% each from Rough to Perfect.", nil, Color(115, 210, 250), 8)
-    AddLine(parent, "Gem tools — available only at your fountain before the battle begins: Extractor 150g (returns a socketed gem and is consumed), Echo Prism 200g (copies 30% of the other gems' effects on one item, usable once), Socket Cell 200g (+1 socket once per item). Use purchased tools in the Gem Sockets menu.", nil, THEME.dim, 8)
+    AddLine(parent, "Gem tools — available in every match phase, but only at your own fountain: Extractor 150g (returns the selected socketed gem and is consumed), Echo Prism 200g (adds a permanent 30% copy of the other gems' effects on one item; once per item), Socket Cell 200g (+1 permanent socket; once per item). Use them in the Gem Sockets menu.", nil, THEME.dim, 8)
 
     AddLine(parent, "Rarity", "BookDota_Info_Head", THEME.gold, 4)
     AddLine(parent, "Rough → Flawed → Fine → Flawless → Perfect. Higher rarity increases the bonus. Gem color determines which stat is improved.", nil, THEME.dim, 8)
@@ -233,7 +241,7 @@ local function BuildGems(parent)
     AddLine(parent, "Sockets", "BookDota_Info_Head", THEME.gold, 4)
     AddLine(parent, "Eligible equipment and weapons receive 1 socket for each full 100 gold of their shop price (for example, a 250g item has 2 sockets).", nil, THEME.dim, 3)
     AddLine(parent, "Special-category items, consumables, one-use items and temporary items cannot have sockets. Any gem color can be inserted into any socket.", nil, THEME.dim, 3)
-    AddLine(parent, "Inserting a gem into an occupied socket replaces and destroys the old gem. Gems cannot be extracted.", nil, THEME.dim, 8)
+    AddLine(parent, "Inserting a gem into an occupied socket replaces and destroys the old gem. Normal removal is impossible, but a Gem Extractor returns the selected gem and is consumed on use.", nil, THEME.dim, 8)
 
     AddLine(parent, "When bonuses are active", "BookDota_Info_Head", THEME.gold, 4)
     AddLine(parent, "Equipment gem bonuses apply only while that equipment is equipped. Weapon gem bonuses apply while the weapon is in your inventory, even when it is not the active weapon. Ambers in any owned SWEP and equipped gear reduce the cooldown of your currently selected active item slot.", nil, THEME.dim, 8)
@@ -251,14 +259,14 @@ local function BuildGems(parent)
     AddLine(parent, "AQUAMARINE — 1 Sapphire + 1 Topaz → 1 Aquamarine.", nil, Color(115, 210, 250), 8)
 
     AddLine(parent, "Neutral creeps", "BookDota_Info_Head", THEME.gold, 4)
-    AddLine(parent, "Ordinary neutral melee and ranged creeps have a 10% chance to drop one random Rough gem as a physical pickup when killed.", nil, THEME.dim, 6)
+    AddLine(parent, "Ordinary neutral melee and ranged creeps have a 10% chance to drop one random basic Rough gem as a physical pickup when killed. You also receive one random basic Rough gem on your first spawn each match.", nil, THEME.dim, 6)
 
     AddLine(parent, "Mining", "BookDota_Info_Head", THEME.gold, 4)
-    AddLine(parent, "Deal 80 valid damage to a mineable rock to receive 1 Rough gem of a random color. Progress is shared by everyone hitting the same rock.", nil, THEME.dim, 3)
-    AddLine(parent, "When a rock is destroyed, it drops 1–5 Flawed gems. A rock has a 25% chance to be a Gem Rock; mining it follows the same rules, with a 20% chance to upgrade a mined Rough gem to Flawed.", nil, THEME.dim, 8)
+    AddLine(parent, "Mining grants 1 random basic Rough gem for every 250 damage dealt to an ordinary rock, or every 125 damage dealt to a Gem Rock. Damage progress is shared by everyone mining the same rock. The Pickaxe deals double damage to rocks.", nil, THEME.dim, 3)
+    AddLine(parent, "A rock has a 10% chance to be a Gem Rock. When destroyed, an ordinary rock has a 1-in-3 chance to drop 1–5 Flawed gems; a Gem Rock always drops 1–5 Flawed gems. While mining a Gem Rock with the Pickaxe, each mined gem has a 20% chance to upgrade from Rough to Flawed.", nil, THEME.dim, 8)
 
     AddLine(parent, "Gem Merchant", "BookDota_Info_Head", THEME.gold, 4)
-    AddLine(parent, "The merchant appears at a random tree location, stays there for 60 seconds, then moves. Its stock is shared by all players; buying a gem removes that stock slot for everyone. Stock refreshes every 3 minutes.", nil, THEME.dim, 3)
+    AddLine(parent, "The merchant appears at a random tree location, stays there for 60 seconds, then moves. Its 9-slot stock is shared by all players; buying a gem removes that slot for everyone. Stock refreshes every 3 minutes.", nil, THEME.dim, 3)
     AddLine(parent, "Prices: Rough 25g · Flawed 50g · Fine 100g · Flawless 200g · Perfect 400g.", nil, THEME.dim, 8)
 
     local openButton = vgui.Create("DButton", parent)
@@ -333,7 +341,7 @@ end
 
 local function BuildRoshan(parent)
     AddLine(parent, "Roshan", "BookDota_Info_Head", THEME.title, 10)
-    AddLine(parent, "Roshan is a powerful neutral boss. Killing him drops the Aegis of the Immortal (Heart of Roshan).", nil, THEME.value, 10)
+    AddLine(parent, "Roshan is a powerful neutral boss. Killing him drops the Heart of Roshan (one free rebirth) and 3–5 random basic gems of Flawed rarity or higher.", nil, THEME.value, 10)
 
     AddSeparator(parent)
     AddLine(parent, "Where", "BookDota_Info_Head", THEME.gold, 4)
@@ -358,9 +366,9 @@ local function BuildBuildings(parent)
 
     AddSeparator(parent)
     AddLine(parent, "Tower", "BookDota_Info_Head", THEME.gold, 4)
-    AddLine(parent, "•  Auto-attacks the nearest enemy in radius (550). Damage escalates per consecutive shot (24 → 28 → ... up to 48).", nil, THEME.dim, 3)
-    AddLine(parent, "•  Cannot be damaged until the previous tier in the same lane is destroyed.", nil, THEME.dim, 3)
-    AddLine(parent, "•  Destroying a tower gives +50g to every living teammate and +50g extra to the last-hitter.", nil, THEME.dim, 6)
+    AddLine(parent, "•  Auto-attacks the nearest valid enemy in a 550-unit radius. Damage rises with consecutive shots (base 24 → 48) and is further scaled by tower tier; siege units take double damage.", nil, THEME.dim, 3)
+    AddLine(parent, "•  In standard modes, a tower is locked until the previous tier in its lane is destroyed. Defense mode removes these tier locks.", nil, THEME.dim, 3)
+    AddLine(parent, "•  Destroying a tower gives +50g to every teammate and +50g extra to the last-hitter. It also drops 1–5 basic gems (Rough or Flawed, random color).", nil, THEME.dim, 6)
 
     AddLine(parent, "Fountain", "BookDota_Info_Head", THEME.gold, 4)
     AddLine(parent, "•  Heals nearby allies (HP + mana) and regenerates itself.", nil, THEME.dim, 3)
@@ -369,7 +377,7 @@ local function BuildBuildings(parent)
 
     AddLine(parent, "Outpost (Avanpost)", "BookDota_Info_Head", THEME.gold, 4)
     AddLine(parent, "•  Can be captured by dealing damage to it. The last hitter's team captures it.", nil, THEME.dim, 3)
-    AddLine(parent, "•  Gives passive gold to its team (+1g every 3s per outpost) and heals nearby allies.", nil, THEME.dim, 3)
+    AddLine(parent, "•  Every minute, grants each player on its team 10 × the number of full minutes elapsed in the match as XP (for example, 30 XP per player per minute during minute 3). Multiple outposts stack. It also heals nearby allies.", nil, THEME.dim, 3)
     AddLine(parent, "•  Can be used to teleport to other friendly buildings.", nil, THEME.dim, 6)
 
     AddLine(parent, "Sanctum of Fortune", "BookDota_Info_Head", THEME.purple, 4)
@@ -395,8 +403,8 @@ end
 local function BuildTeleport(parent)
     AddLine(parent, "Teleport", "BookDota_Info_Head", THEME.title, 10)
 
-    AddLine(parent, "T — Teleport to spawn", "BookDota_Info_Head", THEME.gold, 2)
-    AddLine(parent, "3s cast, 60s cooldown. Press again to cancel (after 0.25s). Cannot move or attack while casting.", nil, THEME.dim, 6)
+    AddLine(parent, GetConfiguredKeyName("bookdota_bind_tp", "T") .. " — Teleport to spawn", "BookDota_Info_Head", THEME.gold, 2)
+    AddLine(parent, "3s cast, 60s cooldown. Press the same key again to cancel (after 0.25s). Cannot move or attack while casting.", nil, THEME.dim, 6)
     AddLine(parent, "Boots of Travel reduce the cooldown by 15s, Boots of Travel II — by 30s.", nil, THEME.dim, 6)
 
     AddLine(parent, "E — Teleport to ally building", "BookDota_Info_Head", THEME.gold, 2)
@@ -419,10 +427,10 @@ local function BuildObjectives(parent)
     AddLine(parent, "Heals allies. Destroying it wins the match.", nil, THEME.dim, 6)
 
     AddLine(parent, "Creeps", "BookDota_Info_Head", THEME.gold, 2)
-    AddLine(parent, "Spawn in camps. Killing them gives gold. Lane creeps follow waypoint chains toward the enemy base.", nil, THEME.dim, 6)
+    AddLine(parent, "Neutral creeps spawn in camps; lane creeps follow waypoint chains toward the enemy base. Kills grant gold and XP. Ordinary neutral melee/ranged creeps also have a 10% chance to drop a Rough gem.", nil, THEME.dim, 6)
 
     AddLine(parent, "Outposts", "BookDota_Info_Head", THEME.gold, 2)
-    AddLine(parent, "Capturable. Give passive gold to the team and act as teleport beacons. See Buildings tab.", nil, THEME.dim, 6)
+    AddLine(parent, "Capturable. Grant team XP once per minute (the amount increases with match time), heal nearby allies and act as teleport beacons. See Buildings tab.", nil, THEME.dim, 6)
 
     AddLine(parent, "Roshan", "BookDota_Info_Head", THEME.gold, 2)
     AddLine(parent, "Neutral boss. Drops the Heart of Roshan (one free rebirth). See Roshan tab.", nil, THEME.dim, 6)
@@ -443,14 +451,14 @@ local function BuildEconomy(parent)
     AddLine(parent, "Anyone who dealt damage to the victim within 30s before death gets an assist reward (base + a share of the killer's gold).", nil, THEME.dim, 6)
 
     AddLine(parent, "Passive income", "BookDota_Info_Head", THEME.gold, 2)
-    AddLine(parent, "+1 gold / 3 sec during battle (from the server's passive gold timer).", nil, THEME.dim, 6)
-    AddLine(parent, "Outposts give extra passive gold (+1g per 3s per outpost owned).", nil, THEME.dim, 6)
+    AddLine(parent, "+1 gold every 3 seconds to each player with a team and role during battle.", nil, THEME.dim, 6)
+    AddLine(parent, "Outposts no longer grant gold: each owned outpost grants team XP once per minute, with the amount scaling by elapsed match minutes.", nil, THEME.dim, 6)
 
     AddLine(parent, "Creep kills", "BookDota_Info_Head", THEME.gold, 2)
     AddLine(parent, "Neutral creeps give a flat bounty. Lane creeps give a bit more. Killing a creep may also drop a neutral item.", nil, THEME.dim, 6)
 
     AddLine(parent, "Tower kills", "BookDota_Info_Head", THEME.gold, 2)
-    AddLine(parent, "Destroying a tower gives +50g to every living teammate and +50g to the last-hitter.", nil, THEME.dim, 6)
+    AddLine(parent, "Destroying a tower gives +50g to every player on the destroying team and +50g extra to the last-hitter. Towers also drop 1–5 basic gems.", nil, THEME.dim, 6)
 
     AddLine(parent, "Selling", "BookDota_Info_Head", THEME.gold, 2)
     AddLine(parent, "Weapons and equipment sell for 60% of shop price. Neutral equipment sells for 0g (discarded).", nil, THEME.dim, 6)
@@ -486,8 +494,9 @@ local function BuildDefense(parent)
 
     AddLine(parent, "Bosses & minibosses", "BookDota_Info_Head", THEME.gold, 4)
     AddLine(parent, "•  Every 5th wave (but not 10th) spawns a Mini-Boss.", nil, THEME.dim, 3)
-    AddLine(parent, "•  Every 10th wave spawns a Boss.", nil, THEME.dim, 3)
-    AddLine(parent, "•  Bosses spawn 5s after the wave to avoid being stuck in the creep pile.", nil, THEME.dim, 6)
+    AddLine(parent, "•  Every 10th wave spawns a Boss instead of a miniboss.", nil, THEME.dim, 3)
+    AddLine(parent, "•  Bosses spawn 5s after the wave to avoid being stuck in the creep pile.", nil, THEME.dim, 3)
+    AddLine(parent, "•  Minibosses drop 1–2 gems (75% Flawed, 25% Fine). Bosses drop 3–5 gems (60% Fine, 30% Flawless, 10% Perfect). Colors are random basic gems.", nil, THEME.dim, 6)
 
     AddLine(parent, "Guards", "BookDota_Info_Head", THEME.gold, 4)
     AddLine(parent, "Guard spawn nodes place friendly defenders near key positions. They respawn every 2 waves if their previous batch died.", nil, THEME.dim, 6)
