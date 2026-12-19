@@ -1405,9 +1405,6 @@ hook.Add("HUDPaint", "BookDota_ChatBox_Draw", function()
 
     Chat._lastVisibleMap = {}
 
-    local a, b = Chat.selectedStart, Chat.selectedEnd
-    if a and b and a > b then a, b = b, a end
-
     Chat._lastTextMap = {}
     for _, item in ipairs(visible) do
         local lines = BuildMessageTextMap(item.msg, item.msgIdx,
