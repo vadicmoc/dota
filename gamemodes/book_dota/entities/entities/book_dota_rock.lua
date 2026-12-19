@@ -96,6 +96,20 @@ function ENT:OnTakeDamage(dmi)
         dmg = dmg * 2
     end
 
+    -- Send the post-multiplier damage so the floater matches the actual hit.
+    if IsValid(attacker) and attacker:IsPlayer() then
+        local shownDamage = math.min(dmg, math.max(self:Health(), 0))
+        local dmgInt = math.min(math.floor(shownDamage + 0.5), 65535)
+        if dmgInt > 0 then
+            net.Start("BookDota_DamageHit")
+                net.WriteEntity(self)
+                net.WriteEntity(attacker)
+                net.WriteUInt(dmgInt, 16)
+                net.WriteBool(false)
+            net.Send(attacker)
+        end
+    end
+
     -- Gem Rocks grant a gem every 125 damage; ordinary rocks do so every 250 damage.
     -- On Gem Rocks, the Pickaxe has a 20% chance to upgrade this gem to Uncommon.
     if IsValid(attacker) and attacker:IsPlayer() then
