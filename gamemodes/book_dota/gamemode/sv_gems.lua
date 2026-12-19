@@ -11,11 +11,11 @@ local SAVE_DELAY = 2
 local SendSync
 
 G.Rarities = {
-    common    = { name = "Common",    color = Color(170, 170, 170), weight = 60 },
-    uncommon  = { name = "Uncommon",  color = Color(105, 190, 125), weight = 25 },
-    rare      = { name = "Rare",      color = Color(70, 145, 255),  weight = 10 },
-    epic      = { name = "Epic",      color = Color(190, 80, 255),  weight = 4  },
-    legendary = { name = "Legendary", color = Color(255, 190, 65),  weight = 1  },
+    common    = { name = "Rough",    color = Color(170, 170, 170), weight = 60 },
+    uncommon  = { name = "Flawed",  color = Color(105, 190, 125), weight = 25 },
+    rare      = { name = "Fine",      color = Color(70, 145, 255),  weight = 10 },
+    epic      = { name = "Flawless",      color = Color(190, 80, 255),  weight = 4  },
+    legendary = { name = "Perfect", color = Color(255, 190, 65),  weight = 1  },
 }
 
 G.Colors = {
