@@ -784,9 +784,9 @@ hook.Add("Think", "BookDota_Chat_DragThink", function()
             end
         end
 
-        local overBody = mx >= x and mx <= x + w and my >= y and my < inputY
-
-        if overHeader or overBody then
+        -- Перетаскивание разрешено только за верхнюю полосу чата.
+        -- Область сообщений и строка ввода остаются доступными для выделения/кликов.
+        if overHeader then
             Chat.dragging = true
             Chat.dragOffsetX = mx - x
             Chat.dragOffsetY = my - y
