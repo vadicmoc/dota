@@ -1872,16 +1872,19 @@ local LANE_CREEP_CLASSES = {
 }
 
 local function SpawnFromNode(node, forceSpawn)
-    if not IsValid(node) then return end
-    if node._spawning then return end
+    if not IsValid(node) then return 0, "invalid node" end
+    if node._spawning then return 0, "node is already spawning" end
 
     node._spawning = true
-    local ok, err = pcall(RawSpawnFromNode, node, forceSpawn == true)
+    local ok, result, reason = pcall(RawSpawnFromNode, node, forceSpawn == true)
     node._spawning = nil
 
     if not ok then
-        print("[Dota] SpawnFromNode error:", tostring(err))
+        print("[Dota] SpawnFromNode error:", tostring(result))
+        return 0, "Lua error: " .. tostring(result)
     end
+
+    return tonumber(result) or 0, reason
 end
 
 -- Publish the node-spawn function as soon as the gamemode file is loaded.
@@ -1990,9 +1993,16 @@ RawSpawnFromNode = function(node, forceSpawn)
             return nil
         end
 
+        local spawnedCount = 0
+        local failedCount = 0
+
         for i = 1, count do
             local ent = ents.Create(class)
-            if not IsValid(ent) then continue end
+            if not IsValid(ent) then
+                failedCount = failedCount + 1
+                print("[Dota] SpawnFromNode: ents.Create failed for", class, "at node", node:EntIndex())
+                continue
+            end
 
             local pos = FindFreeSpawnPos(node:GetPos())
 
@@ -2041,7 +2051,13 @@ RawSpawnFromNode = function(node, forceSpawn)
             ent.TeamIdAssign  = node:GetTeamId() or 0
 
             ent:Spawn()
+            if not IsValid(ent) then
+                failedCount = failedCount + 1
+                print("[Dota] SpawnFromNode: entity removed during Spawn for", class, "at node", node:EntIndex())
+                continue
+            end
             ent:Activate()
+            spawnedCount = spawnedCount + 1
 
             -- Прижать к полу через 0.05с (после инициализации физики)
             timer.Simple(0.05, function()
@@ -2073,7 +2089,16 @@ RawSpawnFromNode = function(node, forceSpawn)
         end
 
         ScheduleNext(node:GetRespawnTime())
-        return
+        print(string.format(
+            "[Dota] SpawnFromNode: node=%d class=%s created=%d requested=%d failed=%d phase=%s",
+            node:EntIndex(),
+            tostring(class),
+            spawnedCount,
+            count,
+            failedCount,
+            tostring(BOOK_DOTA.State and BOOK_DOTA.State.phase)
+        ))
+        return spawnedCount, failedCount > 0 and (tostring(failedCount) .. " entity creation(s) failed") or nil
     end
 
     -- =========================================================
