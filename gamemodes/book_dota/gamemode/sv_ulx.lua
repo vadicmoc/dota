@@ -447,7 +447,7 @@ local function TryRegisterULX()
             "Spawned the configured lane wave from %d spawn node(s).",
             triggered
         ))
-    end, "Spawns the normal configured lane-creep wave from every team 2/3 lane spawn node.")
+    end, "Spawns the configured lane-creep wave from every lane spawn node, regardless of match phase.")
 
     -- =========================================================
     -- Create bots using the existing ForceJoinTeam flow.
