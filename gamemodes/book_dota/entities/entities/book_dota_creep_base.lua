@@ -572,8 +572,10 @@ function ENT:CheckPlayerBlock()
     local myTeam = self.TeamIdAssign or 0
 
     local blockedBy = nil
-    for _, ply in ipairs(player.GetAll()) do
-        if not IsValid(ply) or not ply:Alive() then continue end
+    -- Query only entities close enough to block this creep instead of
+    -- iterating over every player on the server for every creep.
+    for _, ply in ipairs(ents.FindInSphere(myPos, 64)) do
+        if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then continue end
         if ply:Team() ~= myTeam then continue end
 
         local d2 = myPos:DistToSqr(ply:GetPos())
