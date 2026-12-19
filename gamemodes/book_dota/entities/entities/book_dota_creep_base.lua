@@ -105,7 +105,15 @@ function ENT:ManualMove(dir, speed)
     dir:Normalize()
 
     speed = speed or self.RunSpeed or 140
-    local step = speed * FrameTime()
+
+    -- Creep movement is scheduled at ~33 Hz rather than every server tick.
+    -- Integrate actual elapsed time so the movement speed remains unchanged.
+    local now = CurTime()
+    local lastMove = self._lastManualMoveTime
+    local delta = lastMove and math.Clamp(now - lastMove, 0, 0.1) or 0.03
+    self._lastManualMoveTime = now
+
+    local step = speed * delta
     if step <= 0 then return false end
 
     local pos = self:GetPos()
@@ -1199,6 +1207,7 @@ function ENT:LaneBehaviour()
 
     local wpPos = wp:GetPos()
     local stuckTimer = 0
+    local lastStuckCheck = CurTime()
 
     while IsValid(self) and IsValid(wp) do
         local enemy = self:GetEnemy()
@@ -1228,7 +1237,8 @@ function ENT:LaneBehaviour()
             end
 
             stuckTimer = 0
-            coroutine.yield()
+            lastStuckCheck = CurTime()
+            coroutine.wait(0.03)
 
         else
             local myPos = self:GetPos()
@@ -1243,7 +1253,8 @@ function ENT:LaneBehaviour()
                 end
                 wpPos = wp:GetPos()
                 stuckTimer = 0
-                coroutine.yield()
+                lastStuckCheck = CurTime()
+                coroutine.wait(0.03)
             else
                 local dir = wpPos - myPos
                 dir.z = 0
@@ -1254,8 +1265,11 @@ function ENT:LaneBehaviour()
                     end
                     self:UpdateActivity(ACT_HL2MP_RUN_FAST, self.RunSpeed)
                     stuckTimer = 0
+                    lastStuckCheck = CurTime()
                 else
-                    stuckTimer = stuckTimer + FrameTime()
+                    local stuckNow = CurTime()
+                    stuckTimer = stuckTimer + math.max(0, stuckNow - lastStuckCheck)
+                    lastStuckCheck = stuckNow
                     self:UpdateActivity(ACT_HL2MP_RUN_FAST, 0)
 
                     if stuckTimer > 3 then
@@ -1271,7 +1285,7 @@ function ENT:LaneBehaviour()
                     end
                 end
 
-                coroutine.yield()
+                coroutine.wait(0.03)
             end
         end
     end
@@ -1319,7 +1333,7 @@ function ENT:RunBehaviour()
                         break
                     end
 
-                    coroutine.yield()
+                    coroutine.wait(0.03)
                 end
 
                 self._cachedEnemy       = nil
@@ -1380,7 +1394,7 @@ function ENT:RunBehaviour()
                             end
                         end
 
-                        coroutine.yield()
+                        coroutine.wait(0.03)
                     end
 
                     self._cachedEnemy = nil
