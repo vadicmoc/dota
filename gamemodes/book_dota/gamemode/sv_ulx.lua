@@ -386,13 +386,18 @@ local function TryRegisterULX()
 
 
     -- =========================================================
-    -- Spawn one lane-creep wave across all configured creep nodes.
-    -- This is an admin-only manual action and does not alter the
-    -- normal wave scheduler or spawn-node timers.
+    -- Spawn the normal configured wave from every lane-creep node.
+    -- Uses the exact same SpawnFromNode routine as automatic waves,
+    -- including the count, placement, team/lane setup and node tracking.
     -- =========================================================
     AddCommand("spawnwave", function(calling_ply)
         if not BOOK_DOTA or not BOOK_DOTA.CREEPS then
             Tell(calling_ply, "Creep configuration is not ready.")
+            return
+        end
+
+        if not isfunction(BOOK_DOTA.SpawnFromNode) then
+            Tell(calling_ply, "The spawn-node system is not ready yet.")
             return
         end
 
@@ -403,7 +408,7 @@ local function TryRegisterULX()
             local class = node:GetSpawnClass() or ""
             local teamId = node:GetTeamId() or 0
             if not BOOK_DOTA.CREEPS[class] then continue end
-            if not string.find(class, "lane", 1, true) then continue end
+            if not string.StartWith(class, "book_dota_creep_lane_") then continue end
             if teamId ~= 2 and teamId ~= 3 then continue end
 
             nodes[#nodes + 1] = node
@@ -414,90 +419,18 @@ local function TryRegisterULX()
             return
         end
 
-        local totalToSpawn = 100
-        local spawned = 0
-        local failed = 0
-        local waveId = (BOOK_DOTA._ManualWaveId or 0) + 1
-        BOOK_DOTA._ManualWaveId = waveId
-
-        -- Distribute evenly over the configured spawn nodes.
-        local assignments = {}
-        for i = 1, totalToSpawn do
-            local node = nodes[((i - 1) % #nodes) + 1]
-            assignments[#assignments + 1] = node
+        local triggered = 0
+        for _, node in ipairs(nodes) do
+            if not IsValid(node) then continue end
+            BOOK_DOTA:SpawnFromNode(node)
+            triggered = triggered + 1
         end
 
-        -- Spawn in small batches to avoid a single large server-frame spike.
-        local cursor = 1
-        local timerName = "BookDota_ULX_ManualWave_" .. waveId
-        timer.Create(timerName, 0.05, math.ceil(totalToSpawn / 5), function()
-            if cursor > totalToSpawn then
-                timer.Remove(timerName)
-                return
-            end
-
-            for _ = 1, 5 do
-                if cursor > totalToSpawn then break end
-
-                local node = assignments[cursor]
-                cursor = cursor + 1
-
-                if not IsValid(node) then
-                    failed = failed + 1
-                    continue
-                end
-
-                local class = node:GetSpawnClass() or ""
-                if not BOOK_DOTA.CREEPS[class] then
-                    failed = failed + 1
-                    continue
-                end
-
-                local radius = math.max(0, node:GetSpawnRadius() or 60)
-                local angle = math.Rand(0, math.pi * 2)
-                local distance = math.Rand(0, radius)
-                local pos = node:GetPos() + Vector(math.cos(angle) * distance, math.sin(angle) * distance, 48)
-
-                local laneId = (node.GetNWString and node:GetNWString("BookDota_Lane", "")) or ""
-                if laneId == "" and node.GetSpawnLane then
-                    local rawLane = node:GetSpawnLane() or ""
-                    if rawLane ~= "" then laneId = rawLane:match("^([^:]+)") or rawLane end
-                end
-
-                local creep = ents.Create(class)
-                if not IsValid(creep) then
-                    failed = failed + 1
-                    continue
-                end
-
-                creep:SetPos(pos)
-                creep:SetAngles(Angle(0, math.Rand(0, 360), 0))
-                if laneId ~= "" then creep.LaneId = laneId end
-                creep.HomeNodeIndex = node:EntIndex()
-                creep.TeamIdAssign = node:GetTeamId() or 0
-                creep.BookDotaManualWave = waveId
-                creep:Spawn()
-                creep:Activate()
-
-                if creep.SetTeamId then creep:SetTeamId(creep.TeamIdAssign) end
-                if creep.SetHomeNode then creep:SetHomeNode(node:EntIndex()) end
-
-                node._spawnedEnts = node._spawnedEnts or {}
-                node._spawnedEnts[#node._spawnedEnts + 1] = creep
-                spawned = spawned + 1
-            end
-
-            if cursor > totalToSpawn then
-                timer.Remove(timerName)
-                local msg = string.format("Manual wave #%d finished: %d/%d creeps spawned across %d nodes (%d failed).",
-                    waveId, spawned, totalToSpawn, #nodes, failed)
-                Tell(calling_ply, msg)
-                print("[Dota] " .. msg)
-            end
-        end)
-
-        Tell(calling_ply, string.format("Spawning a 100-creep lane wave across %d spawn nodes...", #nodes))
-    end, "Spawns a 100-creep lane wave from configured team 2/3 creep spawn nodes.")
+        Tell(calling_ply, string.format(
+            "Triggered the default lane wave from %d spawn node(s). Each node uses its configured creep count.",
+            triggered
+        ))
+    end, "Spawns the normal configured lane-creep wave from every team 2/3 lane spawn node.")
 
     -- =========================================================
     -- Create bots using the existing ForceJoinTeam flow.
