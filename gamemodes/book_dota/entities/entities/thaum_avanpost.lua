@@ -89,7 +89,7 @@ if SERVER then
         self.MaxHealth = self.BaseHealth + self.HealthPerPlayer * playerCount
         self:SetMaxHealth(self.MaxHealth)
         self:SetHealth(self.MaxHealth)
-self._lastGoldTick = CurTime()
+self._nextTeamXPTick = CurTime() + 60
         self.NextHeal = CurTime()
     end
 
@@ -198,9 +198,8 @@ self._lastGoldTick = CurTime()
             net.WriteUInt(0, 16)
             net.WriteUInt(0, 16)
         net.Broadcast()
-		        -- Сбрасываем тик золота, чтобы новая команда не получила
-        -- «бонусный» тик сразу после захвата
-        self._nextGoldTick = CurTime() + (self.GoldInterval or 3)
+		        -- Новая команда начнёт получать командный XP через минуту.
+        self._nextTeamXPTick = CurTime() + 60
     end
 
     -- =========================================================
@@ -224,33 +223,33 @@ self._lastGoldTick = CurTime()
         end
     end
     -- =========================================================
-    -- ПАССИВНЫЙ ДОХОД: пока аванпост жив и принадлежит команде,
-    -- вся команда получает +self.GoldPerTick золота раз в self.GoldInterval сек.
-    -- Стакается: 2 аванпоста = +2 золота каждые 3 сек.
+    -- КОМАНДНЫЙ ОПЫТ: каждый аванпост раз в минуту выдаёт
+    -- каждому игроку своей команды 10 XP за каждую минуту матча.
+    -- Несколько аванпостов складываются.
     -- =========================================================
-    ENT.GoldInterval = 3     -- сек между тиками
-    ENT.GoldPerTick  = 1     -- золото за тик
+    ENT.XPInterval = 60
 
-    function ENT:GiveTeamGold()
+    function ENT:GiveTeamXP()
         local myTeam = self:GetTeamId()
-        if myTeam ~= 2 and myTeam ~= 3 then return end -- нейтральный не даёт
+        if myTeam ~= 2 and myTeam ~= 3 then return end
+        if not BOOK_DOTA or not BOOK_DOTA.State or BOOK_DOTA.State.phase ~= "battle" then return end
+        if not BOOK_DOTA.Levels or not BOOK_DOTA.Levels.AddXp then return end
 
-        -- Вне фазы боя не капаем (чтобы не абузили в prep/waiting)
-        if not BOOK_DOTA or not BOOK_DOTA.State then return end
-        if BOOK_DOTA.State.phase ~= "battle" then return end
-
+        local matchStart = BOOK_DOTA.State.matchStart or GetGlobalFloat("bookdota_match_start", CurTime())
+        local matchMinute = math.max(1, math.floor((CurTime() - matchStart) / 60))
+        local xpPerPlayer = 10 * matchMinute
         local players = BOOK_DOTA.State.players
         if not players then return end
 
         for _, ply in ipairs(player.GetAll()) do
-            if not IsValid(ply) then continue end
+            if not IsValid(ply) or not ply:IsPlayer() then continue end
+            if ply:Team() ~= myTeam then continue end
 
             local data = players[ply:SteamID64()]
-            if not data then continue end
-            if not data.team or not data.role then continue end
+            if not data or not data.team or not data.role then continue end
             if data.team ~= myTeam then continue end
 
-            data.gold = (data.gold or 0) + self.GoldPerTick
+            BOOK_DOTA.Levels.AddXp(ply, xpPerPlayer)
         end
     end
     ---------------------------------------------------------
@@ -309,16 +308,16 @@ self._lastGoldTick = CurTime()
         end
 
         -- =========================================================
-        -- ПАССИВНЫЙ ДОХОД команде
+        -- ПАССИВНЫЙ ОПЫТ команде: раз в минуту матча.
         -- =========================================================
-        self._nextGoldTick = self._nextGoldTick or now
-        if now >= self._nextGoldTick then
-            self._nextGoldTick = now + (self.GoldInterval or 3)
-            self:GiveTeamGold()
+        self._nextTeamXPTick = self._nextTeamXPTick or (now + 60)
+        if now >= self._nextTeamXPTick then
+            self._nextTeamXPTick = now + (self.XPInterval or 60)
+            self:GiveTeamXP()
         end
 
         -- =========================================================
-        -- ОПТИМИЗАЦИЯ: лечение раз в 1с, золото раз в 3с.
+        -- ОПТИМИЗАЦИЯ: лечение раз в секунду, опыт раз в минуту.
         -- Проверяем раз в 0.5 сек, а не каждый тик.
         -- =========================================================
         self:NextThink(now + 0.5)
