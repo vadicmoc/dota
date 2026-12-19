@@ -1474,18 +1474,25 @@ if CLIENT then
         local emitter = ParticleEmitter(pos)
         if not emitter then return end
 
+        local now = CurTime()
         table.insert(deathBursts, {
-            pos     = pos,
-            endTime = CurTime() + 0.8,
-            emitter = emitter,
+            pos      = pos,
+            endTime  = now + 0.8,
+            nextEmit = now,
+            emitter  = emitter,
         })
     end)
 
     hook.Add("Think", "BookDota_CreepDeathFXThink", function()
+        local now = CurTime()
+
         for i = #deathBursts, 1, -1 do
             local burst = deathBursts[i]
 
-            if CurTime() < burst.endTime then
+            -- Emit particles at 20 Hz instead of every client frame.
+            if now < burst.endTime and now >= (burst.nextEmit or 0) then
+                burst.nextEmit = now + 0.05
+
                 for _ = 1, 2 do
                     local dir = VectorRand()
                     dir.z = math.abs(dir.z) + 0.3
@@ -1539,7 +1546,9 @@ if SERVER then
         "book_dota_creep_lane_catapult",
     }
 
-    hook.Add("Think", "BookDota_CreepDeathFallback", function()
+    -- A full class scan every server frame is unnecessary for death recovery.
+    -- Check at 10 Hz; normal damage handling still kills creeps immediately.
+    timer.Create("BookDota_CreepDeathFallback", 0.1, 0, function()
         for _, class in ipairs(CREEP_CLASSES) do
             for _, ent in ipairs(ents.FindByClass(class)) do
                 if IsValid(ent) and not ent._dying and ent.Health and ent:Health() <= 0 then
