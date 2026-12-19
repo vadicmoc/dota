@@ -160,7 +160,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "gem_collector",
-        name = "Gem Collector",
+        name = "Jeweler",
         desc = "Socket three Perfect gems into a single item.",
         icon = "ach/gem_collector.png"
     },
