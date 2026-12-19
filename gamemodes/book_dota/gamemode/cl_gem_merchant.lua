@@ -34,11 +34,11 @@ local RARITY_COLORS = {
 }
 
 local RARITY_NAMES = {
-    common = "COMMON",
-    uncommon = "UNCOMMON",
-    rare = "RARE",
-    epic = "EPIC",
-    legendary = "LEGENDARY",
+    common = "ROUGH",
+    uncommon = "FLAWED",
+    rare = "FINE",
+    epic = "FLAWLESS",
+    legendary = "PERFECT",
 }
 
 local COLOR_NAMES = {
@@ -286,7 +286,7 @@ local function OpenMerchant(data)
     footer:SetFont("GemMerchant_Small")
     footer:SetTextColor(THEME.dim)
     footer:SetWrap(true)
-    footer:SetText("The assortment is identical for everyone. Purchased gems disappear from the shared stock. Prices: Common 25 | Uncommon 50 | Rare 100 | Epic 200 | Legendary 400 gold.")
+    footer:SetText("The assortment is identical for everyone. Purchased gems disappear from the shared stock. Prices: Rough 25 | Flawed 50 | Fine 100 | Flawless 200 | Perfect 400 gold.")
 
     UpdateFrame()
 
