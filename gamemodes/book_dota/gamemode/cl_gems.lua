@@ -105,11 +105,11 @@ local COLORS = {
     cyan = Color(105, 205, 245),
 }
 local RARITIES = {
-    common = { name = "Common", color = Color(175, 175, 175) },
-    uncommon = { name = "Uncommon", color = Color(105, 190, 125) },
-    rare = { name = "Rare", color = Color(75, 145, 255) },
-    epic = { name = "Epic", color = Color(195, 90, 255) },
-    legendary = { name = "Legendary", color = Color(255, 190, 65) },
+    common = { name = "Rough", color = Color(175, 175, 175) },
+    uncommon = { name = "Flawed", color = Color(105, 190, 125) },
+    rare = { name = "Fine", color = Color(75, 145, 255) },
+    epic = { name = "Flawless", color = Color(195, 90, 255) },
+    legendary = { name = "Perfect", color = Color(255, 190, 65) },
 }
 local GEM_NAMES = {
     red = "RUBY",
@@ -437,7 +437,7 @@ local function OpenGemMenu(skipRequest)
             socket:SetPos(22 + (i - 1) * 40, socketY + 4)
             socket:SetSize(32, 32)
             socket:SetText("")
-            socket:SetTooltip(gem and (GemEffectText(gem) .. " · " .. ((RARITIES[gem.rarity] or {}).name or "Common")) or ("Empty socket " .. i))
+            socket:SetTooltip(gem and (GemEffectText(gem) .. " · " .. ((RARITIES[gem.rarity] or {}).name or "Rough")) or ("Empty socket " .. i))
             socket.Paint = function(self, w, h)
                 local active = SelectedSocket == i
                 draw.RoundedBox(2, 0, 0, w, h, gem and (COLORS[gem.color] or color_white) or Color(12, 15, 18, 245))
