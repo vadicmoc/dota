@@ -548,7 +548,6 @@ hook.Add("HUDPaint", "BookDota_TargetInfoHUD", function()
     -- panelY = 80, panelH = 48  →  низ = 128
     -- =========================================================
     BOOK_DOTA._TargetInfoDrawnAt  = CurTime()
-    BOOK_DOTA._TargetInfoBottomY  = 80 + 48
     -- =========================================================
 
     local name = GetTargetName(target)
@@ -559,8 +558,11 @@ hook.Add("HUDPaint", "BookDota_TargetInfoHUD", function()
     local cx = ScrW() / 2
     local panelW = 220
     local panelH = 48
-    local panelX = cx - panelW / 2
-    local panelY = 80
+    local panelX, panelY = cx - panelW / 2, 80
+    if BOOK_DOTA.HUDLayout and BOOK_DOTA.HUDLayout.GetPosition then
+        panelX, panelY = BOOK_DOTA.HUDLayout.GetPosition("target", panelX, panelY)
+    end
+    BOOK_DOTA._TargetInfoBottomY = panelY + panelH
 
     draw.RoundedBox(6, panelX, panelY, panelW, panelH, COL_BG)
     surface.SetDrawColor(COL_BORDER)
