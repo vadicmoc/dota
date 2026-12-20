@@ -22,7 +22,8 @@ local MARKER = {
     NEUTRAL_CAMP = 11,
     TREE = 12,
     ROCK = 13,
-    ROCK_BORDER = 14
+    ROCK_BORDER = 14,
+    WATCHER = 15
 }
 
 local mapBounds = nil
@@ -215,6 +216,11 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
         DrawFilledDot(x, y, 2, MarkerColor(COLOR.ally, markerAlpha))
     elseif marker.type == MARKER.WARD then
         DrawWardEye(x, y, MarkerColor(COLOR.allyBright, markerAlpha))
+    elseif marker.type == MARKER.WATCHER then
+        local watcherColor = marker.team == ownTeam
+            and Color(25, 125, 65, 255)
+            or Color(145, 150, 150, 255)
+        DrawWardEye(x, y, MarkerColor(watcherColor, markerAlpha))
     elseif marker.type == MARKER.NEUTRAL_CAMP then
         local campColor = marker.isSelf and COLOR.neutralVisited or COLOR.neutralCamp
         DrawHollowTriangle(x, y, 90, 3.8, MarkerColor(campColor, markerAlpha))
