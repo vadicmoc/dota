@@ -296,7 +296,7 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
         draw.SimpleTextOutlined(
             "LMB: Select   |   RMB: Cancel",
             "DermaDefault",
-            x + size / 2, y + size + 17,
+            x + size / 2, math.min(y + size + 17, ScrH() - 28),
             Color(210, 220, 230),
             TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER,
             1, Color(0, 0, 0, 240)
@@ -304,7 +304,7 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
         draw.SimpleTextOutlined(
             "Double tap TP key: Fountain",
             "DermaDefault",
-            x + size / 2, y + size + 31,
+            x + size / 2, math.min(y + size + 31, ScrH() - 12),
             Color(190, 210, 235),
             TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER,
             1, Color(0, 0, 0, 240)
