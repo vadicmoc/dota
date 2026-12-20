@@ -553,30 +553,6 @@ hook.Add("HUDPaint", "BookDota_TargetInfoHUD", function()
 
     local name = GetTargetName(target)
     local hp, maxHp = GetTargetHP(target)
-
-    local t = lp:Team()
-    if t ~= 2 and t ~= 3 then return end
-
-    if vgui.CursorVisible() and IsValid(vgui.GetKeyboardFocus()) then return end
-
-    local tr = lp:GetEyeTrace()
-    local target = tr.Entity
-    if not IsValid(target) then return end
-    if target == lp then return end
-    if target:IsWorld() then return end
-
-    local isValidTarget = target:IsPlayer()
-                        or target:IsNextBot()
-                        or target:IsNPC()
-                        or target.GetTeamId
-                        or target.CreepClass
-
-    if not isValidTarget then return end
-
-    if lp:GetPos():DistToSqr(target:GetPos()) > 2000 * 2000 then return end
-
-    local name = GetTargetName(target)
-    local hp, maxHp = GetTargetHP(target)
     local col = GetTargetColor(target, lp)
     local hpFrac = math.Clamp(hp / maxHp, 0, 1)
 
