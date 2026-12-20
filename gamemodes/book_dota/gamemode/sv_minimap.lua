@@ -225,7 +225,8 @@ local function BuildNatureMarkers()
     end
     return result
 end
-\nlocal function GetNeutralMinuteIndex()
+
+local function GetNeutralMinuteIndex()
     local matchStart = GetGlobalFloat("bookdota_match_start", 0)
     if matchStart <= 0 then return nil end
 
