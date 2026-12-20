@@ -15,6 +15,86 @@ local REGISTERED = false
 if SERVER then
     util.AddNetworkString("BookDota_DarkMoonMusic")
 
+    -- Dark Moon replaces every player and creep model with the Fast Zombie.
+    local DARK_MOON_MODEL = "models/zombie/fast.mdl"
+    util.PrecacheModel(DARK_MOON_MODEL)
+
+    local function IsDarkMoonCreep(ent)
+        return IsValid(ent) and ent.CreepClass ~= nil
+    end
+
+    local function ApplyDarkMoonModel(ent, refreshOriginal)
+        if not IsValid(ent) then return end
+        if not ent:IsPlayer() and not IsDarkMoonCreep(ent) then return end
+
+        local currentModel = ent:GetModel()
+        if not currentModel or currentModel == "" then return end
+
+        if currentModel ~= DARK_MOON_MODEL and (refreshOriginal or not ent._BookDota_DarkMoonOriginalModel) then
+            ent._BookDota_DarkMoonOriginalModel = currentModel
+        end
+
+        if currentModel ~= DARK_MOON_MODEL then
+            ent:SetModel(DARK_MOON_MODEL)
+        end
+    end
+
+    local function RestoreDarkMoonModel(ent)
+        if not IsValid(ent) then return end
+
+        local originalModel = ent._BookDota_DarkMoonOriginalModel
+        if not originalModel or originalModel == "" then return end
+
+        ent:SetModel(originalModel)
+        ent._BookDota_DarkMoonOriginalModel = nil
+    end
+
+    local function ApplyDarkMoonModels(enabled)
+        if enabled then
+            for _, ent in ipairs(player.GetAll()) do
+                ApplyDarkMoonModel(ent, true)
+            end
+
+            for _, ent in ipairs(ents.GetAll()) do
+                if IsDarkMoonCreep(ent) then
+                    ApplyDarkMoonModel(ent, false)
+                end
+            end
+        else
+            for _, ent in ipairs(player.GetAll()) do
+                RestoreDarkMoonModel(ent)
+            end
+
+            for _, ent in ipairs(ents.GetAll()) do
+                if IsDarkMoonCreep(ent) then
+                    RestoreDarkMoonModel(ent)
+                end
+            end
+        end
+    end
+
+    -- Re-apply after the gamemode has selected the player's normal model.
+    hook.Add("PlayerSpawn", "BookDota_DarkMoon_PlayerModel", function(ply)
+        if not GetGlobalBool("BookDota_DarkMoon", false) then return end
+
+        timer.Simple(0, function()
+            if IsValid(ply) and GetGlobalBool("BookDota_DarkMoon", false) then
+                ApplyDarkMoonModel(ply, true)
+            end
+        end)
+    end)
+
+    -- Creep models are assigned during Initialize(), so wait until that has run.
+    hook.Add("OnEntityCreated", "BookDota_DarkMoon_CreepModel", function(ent)
+        if not GetGlobalBool("BookDota_DarkMoon", false) then return end
+
+        timer.Simple(0.1, function()
+            if IsDarkMoonCreep(ent) and GetGlobalBool("BookDota_DarkMoon", false) then
+                ApplyDarkMoonModel(ent, false)
+            end
+        end)
+    end)
+
     -- A player joining during Dark Moon must receive the current music state.
     hook.Add("PlayerInitialSpawn", "BookDota_DarkMoonMusic_InitialState", function(ply)
         timer.Simple(3, function()
@@ -610,6 +690,7 @@ local function TryRegisterULX()
     local darkMoonCommand = ulx.command(CATEGORY, "ulx darkmoon", function(calling_ply)
         local enabled = not GetGlobalBool("BookDota_DarkMoon", false)
         SetGlobalBool("BookDota_DarkMoon", enabled)
+        ApplyDarkMoonModels(enabled)
 
         net.Start("BookDota_DarkMoonMusic")
             net.WriteBool(enabled)
