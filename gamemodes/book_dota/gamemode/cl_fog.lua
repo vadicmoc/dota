@@ -175,6 +175,18 @@ end)
 
 local moonMaterial = Material("dota/moon.png", "smooth")
 local skyWhiteMaterial = Material("models/debug/debugwhite")
+local darkMoonMapMaterial = Material("models/flesh")
+
+-- Replace the map's brush materials only while Dark Moon is enabled.
+-- WorldMaterialOverride is frame-scoped, so the normal map materials return
+-- automatically as soon as the global mode is disabled.
+hook.Add("PreDrawOpaqueRenderables", "BookDota_DarkMoon_MapMaterial", function(_, isDrawingSkybox)
+    if not GetGlobalBool("BookDota_DarkMoon", false) then return end
+    if isDrawingSkybox then return end
+    if not darkMoonMapMaterial or darkMoonMapMaterial:IsError() then return end
+
+    render.WorldMaterialOverride(darkMoonMapMaterial)
+end)
 
 local function GetSkyPalette()
     local presets = BOOK_DOTA.SKYPAINT
