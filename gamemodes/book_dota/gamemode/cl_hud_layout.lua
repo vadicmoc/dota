@@ -37,9 +37,36 @@ function HUDLayout.GetOffset(id)
     return x and x:GetInt() or 0, y and y:GetInt() or 0
 end
 
+-- Dark Moon HUD distortion: each HUD element drifts independently
+-- across the screen using smooth, out-of-phase oscillations.
+local chaosPhases = {
+    health = 0.2, armor = 1.1, bloodarmor = 2.0, portrait = 2.8,
+    teleport = 3.7, activeitem = 4.5, mana = 5.3,
+    weaponselect = 0.8, target = 2.6, minimap = 4.1
+}
+
+function HUDLayout.GetChaosOffset(id)
+    if not GetGlobalBool("BookDota_DarkMoon", false) then return 0, 0 end
+
+    local t = CurTime() * 1.35
+    local phase = chaosPhases[id] or 0
+    local width = ScrW()
+    local height = ScrH()
+
+    -- Two frequencies prevent the movement from looking like a simple circle.
+    local x = math.sin(t + phase) * width * 0.31
+        + math.sin(t * 0.57 + phase * 2.1) * width * 0.16
+    local y = math.cos(t * 0.83 + phase * 1.37) * height * 0.28
+        + math.sin(t * 1.41 + phase * 0.73) * height * 0.12
+
+    return x, y
+end
+
 function HUDLayout.GetPosition(id, defaultX, defaultY)
     local offsetX, offsetY = HUDLayout.GetOffset(id)
-    return math.floor(defaultX + offsetX), math.floor(defaultY + offsetY)
+    local chaosX, chaosY = HUDLayout.GetChaosOffset(id)
+    return math.floor(defaultX + offsetX + chaosX),
+        math.floor(defaultY + offsetY + chaosY)
 end
 
 function HUDLayout.GetOffsets()
