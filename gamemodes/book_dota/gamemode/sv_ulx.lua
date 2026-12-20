@@ -397,18 +397,12 @@ local function TryRegisterULX()
 
 
     -- =========================================================
-    -- Spawn the normal configured wave from every lane-creep node.
-    -- Uses the exact same SpawnFromNode routine as automatic waves,
-    -- including the count, placement, team/lane setup and node tracking.
+    -- Emergency direct lane-wave spawner.
+    -- Does NOT call BOOK_DOTA.SpawnFromNode or any automatic spawn routine.
     -- =========================================================
     AddCommand("spawnwave", function(calling_ply)
         if not BOOK_DOTA or not BOOK_DOTA.CREEPS then
             Tell(calling_ply, "Creep configuration is not ready.")
-            return
-        end
-
-        if not isfunction(BOOK_DOTA.SpawnFromNode) then
-            Tell(calling_ply, "The spawn-node system is not ready yet.")
             return
         end
 
@@ -423,58 +417,118 @@ local function TryRegisterULX()
             if not IsValid(node) then continue end
 
             local class = node:GetSpawnClass() or ""
-            if not laneClasses[class] then continue end
-            if not BOOK_DOTA.CREEPS[class] then continue end
-
-            nodes[#nodes + 1] = node
+            if laneClasses[class] and BOOK_DOTA.CREEPS[class] then
+                nodes[#nodes + 1] = node
+            end
         end
 
         if #nodes == 0 then
-            Tell(calling_ply, "No valid lane-creep spawn nodes found. Check the node classes and creep configuration.")
+            Tell(calling_ply, "No lane creep spawn nodes found.")
             return
         end
 
-        local totalSpawned = 0
-        local successfulNodes = 0
-        local diagnostics = {}
+        local totalCreated = 0
+        local totalFailed = 0
 
         for _, node in ipairs(nodes) do
             if not IsValid(node) then continue end
 
-            -- Force only bypasses the battle-phase gate; wave size and placement
-            -- remain controlled by the spawn node and creep configuration.
-            local spawned, reason = BOOK_DOTA.SpawnFromNode(node, true)
-            spawned = tonumber(spawned) or 0
-            totalSpawned = totalSpawned + spawned
+            local class = node:GetSpawnClass()
+            local baseCfg = BOOK_DOTA.CREEPS[class]
+            local count = (baseCfg.solo and 1) or tonumber(baseCfg.waveCount) or 3
+            count = math.Clamp(math.floor(count), 1, 32)
 
-            if spawned > 0 then
-                successfulNodes = successfulNodes + 1
-            else
-                local class = node:GetSpawnClass() or "unknown"
-                local detail = string.format("node %d (%s): 0 created", node:EntIndex(), class)
-                if reason then detail = detail .. " [" .. tostring(reason) .. "]" end
-                diagnostics[#diagnostics + 1] = detail
-                print("[Dota] Spawnwave diagnostic: " .. detail)
+            local radius = math.max(tonumber(node:GetSpawnRadius()) or 32, 16)
+            local teamId = tonumber(node:GetTeamId()) or 0
+            local laneId = node:GetNWString("BookDota_Lane", "")
+
+            if laneId == "" and node.GetSpawnLane then
+                local rawLane = node:GetSpawnLane() or ""
+                if rawLane ~= "" then
+                    laneId = rawLane:match("^([^:]+)") or rawLane
+                end
             end
+
+            local createdAtNode = 0
+            for i = 1, count do
+                local ent = ents.Create(class)
+                if not IsValid(ent) then
+                    totalFailed = totalFailed + 1
+                    print("[Dota] !spawnwave: ents.Create failed for " .. tostring(class))
+                    continue
+                end
+
+                local angle = math.Rand(0, math.pi * 2)
+                local distance = radius * math.sqrt(math.Rand(0, 1))
+                local candidate = node:GetPos() + Vector(math.cos(angle) * distance, math.sin(angle) * distance, 0)
+
+                local trace = util.TraceHull({
+                    start = candidate + Vector(0, 0, 128),
+                    endpos = candidate - Vector(0, 0, 512),
+                    mins = Vector(-16, -16, 0),
+                    maxs = Vector(16, 16, 72),
+                    mask = MASK_PLAYERSOLID,
+                    filter = { node, ent },
+                })
+
+                local spawnPos
+                if trace.Hit and not trace.StartSolid then
+                    spawnPos = trace.HitPos + Vector(0, 0, 4)
+                else
+                    -- Fallback: use node position so a bad ground trace does not
+                    -- silently prevent the admin command from creating the creep.
+                    spawnPos = node:GetPos() + Vector(0, 0, 16 + (i - 1) * 4)
+                end
+
+                ent:SetPos(spawnPos)
+                ent:SetAngles(Angle(0, math.random(0, 359), 0))
+
+                -- These fields must be set BEFORE Spawn(), because the creep's
+                -- Initialize() reads team/lane assignment during initialization.
+                ent.TeamIdAssign = teamId
+                ent.HomeNodeIndex = node:EntIndex()
+                if laneId ~= "" then ent.LaneId = laneId end
+
+                ent:Spawn()
+                if not IsValid(ent) then
+                    totalFailed = totalFailed + 1
+                    print("[Dota] !spawnwave: " .. tostring(class) .. " removed during Spawn()")
+                    continue
+                end
+
+                ent:Activate()
+                if ent.SetTeamId then
+                    ent:SetTeamId(teamId)
+                end
+                if ent.SetHomeNode then
+                    ent:SetHomeNode(node:EntIndex())
+                end
+
+                -- Keep node bookkeeping for compatibility with the rest of the mode.
+                node._spawnedEnts = node._spawnedEnts or {}
+                node._spawnedEnts[#node._spawnedEnts + 1] = ent
+
+                timer.Simple(0.05, function()
+                    if IsValid(ent) and not ent._dying and ent.SnapToGround then
+                        ent:SnapToGround()
+                    end
+                end)
+
+                createdAtNode = createdAtNode + 1
+                totalCreated = totalCreated + 1
+            end
+
+            print(string.format(
+                "[Dota] !spawnwave: node=%d class=%s team=%d created=%d/%d",
+                node:EntIndex(), tostring(class), teamId, createdAtNode, count
+            ))
         end
 
-        if totalSpawned > 0 then
-            Tell(calling_ply, string.format(
-                "Created %d creep(s) from %d/%d spawn node(s).",
-                totalSpawned,
-                successfulNodes,
-                #nodes
-            ))
-        else
-            Tell(calling_ply, string.format(
-                "Created 0 creeps from %d lane node(s). Check server console for Spawnwave diagnostics.",
-                #nodes
-            ))
-            for _, detail in ipairs(diagnostics) do
-                print("[Dota] " .. detail)
-            end
-        end
-    end, "Spawns the configured lane-creep wave from every lane spawn node, regardless of match phase.")
+        Tell(calling_ply, string.format(
+            "Direct spawn finished: created %d creep(s), failed %d. Nodes: %d.",
+            totalCreated, totalFailed, #nodes
+        ))
+    end, "Directly creates configured lane creeps at every lane spawn node.")
 
     -- =========================================================
     -- Create bots using the existing ForceJoinTeam flow.
