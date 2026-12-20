@@ -515,10 +515,6 @@ hook.Add("HUDPaint", "BookDota_TargetInfoHUD", function()
     local lp = LocalPlayer()
     if not IsValid(lp) then return end
 
-    -- Сбрасываем флаг: если ниже выйдем раньше — панель не рисуется,
-    -- и phasehud не будет сдвигаться.
-    BOOK_DOTA._TargetInfoDrawnAt = nil
-
     if lp:GetNWBool("InLobby", false) then return end
 
     local t = lp:Team()
@@ -542,14 +538,6 @@ hook.Add("HUDPaint", "BookDota_TargetInfoHUD", function()
 
     if lp:GetPos():DistToSqr(target:GetPos()) > 2000 * 2000 then return end
 
-    -- =========================================================
-    -- NEW: панель реально будет нарисована — запоминаем её низ,
-    -- чтобы cl_phasehud.lua сдвинул day/night-индикатор ниже.
-    -- panelY = 80, panelH = 48  →  низ = 128
-    -- =========================================================
-    BOOK_DOTA._TargetInfoDrawnAt  = CurTime()
-    -- =========================================================
-
     local name = GetTargetName(target)
     local hp, maxHp = GetTargetHP(target)
     local col = GetTargetColor(target, lp)
@@ -563,8 +551,6 @@ hook.Add("HUDPaint", "BookDota_TargetInfoHUD", function()
         panelX, panelY = BOOK_DOTA.HUDLayout.GetPosition("target", panelX, panelY)
     end
     cx = panelX + panelW / 2
-    BOOK_DOTA._TargetInfoBottomY = panelY + panelH
-
     draw.RoundedBox(6, panelX, panelY, panelW, panelH, COL_BG)
     surface.SetDrawColor(COL_BORDER)
     surface.DrawOutlinedRect(panelX, panelY, panelW, panelH, 1)
