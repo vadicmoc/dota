@@ -214,7 +214,7 @@ hook.Add("PostDraw2DSkyBox", "BookDota_DynamicSkyReplacement", function()
     local right = eyeAngles:Right()
     local up = eyeAngles:Up()
     local skyDistance = 5000
-    local bandCount = 12
+    local bandCount = 48
     local bandHeight = 10000 / bandCount
 
     cam.Start3D(Vector(0, 0, 0), eyeAngles)
