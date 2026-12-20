@@ -606,6 +606,7 @@ local function BuildHUDLayout(parent)
         return
     end
 
+    local sliders = {}
     for _, element in ipairs(layout.Elements) do
         local row = vgui.Create("DPanel", parent)
         row:SetTall(76)
@@ -638,6 +639,7 @@ local function BuildHUDLayout(parent)
         ySlider.OnValueChanged = function(_, value)
             RunConsoleCommand("bookdota_hud_" .. element.id .. "_y", tostring(math.Round(value)))
         end
+        sliders[element.id] = { x = xSlider, y = ySlider }
 
         local reset = vgui.Create("DButton", row)
         reset:SetText("Reset")
@@ -665,6 +667,10 @@ local function BuildHUDLayout(parent)
     resetAll:SetFont("DermaDefaultBold")
     resetAll.DoClick = function()
         layout.Reset()
+        for _, controls in pairs(sliders) do
+            if IsValid(controls.x) then controls.x:SetValue(0) end
+            if IsValid(controls.y) then controls.y:SetValue(0) end
+        end
     end
 end
 
