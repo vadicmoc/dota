@@ -24,7 +24,8 @@ local MARKER = {
     WARD = 10,
     NEUTRAL_CAMP = 11,
     TREE = 12,
-    ROCK = 13
+    ROCK = 13,
+    WATCHER = 15
 }
 
 local STATIC_CLASSES = {
@@ -371,6 +372,21 @@ local function CollectDynamicMarkers()
         }
     end
 
+    -- Watchers are visible to both teams: friendly ownership is green on
+    -- the minimap, while enemy and neutral watchers remain gray.
+    for _, watcher in ipairs(ents.FindByClass("thaum_observer")) do
+        if not IsValid(watcher) then continue end
+
+        result[#result + 1] = {
+            type = MARKER.WATCHER,
+            team = GetEntityTeam(watcher),
+            pos = watcher:GetPos(),
+            angle = 0,
+            entityIndex = watcher:EntIndex(),
+            name = "Watcher"
+        }
+    end
+
     return result
 end
 
@@ -409,6 +425,9 @@ local function SendMapToPlayer(ply, dynamicMarkers)
             if not IsValid(other) then continue end
             if other ~= ply and not other:Alive() then continue end
 
+            markers[#markers + 1] = marker
+        elseif marker.type == MARKER.WATCHER then
+            -- Unlike ordinary wards, watchers are visible to both teams.
             markers[#markers + 1] = marker
         elseif marker.team == ownTeam then
             -- Allied lane creeps and allied wards only.
