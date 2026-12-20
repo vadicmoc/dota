@@ -316,6 +316,7 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
         end
 
         if hovered and hovered.name and hovered.name ~= "" then
+            surface.SetFont("DermaDefaultBold")
             local tw, th = surface.GetTextSize(hovered.name)
             local boxW = math.max(110, tw + 18)
             local boxX = math.Clamp(mx + 14, 4, ScrW() - boxW - 4)
@@ -454,6 +455,15 @@ end)
 
 hook.Add("ShutDown", "BookDota_MinimapTeleportCleanup", function()
     if teleportSelectionActive then
+        teleportSelectionActive = false
+        gui.EnableScreenClicker(false)
+    end
+end)
+
+hook.Add("Think", "BookDota_MinimapTeleportStateGuard", function()
+    if not teleportSelectionActive then return end
+    local ply = LocalPlayer()
+    if not IsValid(ply) or not ply:Alive() or ply:GetNWBool("InLobby", false) then
         teleportSelectionActive = false
         gui.EnableScreenClicker(false)
     end
