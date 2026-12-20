@@ -2391,12 +2391,7 @@ end)
         spawnNode._spawnedEnts = spawnNode._spawnedEnts or {}
         spawnNode._spawnedEnts[#spawnNode._spawnedEnts + 1] = ent
 
-        print(string.format(
-            "[Dota] Catapult spawned: lane=%s team=%d from node=%s (class=%s) at %s",
-            lane, team, tostring(spawnNode:EntIndex()),
-            spawnNode.GetSpawnClass and spawnNode:GetSpawnClass() or "?",
-            tostring(pos)
-        ))
+
     end
 end
 hook.Add("InitPostEntity", "BookDota_SpawnMapEntities", function()
