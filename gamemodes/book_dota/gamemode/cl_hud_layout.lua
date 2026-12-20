@@ -148,6 +148,10 @@ function HUDLayout.SavePreset(name)
     name = string.Trim(tostring(name or ""))
     name = string.sub(name, 1, 32)
     if name == "" then return false, "Enter a preset name." end
+    local lowerName = string.lower(name)
+    if lowerName == "default" or lowerName == "dota 2" then
+        return false, "This name is reserved for a built-in preset."
+    end
 
     local presets = ReadSavedPresets()
     presets[name] = HUDLayout.GetOffsets()
