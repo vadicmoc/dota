@@ -16,7 +16,8 @@ local MARKER = {
     ROSHAN = 7,
     PLAYER = 8,
     CREEP = 9,
-    WARD = 10
+    WARD = 10,
+    NEUTRAL_CAMP = 11
 }
 
 local mapBounds = nil
@@ -59,7 +60,11 @@ local COLOR = {
     blue = Color(65, 185, 255, 255),
     orange = Color(255, 155, 55, 255),
     roshan = Color(255, 45, 45, 255),
-    text = Color(220, 235, 225, 230)
+    text = Color(220, 235, 225, 230),
+    neutralCamp = Color(255, 155, 55, 255),
+    neutralVisited = Color(135, 145, 145, 255),
+    hudAccent = Color(80, 190, 145, 220),
+    hudEdge = Color(40, 65, 55, 255)
 }
 
 local function GetTeamColor(team, ownTeam)
@@ -103,6 +108,23 @@ local function DrawTriangle(x, y, angle, size, color)
         { x = backX + rx * half, y = backY + ry * half },
         { x = backX - rx * half, y = backY - ry * half }
     })
+end
+
+local function DrawHollowTriangle(x, y, angle, size, color)
+    local rad = math.rad(-angle)
+    local fx, fy = math.cos(rad), math.sin(rad)
+    local rx, ry = -fy, fx
+
+    local tipX, tipY = x + fx * size, y + fy * size
+    local backX, backY = x - fx * size * 0.72, y - fy * size * 0.72
+    local half = size * 0.72
+    local leftX, leftY = backX + rx * half, backY + ry * half
+    local rightX, rightY = backX - rx * half, backY - ry * half
+
+    surface.SetDrawColor(color)
+    surface.DrawLine(tipX, tipY, leftX, leftY)
+    surface.DrawLine(leftX, leftY, rightX, rightY)
+    surface.DrawLine(rightX, rightY, tipX, tipY)
 end
 
 local function DrawPlayerArrow(x, y, angle, size, color)
@@ -163,6 +185,9 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
         DrawFilledDot(x, y, 2, COLOR.ally)
     elseif marker.type == MARKER.WARD then
         DrawWardEye(x, y, COLOR.allyBright)
+    elseif marker.type == MARKER.NEUTRAL_CAMP then
+        local campColor = marker.isSelf and COLOR.neutralVisited or COLOR.neutralCamp
+        DrawHollowTriangle(x, y, 90, 6.5, campColor)
     end
 end
 
@@ -175,15 +200,16 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
     if ply:GetNWBool("InLobby", false) then return end
     if not mapBounds then return end
 
-    local size = 220
-    local x = 22
-    local y = ScrH() - size - 22
+    local size = 280
+    local x = 24
+    local y = ScrH() - size - 24
 
-    draw.RoundedBox(5, x - 4, y - 4, size + 8, size + 8, Color(0, 0, 0, 180))
-    draw.RoundedBox(4, x - 2, y - 2, size + 4, size + 4, COLOR.border)
-    draw.RoundedBox(3, x, y, size, size, COLOR.background)
+    -- Compact, framed HUD panel without a title or text.
+    draw.RoundedBox(6, x - 5, y - 5, size + 10, size + 10, Color(0, 0, 0, 205))
+    draw.RoundedBox(5, x - 2, y - 2, size + 4, size + 4, COLOR.hudEdge)
+    draw.RoundedBox(4, x, y, size, size, COLOR.background)
 
-    local inset = 9
+    local inset = 8
     local innerX, innerY = x + inset, y + inset
     local innerW, innerH = size - inset * 2, size - inset * 2
 
@@ -212,7 +238,18 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
         DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, mapBounds)
     end
 
+    -- HUD-style edge accents and clean perimeter; no map label.
     surface.SetDrawColor(COLOR.border)
     surface.DrawOutlinedRect(x, y, size, size, 1)
-    draw.SimpleText("TACTICAL MAP", "DermaDefaultBold", x + 7, y + 5, COLOR.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+
+    surface.SetDrawColor(COLOR.hudAccent)
+    local corner = 13
+    surface.DrawLine(x + 2, y + corner, x + 2, y + 2)
+    surface.DrawLine(x + 2, y + 2, x + corner, y + 2)
+    surface.DrawLine(x + size - corner, y + 2, x + size - 2, y + 2)
+    surface.DrawLine(x + size - 2, y + 2, x + size - 2, y + corner)
+    surface.DrawLine(x + 2, y + size - corner, x + 2, y + size - 2)
+    surface.DrawLine(x + 2, y + size - 2, x + corner, y + size - 2)
+    surface.DrawLine(x + size - corner, y + size - 2, x + size - 2, y + size - 2)
+    surface.DrawLine(x + size - 2, y + size - 2, x + size - 2, y + size - corner)
 end)
