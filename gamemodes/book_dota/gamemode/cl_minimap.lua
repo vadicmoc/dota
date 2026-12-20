@@ -177,7 +177,7 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
         if marker.isSelf then
             DrawPlayerArrow(x, y, marker.angle, 7.5, COLOR.allyBright)
         elseif marker.team == ownTeam then
-            DrawPlayerArrow(x, y, marker.angle, 4.8, COLOR.ally)
+            DrawPlayerArrow(x, y, marker.angle, 4.8, teamColor)
         else
             DrawPlayerArrow(x, y, marker.angle, 5.5, COLOR.enemy)
         end
