@@ -405,6 +405,12 @@ local function GetMarkerAtCursor(mx, my)
 
     local best, bestDist = nil, 14 * 14
     for _, marker in ipairs(mapMarkers) do
+        local selectable = marker.team == g.ownTeam
+            and marker.entityIndex and marker.entityIndex > 0
+            and ((marker.type == MARKER.CREEP and teleportSelectionTier >= 1)
+                or (marker.type == MARKER.PLAYER and teleportSelectionTier >= 2 and not marker.isSelf))
+        if not selectable then continue end
+
         local wx = (marker.pos.x - g.bounds.minX) / math.max(g.bounds.maxX - g.bounds.minX, 1)
         local wy = (marker.pos.y - g.bounds.minY) / math.max(g.bounds.maxY - g.bounds.minY, 1)
         local px = g.mapX + wx * g.mapW
