@@ -825,8 +825,8 @@ local function BuildMinimapSettings(parent)
     end
 
     AddMinimapSlider("Map Size", "bookdota_minimap_size", 160, 480, 0, " px")
-    AddMinimapSlider("Background Opacity", "bookdota_minimap_background_alpha", 0, 255, 0, "%")
-    AddMinimapSlider("Marker Opacity", "bookdota_minimap_marker_alpha", 0, 255, 0, "%")
+    AddMinimapSlider("Background Opacity (0–255)", "bookdota_minimap_background_alpha", 0, 255, 0, "")
+    AddMinimapSlider("Marker Opacity (0–255)", "bookdota_minimap_marker_alpha", 0, 255, 0, "")
 
     AddSeparator(parent)
     AddLine(parent, "Map Legend", "BookDota_Info_Head", THEME.title, 8)
