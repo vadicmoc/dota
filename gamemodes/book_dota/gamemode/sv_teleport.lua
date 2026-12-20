@@ -6,7 +6,6 @@ util.AddNetworkString("BookDota_Teleport_Fountain")
 
 local TELEPORT_CAST_TIME = 3
 local TELEPORT_COOLDOWN = 60
-local TELEPORT_CANCEL_MIN = 0.25
 local TELEPORT_REQUEST_DEBOUNCE = 0.12
 
 local TELEPORT = {}
@@ -435,6 +434,18 @@ hook.Add("PlayerSwitchWeapon", "BookDota_Teleport_BlockSwitch", function(ply)
 end)
 
 function BOOK_DOTA:StartTeleportTo(ply, targetEnt)
-    if not IsValid(targetEnt) then return false end
+    if not IsValid(ply) or not IsValid(targetEnt) then return false end
+    if not CanTeleport(ply) then return false end
+
+    local class = targetEnt:GetClass()
+    if class ~= "thaum_tower" and class ~= "thaum_fountain"
+        and class ~= "thaum_avanpost" then
+        return false
+    end
+
+    if not targetEnt.GetTeamId or targetEnt:GetTeamId() ~= ply:Team() then
+        return false
+    end
+
     return StartTeleportCast(ply, "building", targetEnt)
 end
