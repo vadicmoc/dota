@@ -208,10 +208,18 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
         local campColor = marker.isSelf and COLOR.neutralVisited or COLOR.neutralCamp
         DrawHollowTriangle(x, y, 90, 3.8, MarkerColor(campColor, markerAlpha))
     elseif marker.type == MARKER.TREE then
-        surface.SetDrawColor(26, 44, 47, math.floor(255 * markerAlpha))
-        surface.DrawLine(x, y - 3, x, y + 3)
+        -- Light muted green: the previous #1a2c2f was almost identical
+        -- to the minimap background and made nature markers disappear.
+        local natureAlpha = math.floor(235 * markerAlpha)
+        surface.SetDrawColor(12, 24, 25, math.floor(255 * markerAlpha))
+        surface.DrawLine(x - 1, y - 4, x - 1, y + 4)
+        surface.SetDrawColor(145, 180, 155, natureAlpha)
+        surface.DrawLine(x, y - 4, x, y + 4)
     elseif marker.type == MARKER.ROCK then
-        surface.SetDrawColor(26, 44, 47, math.floor(255 * markerAlpha))
+        local natureAlpha = math.floor(235 * markerAlpha)
+        surface.SetDrawColor(12, 24, 25, math.floor(255 * markerAlpha))
+        surface.DrawRect(x - 3, y - 3, 6, 6)
+        surface.SetDrawColor(155, 170, 165, natureAlpha)
         surface.DrawRect(x - 2, y - 2, 4, 4)
     end
 end
