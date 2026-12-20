@@ -24,6 +24,9 @@ local MARKER = {
 
 local mapBounds = nil
 local mapMarkers = {}
+local lastMapGeometry = nil
+local teleportSelectionActive = false
+local teleportSelectionTier = 0
 
 CreateClientConVar("bookdota_minimap_size", "280", true, false)
 CreateClientConVar("bookdota_minimap_background_alpha", "242", true, false)
@@ -50,7 +53,9 @@ net.Receive(NET_NAME, function()
             team = net.ReadUInt(2),
             pos = net.ReadVector(),
             angle = net.ReadFloat(),
-            isSelf = net.ReadBool()
+            isSelf = net.ReadBool(),
+            entityIndex = net.ReadUInt(16),
+            name = net.ReadString()
         }
     end
 
@@ -263,10 +268,64 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
         surface.DrawLine(mapX, gy, mapX + mapW, gy)
     end
 
+    lastMapGeometry = {
+        x = x, y = y, size = size,
+        mapX = mapX, mapY = mapY, mapW = mapW, mapH = mapH,
+        bounds = mapBounds, ownTeam = ownTeam
+    }
+
     -- Static structures and moving units are already ordered by the server;
     -- players are sent after structures so their arrows stay visible.
     for _, marker in ipairs(mapMarkers) do
         DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, mapBounds)
+    end
+
+    if teleportSelectionActive then
+        surface.SetDrawColor(100, 190, 255, 255)
+        surface.DrawOutlinedRect(x - 2, y - 2, size + 4, size + 4, 2)
+        draw.SimpleTextOutlined(
+            "SELECT TELEPORT DESTINATION",
+            "DermaDefaultBold",
+            x + size / 2, y - 20,
+            Color(190, 225, 255),
+            TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER,
+            1, Color(0, 0, 0, 240)
+        )
+        draw.SimpleTextOutlined(
+            "LMB: Select   |   RMB: Cancel",
+            "DermaDefault",
+            x + size / 2, y + size + 17,
+            Color(210, 220, 230),
+            TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER,
+            1, Color(0, 0, 0, 240)
+        )
+
+        local mx, my = input.GetCursorPos()
+        local hovered = nil
+        local bestDist = 14 * 14
+        for _, marker in ipairs(mapMarkers) do
+            local wx = (marker.pos.x - mapBounds.minX) / math.max(mapBounds.maxX - mapBounds.minX, 1)
+            local wy = (marker.pos.y - mapBounds.minY) / math.max(mapBounds.maxY - mapBounds.minY, 1)
+            local px = mapX + wx * mapW
+            local py = mapY + (1 - wy) * mapH
+            local dist = (px - mx) * (px - mx) + (py - my) * (py - my)
+            if dist < bestDist then
+                bestDist = dist
+                hovered = marker
+            end
+        end
+
+        if hovered and hovered.name and hovered.name ~= "" then
+            local tw, th = surface.GetTextSize(hovered.name)
+            local boxW = math.max(110, tw + 18)
+            local boxX = math.Clamp(mx + 14, 4, ScrW() - boxW - 4)
+            local boxY = math.Clamp(my + 14, 4, ScrH() - 34)
+            draw.RoundedBox(3, boxX, boxY, boxW, 26, Color(8, 12, 18, 240))
+            surface.SetDrawColor(95, 125, 155, 255)
+            surface.DrawOutlinedRect(boxX, boxY, boxW, 26, 1)
+            draw.SimpleText(hovered.name, "DermaDefaultBold", boxX + 9, boxY + 13,
+                Color(235, 240, 245), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        end
     end
 
     -- HUD-style edge accents and clean perimeter; no map label.
@@ -283,4 +342,119 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
     surface.DrawLine(x + 2, y + size - 2, x + corner, y + size - 2)
     surface.DrawLine(x + size - corner, y + size - 2, x + size - 2, y + size - 2)
     surface.DrawLine(x + size - 2, y + size - 2, x + size - 2, y + size - corner)
+end)
+
+ 
+-- =========================================================
+-- INTERACTIVE TELEPORT SELECTION ON THE MINIMAP
+-- =========================================================
+local function GetTravelTier()
+    local equipped = BOOK_DOTA and BOOK_DOTA.EquipData and BOOK_DOTA.EquipData.equipped or {}
+    local tier = 0
+    for _, classname in pairs(equipped) do
+        if classname == "boots_of_travel_2" then
+            tier = 2
+        elseif classname == "boots_of_travel" then
+            tier = math.max(tier, 1)
+        end
+    end
+    return tier
+end
+
+function BOOK_DOTA.BeginTeleportSelection()
+    local status = BOOK_DOTA.TeleportStatus
+    if status and status.state == "cooldown" then
+        chat.AddText(Color(230, 100, 100), "[Dota] Teleport is on cooldown.")
+        surface.PlaySound("dota/ui_deny_cooldown.ogg")
+        return false
+    end
+
+    teleportSelectionTier = GetTravelTier()
+    teleportSelectionActive = true
+    gui.EnableScreenClicker(true)
+    surface.PlaySound("dota/Ui_buttonrollover.ogg")
+    return true
+end
+
+function BOOK_DOTA.CancelTeleportSelection()
+    if not teleportSelectionActive then return end
+    teleportSelectionActive = false
+    gui.EnableScreenClicker(false)
+    surface.PlaySound("dota/Ui_buttonclickrelease.ogg")
+end
+
+local function GetMarkerAtCursor(mx, my)
+    local g = lastMapGeometry
+    if not g or not g.bounds then return nil end
+
+    local best, bestDist = nil, 14 * 14
+    for _, marker in ipairs(mapMarkers) do
+        local wx = (marker.pos.x - g.bounds.minX) / math.max(g.bounds.maxX - g.bounds.minX, 1)
+        local wy = (marker.pos.y - g.bounds.minY) / math.max(g.bounds.maxY - g.bounds.minY, 1)
+        local px = g.mapX + wx * g.mapW
+        local py = g.mapY + (1 - wy) * g.mapH
+        local dist = (px - mx) * (px - mx) + (py - my) * (py - my)
+        if dist < bestDist then
+            best, bestDist = marker, dist
+        end
+    end
+    return best
+end
+
+hook.Add("GUIMousePressed", "BookDota_MinimapTeleportMouse", function(mouseCode)
+    if not teleportSelectionActive then return end
+
+    if mouseCode == MOUSE_RIGHT then
+        BOOK_DOTA.CancelTeleportSelection()
+        return true
+    end
+
+    if mouseCode ~= MOUSE_LEFT then return end
+
+    local g = lastMapGeometry
+    if not g or not g.bounds then return true end
+
+    local mx, my = input.GetCursorPos()
+    if mx < g.mapX or mx > g.mapX + g.mapW
+        or my < g.mapY or my > g.mapY + g.mapH then
+        return true
+    end
+
+    local marker = GetMarkerAtCursor(mx, my)
+    local targetMode, targetIndex = 0, 0
+
+    if marker and marker.team == g.ownTeam and marker.entityIndex and marker.entityIndex > 0 then
+        if marker.type == MARKER.CREEP and teleportSelectionTier >= 1 then
+            targetMode = 1
+            targetIndex = marker.entityIndex
+        elseif marker.type == MARKER.PLAYER and teleportSelectionTier >= 2 and not marker.isSelf then
+            targetMode = 2
+            targetIndex = marker.entityIndex
+        end
+    end
+
+    net.Start("BookDota_Teleport_Select")
+        net.WriteUInt(targetMode, 2)
+        if targetMode == 0 then
+            local wx = (mx - g.mapX) / math.max(g.mapW, 1)
+            local wy = 1 - (my - g.mapY) / math.max(g.mapH, 1)
+            local worldX = Lerp(wx, g.bounds.minX, g.bounds.maxX)
+            local worldY = Lerp(wy, g.bounds.minY, g.bounds.maxY)
+            net.WriteVector(Vector(worldX, worldY, 0))
+        else
+            net.WriteUInt(targetIndex, 16)
+        end
+    net.SendToServer()
+
+    teleportSelectionActive = false
+    gui.EnableScreenClicker(false)
+    surface.PlaySound("dota/Ui_buttonclick.ogg")
+    return true
+end)
+
+hook.Add("ShutDown", "BookDota_MinimapTeleportCleanup", function()
+    if teleportSelectionActive then
+        teleportSelectionActive = false
+        gui.EnableScreenClicker(false)
+    end
 end)
