@@ -332,6 +332,8 @@ self:SetHealth(self:Health() - dmg)
     -- USE (нажатие E) — открыть GUI телепорта к союзной постройке
     -- =========================================================
     function ENT:Use(activator, caller)
+        -- Temporarily disabled: building interaction is now handled by the minimap teleport selector.
+        return
         if not IsValid(activator) or not activator:IsPlayer() then return end
         if activator:GetNWBool("InLobby", false) then return end
         if not activator:Alive() then return end
