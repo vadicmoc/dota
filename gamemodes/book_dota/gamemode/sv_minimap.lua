@@ -216,38 +216,49 @@ end
 
 local function BuildNatureMarkers()
     local result = {}
-    -- Entity-backed map props only; Source BSP static props may not be exposed
-    -- as Lua entities and therefore cannot be enumerated here.
+
+    -- Most map foliage/rocks are prop_* entities, but maps and addons use
+    -- several different prop classes. Do not rely on a short hard-coded list.
+    -- BSP baked static props are not exposed as Lua entities by GMod.
+    local treeTokens = {
+        "tree", "foliage", "bush", "shrub", "vegetation", "plant"
+    }
+    local rockTokens = {
+        "rock", "boulder", "stone", "cliff", "pebble"
+    }
+
+    local function HasAnyToken(model, tokens)
+        for _, token in ipairs(tokens) do
+            if string.find(model, token, 1, true) then
+                return true
+            end
+        end
+        return false
+    end
+
     for _, ent in ipairs(ents.GetAll()) do
         if not IsValid(ent) or ent:IsPlayer() then continue end
-        local class = ent:GetClass()
-        if class ~= "prop_static" and class ~= "prop_dynamic" and class ~= "prop_physics"
-            and class ~= "prop_physics_multiplayer" and class ~= "prop_dynamic_override" then
-            continue
-        end
+
+        local class = ent:GetClass() or ""
+        if string.sub(class, 1, 5) ~= "prop_" then continue end
 
         local model = string.lower(ent:GetModel() or "")
         if model == "" then continue end
 
-        local isTree = string.find(model, "tree", 1, true)
-            or string.find(model, "foliage", 1, true)
-            or string.find(model, "bush", 1, true)
-        local isRock = string.find(model, "rock", 1, true)
-            or string.find(model, "boulder", 1, true)
-            or string.find(model, "stone", 1, true)
+        local isTree = HasAnyToken(model, treeTokens)
+        local isRock = not isTree and HasAnyToken(model, rockTokens)
+        if not isTree and not isRock then continue end
 
-        local markerType = isTree and MARKER.TREE or (isRock and MARKER.ROCK or nil)
-        if markerType then
-            result[#result + 1] = {
-                type = markerType,
-                team = 0,
-                pos = ent:GetPos(),
-                angle = 0,
-                entityIndex = ent:EntIndex(),
-                name = isTree and "Tree" or "Rock"
-            }
-        end
+        result[#result + 1] = {
+            type = isTree and MARKER.TREE or MARKER.ROCK,
+            team = 0,
+            pos = ent:GetPos(),
+            angle = 0,
+            entityIndex = ent:EntIndex(),
+            name = isTree and "Tree" or "Rock"
+        }
     end
+
     return result
 end
 
