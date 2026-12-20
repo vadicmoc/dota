@@ -419,8 +419,74 @@ function G.GetBonusesForPlayer(ply)
     return total
 end
 function G.GetCooldownReduction(ply)
-    local bonuses = G.GetBonusesForPlayer(ply)
-    return bonuses.cooldownReduction or 0
+    if not IsValid(ply) then return 0 end
+
+    local data = EnsureData(ply)
+    if not data then return 0 end
+
+    -- Для перезарядки активного слота нужны только Amber.
+    -- Не строим полные gem records и не сортируем весь список SWEP.
+    EnsureEquipmentIDs(ply)
+
+    local cooldownRemaining = 1
+    local cooldownValues = G.SpecialValues
+        and G.SpecialValues.orange
+        and G.SpecialValues.orange.cooldown
+
+    if not cooldownValues then return 0 end
+
+    local function AddAmberFromItem(itemID)
+        if not itemID then return end
+        local itemData = data.items[itemID]
+        if not istable(itemData) then return end
+
+        local gems = itemData.gems
+        if not istable(gems) then return end
+
+        local scale = (itemData.copycat == true
+            or (tonumber(itemData.copycatCount) or 0) > 0) and 1.3 or 1
+
+        for _, gem in pairs(gems) do
+            if not istable(gem) or gem.color ~= "orange" then continue end
+
+            local rarity = G.Rarities[gem.rarity] and gem.rarity or "common"
+            local reduction = (cooldownValues[rarity] or 0) * scale / 100
+            cooldownRemaining = cooldownRemaining * (1 - reduction)
+        end
+    end
+
+    -- Самоцветы надетой экипировки активны; инвентарь не учитываем.
+    local equippedMap = data.equipmentMap and data.equipmentMap.equipped or {}
+    for slot in pairs(ply.Equipped or {}) do
+        local entry = equippedMap[slot]
+        if istable(entry) then
+            AddAmberFromItem(entry.id)
+        end
+    end
+
+    -- Для оружия достаточно количества экземпляров каждого класса:
+    -- порядок внутри одного класса не влияет на суммарный бонус,
+    -- а каждый ordinal сохраняет собственный набор сокетов.
+    local weaponCounts = {}
+    for _, wep in ipairs(ply:GetWeapons()) do
+        if not IsValid(wep) then continue end
+
+        local classname = wep:GetClass()
+        if not weapons.GetStored(classname) then continue end
+
+        weaponCounts[classname] = (weaponCounts[classname] or 0) + 1
+    end
+
+    for classname, count in pairs(weaponCounts) do
+        local classMap = data.weaponMap[classname]
+        if not istable(classMap) then continue end
+
+        for ordinal = 1, count do
+            AddAmberFromItem(classMap[tostring(ordinal)])
+        end
+    end
+
+    return math.Clamp(1 - cooldownRemaining, 0, 0.75)
 end
 
 local function FindItemRecord(ply, itemID)
