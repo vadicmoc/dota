@@ -438,19 +438,17 @@ hook.Add("HUDPaint", "BookDota_CustomHUD", function()
     -- BLOOD ARMOR: value is provided by the Book addon through NWFloat.
     local bloodArmor = math.max(0, ply:GetNWFloat("BloodArmor", 0))
     local maxBloodArmor = BLOOD_ARMOR_MAX or 100
-    if bloodArmor > 0 then
-        local bloodFrac = math.Clamp(bloodArmor / math.max(maxBloodArmor, 1), 0, 1)
-        DrawBarFrame(THEME, bloodArmorX, bloodArmorY, BAR_W, BAR_H)
-        DrawBarFill(bloodArmorX, bloodArmorY, BAR_W, BAR_H, bloodFrac,
-            Color(115, 15, 35, 245),
-            Color(230, 55, 85, 190),
-            Color(55, 0, 15, 180)
-        )
-        DrawBarCorners(THEME, bloodArmorX, bloodArmorY, BAR_W, BAR_H)
-        DrawBarLabel(Color(235, 80, 110, 255), "BLOOD ARMOR", bloodArmorX, bloodArmorY)
-        DrawBarValue(THEME, bloodArmorX, bloodArmorY, BAR_W, BAR_H,
-            math.ceil(bloodArmor) .. " / " .. maxBloodArmor)
-    end
+    local bloodFrac = math.Clamp(bloodArmor / math.max(maxBloodArmor, 1), 0, 1)
+    DrawBarFrame(THEME, bloodArmorX, bloodArmorY, BAR_W, BAR_H)
+    DrawBarFill(bloodArmorX, bloodArmorY, BAR_W, BAR_H, bloodFrac,
+        Color(115, 15, 35, 245),
+        Color(230, 55, 85, 190),
+        Color(55, 0, 15, 180)
+    )
+    DrawBarCorners(THEME, bloodArmorX, bloodArmorY, BAR_W, BAR_H)
+    DrawBarLabel(Color(235, 80, 110, 255), "BLOOD ARMOR", bloodArmorX, bloodArmorY)
+    DrawBarValue(THEME, bloodArmorX, bloodArmorY, BAR_W, BAR_H,
+        math.ceil(bloodArmor) .. " / " .. maxBloodArmor)
 
     -- =========================================================
     -- РАМКА ПОРТРЕТА (поверх VGUI)
