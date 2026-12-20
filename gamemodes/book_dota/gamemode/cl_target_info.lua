@@ -546,7 +546,7 @@ hook.Add("HUDPaint", "BookDota_TargetInfoHUD", function()
     local cx = ScrW() / 2
     local panelW = 220
     local panelH = 48
-    local panelX, panelY = cx - panelW / 2, 80
+    local panelX, panelY = cx - panelW / 2, 105
     if BOOK_DOTA.HUDLayout and BOOK_DOTA.HUDLayout.GetPosition then
         panelX, panelY = BOOK_DOTA.HUDLayout.GetPosition("target", panelX, panelY)
     end
