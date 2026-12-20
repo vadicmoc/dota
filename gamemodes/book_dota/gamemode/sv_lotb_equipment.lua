@@ -2682,6 +2682,17 @@ end
     if ply._HasteUntil and now < ply._HasteUntil then
         totalPct = totalPct + 50
     end
+
+    -- SPEED PAD: временный процентный бонус.
+    -- Пад регистрирует его здесь, а не меняет WalkSpeed/RunSpeed напрямую,
+    -- поэтому общий тикер больше не сбрасывает усиление.
+    if ply._SpeedPadUntil and now < ply._SpeedPadUntil then
+        totalPct = totalPct + (tonumber(ply._SpeedPadBonusPercent) or 0)
+    elseif ply._SpeedPadUntil then
+        ply._SpeedPadUntil = nil
+        ply._SpeedPadBonusPercent = nil
+    end
+
     local mult = 1 + totalPct / 100
     local moveSpeed = baseMoveSpeed * mult
 
