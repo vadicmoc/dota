@@ -98,7 +98,7 @@ end
 local function DrawSquareMarker(x, y, radius, color)
     surface.SetDrawColor(color)
     surface.DrawRect(x - radius, y - radius, radius * 2, radius * 2)
-    surface.SetDrawColor(15, 20, 18, 230)
+    surface.SetDrawColor(15, 20, 18, math.floor(color.a * 0.9))
     surface.DrawOutlinedRect(x - radius, y - radius, radius * 2, radius * 2, 1)
 end
 
@@ -139,8 +139,8 @@ end
 
 local function DrawPlayerArrow(x, y, angle, size, color)
     DrawTriangle(x, y, angle, size, color)
-    surface.SetDrawColor(10, 20, 14, 230)
-    surface.DrawCircle(x, y, 1.5, 10, 20, 14, 230)
+    surface.SetDrawColor(10, 20, 14, math.floor(color.a * 0.9))
+    surface.DrawCircle(x, y, 1.5, 10, 20, 14, math.floor(color.a * 0.9))
 end
 
 local function DrawWardEye(x, y, color)
@@ -168,9 +168,9 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
     local teamColor = MarkerColor(GetTeamColor(marker.team, ownTeam), markerAlpha)
 
     if marker.type == MARKER.FOUNTAIN then
-        DrawCircleMarker(x, y, 6, teamColor, Color(8, 15, 13, 255))
+        DrawCircleMarker(x, y, 6, teamColor, MarkerColor(Color(8, 15, 13, 255), markerAlpha))
     elseif marker.type == MARKER.TOWER then
-        DrawCircleMarker(x, y, 4, teamColor, Color(8, 15, 13, 255))
+        DrawCircleMarker(x, y, 4, teamColor, MarkerColor(Color(8, 15, 13, 255), markerAlpha))
     elseif marker.type == MARKER.OUTPOST then
         surface.SetDrawColor(teamColor)
         surface.DrawCircle(x, y, 4.5, teamColor.r, teamColor.g, teamColor.b, teamColor.a)
