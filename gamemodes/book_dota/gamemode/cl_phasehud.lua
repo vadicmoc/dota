@@ -420,25 +420,15 @@ hook.Add("HUDPaint", "BookDota_PhaseHUD", function()
 
     -- =====================================================
     -- ИНДИКАТОР ЦИКЛА ДНЯ/НОЧИ (только battle)
-    --   Если cl_target_info.lua сейчас нарисовал панель цели,
-    --   сдвигаемся ниже её, чтобы не перекрывать.
+    -- Всегда расположен строго под панелью раунда.
+    -- Target HUD не влияет на его координаты.
     -- =====================================================
     local cycleBottomY = panelY + panelH
-
-    -- ▼▼▼ NEW: учёт панели Target Info ▼▼▼
-    local targetDrawn   = BOOK_DOTA._TargetInfoDrawnAt
-        and (CurTime() - BOOK_DOTA._TargetInfoDrawnAt) < 0.1
-    local targetBottomY = BOOK_DOTA._TargetInfoBottomY
-    local baseY         = panelY + panelH
-    if targetDrawn and targetBottomY and targetBottomY > baseY then
-        baseY = targetBottomY + 4
-    end
-    -- ▲▲▲
 
     if phase == "battle" then
         local info = GetCycleInfo()
         if info then
-            local CYCLE_Y = baseY + 6
+            local CYCLE_Y = panelY + panelH + 6
             local cycleW  = 132
             local cycleH  = 22
             local cycleX  = cx - cycleW / 2
