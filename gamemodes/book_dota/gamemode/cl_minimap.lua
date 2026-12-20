@@ -371,6 +371,10 @@ function BOOK_DOTA.BeginTeleportSelection()
         surface.PlaySound("dota/ui_deny_cooldown.ogg")
         return false
     end
+    if status and status.state == "casting" then
+        chat.AddText(Color(230, 180, 100), "[Dota] Teleport is already in progress.")
+        return false
+    end
 
     teleportSelectionTier = GetTravelTier()
     teleportSelectionActive = true
