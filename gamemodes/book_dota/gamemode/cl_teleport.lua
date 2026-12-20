@@ -139,6 +139,13 @@ local HUD_GAP       = 16
 local HUD_PORTRAIT  = 96
 local HUD_BOTTOM    = 20
 
+local function GetHUDPosition(id, defaultX, defaultY)
+    if BOOK_DOTA.HUDLayout and BOOK_DOTA.HUDLayout.GetPosition then
+        return BOOK_DOTA.HUDLayout.GetPosition(id, defaultX, defaultY)
+    end
+    return defaultX, defaultY
+end
+
 hook.Add("HUDPaint", "BookDota_Teleport_HUD", function()
     local ply = LocalPlayer()
     if not IsValid(ply) then return end
@@ -166,8 +173,11 @@ hook.Add("HUDPaint", "BookDota_Teleport_HUD", function()
     local portraitX = HUD_X + HUD_BAR_W + HUD_GAP
     local portraitY = ScrH() - HUD_BOTTOM - HUD_PORTRAIT
 
-    local bx = portraitX + HUD_PORTRAIT + HUD_GAP
-    local by = portraitY + (HUD_PORTRAIT - BOX_SIZE) / 2
+    local bx, by = GetHUDPosition(
+        "teleport",
+        portraitX + HUD_PORTRAIT + HUD_GAP,
+        portraitY + (HUD_PORTRAIT - BOX_SIZE) / 2
+    )
 
     -- Тень + рамка
     draw.RoundedBox(4, bx - 3, by - 3, BOX_SIZE + 6, BOX_SIZE + 6, Color(0, 0, 0, 180))
@@ -328,8 +338,7 @@ local manaFrac = math.Clamp(mana / manaMax, 0, 1)
     local MANA_GAP = 15
 
     -- Позиция: слева от кнопки TP
-    local mx = bx - MANA_W - MANA_GAP
-    local my = by
+    local mx, my = GetHUDPosition("mana", bx - MANA_W - MANA_GAP, by)
 
     -- Цвета (светло-голубой)
     local manaBase = Color(60, 160, 255, 245)
