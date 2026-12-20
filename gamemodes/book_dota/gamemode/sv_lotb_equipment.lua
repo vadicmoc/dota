@@ -2689,43 +2689,11 @@ end
         moveSpeed = moveSpeed + 30
     end
 
-    -- =========================================================
-    -- ЭВРИСТИКА: Ищем внешний бафф скорости
-    -- =========================================================
-    -- Мы помним, какую скорость мы выставили в прошлый раз (ply._SpeedExpected).
-    -- Если текущая скорость игрока БОЛЬШЕ ожидаемой — значит, кто-то внешний
-    -- (руна, свэп, Wind Walk) добавил бонус. Запоминаем разницу в _SpeedExternal.
-    -- =========================================================
-    local expected = ply._SpeedExpected or { walk = 0, run = 0 }
-    local currentWalk = ply:GetWalkSpeed()
-    local currentRun  = ply:GetRunSpeed()
-    
+    -- External effects must update _SpeedExternal directly.
+    -- Do not infer changes from current engine speeds: that could erase
+    -- temporary slows and make WalkSpeed/RunSpeed diverge.
     ply._SpeedExternal = ply._SpeedExternal or { walk = 0, run = 0 }
     local ext = ply._SpeedExternal
-
-    -- Если скорость увеличилась сильнее, чем мы ожидали — это внешний бафф
-    -- (допуск 5 юнитов на погрешность)
-    if expected.walk > 0 then
-        if currentWalk > expected.walk + 5 then
-            local diff = currentWalk - expected.walk
-            ext.walk = ext.walk + diff
-        elseif currentWalk < expected.walk - 5 then
-            -- Если скорость упала — возможно, бафф закончился, 
-            -- уменьшаем внешний буфер (но не ниже 0)
-            local diff = expected.walk - currentWalk
-            ext.walk = math.max(0, ext.walk - diff)
-        end
-    end
-
-    if expected.run > 0 then
-        if currentRun > expected.run + 5 then
-            local diff = currentRun - expected.run
-            ext.run = ext.run + diff
-        elseif currentRun < expected.run - 5 then
-            local diff = expected.run - currentRun
-            ext.run = math.max(0, ext.run - diff)
-        end
-    end
 
     -- Legacy speed effects may have stored separate walk/run deltas.
     -- Collapse them into one shared delta so Shift can never change speed.
