@@ -788,6 +788,67 @@ local function BuildHUDLayout(parent)
     end
 end
 
+local function BuildMinimapSettings(parent)
+    AddLine(parent, "Minimap", "BookDota_Info_Head", THEME.title, 8)
+    AddLine(parent, "Customize the minimap display. Settings are saved locally.", "BookDota_Info_Small", THEME.dim, 10)
+
+    local function AddMinimapSlider(label, cvarName, minValue, maxValue, decimals, suffix)
+        local row = vgui.Create("DPanel", parent)
+        row:SetTall(54)
+        row:Dock(TOP)
+        row:DockMargin(0, 0, 0, 7)
+        local cv = GetConVar(cvarName)
+        local initial = cv and cv:GetFloat() or minValue
+        row.Paint = function(_, w, h)
+            draw.RoundedBox(4, 0, 0, w, h, THEME.panelAlt)
+            surface.SetDrawColor(THEME.frameOuter)
+            surface.DrawOutlinedRect(0, 0, w, h, 1)
+            local current = GetConVar(cvarName)
+            local value = current and current:GetFloat() or initial
+            local shown = decimals == 0 and tostring(math.floor(value + 0.5)) or tostring(math.Round(value, decimals))
+            draw.SimpleText(label .. ": " .. shown .. (suffix or ""), "BookDota_Info_Body", 12, 12, THEME.value, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        end
+
+        local slider = vgui.Create("DNumSlider", row)
+        slider:SetText("")
+        slider:SetMinMax(minValue, maxValue)
+        slider:SetDecimals(decimals)
+        slider:SetDark(true)
+        slider:SetValue(initial)
+        slider.OnValueChanged = function(_, value)
+            RunConsoleCommand(cvarName, tostring(math.Round(value, decimals)))
+        end
+        row.PerformLayout = function(_, w)
+            slider:SetPos(8, 24)
+            slider:SetSize(w - 16, 26)
+        end
+    end
+
+    AddMinimapSlider("Map Size", "bookdota_minimap_size", 160, 480, 0, " px")
+    AddMinimapSlider("Background Opacity", "bookdota_minimap_background_alpha", 0, 255, 0, "%")
+    AddMinimapSlider("Marker Opacity", "bookdota_minimap_marker_alpha", 0, 255, 0, "%")
+
+    AddSeparator(parent)
+    AddLine(parent, "Map Legend", "BookDota_Info_Head", THEME.title, 8)
+    AddLine(parent, "Your hero — bright green arrow", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Allied heroes — green arrows", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Enemy heroes — red arrows", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Allied buildings — green circles / rings", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Allied creeps — small green dots", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Allied wards — green eye", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Neutral camps — hollow orange triangles (gray after your visit)", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Trees — dark teal vertical strokes", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Rocks — dark teal squares", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Roshan — red triangle", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Portals — purple circles", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Healing altar — blue square", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Trade sanctum — orange square", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Outposts — team-colored rings; towers and fountains — team-colored dots", "BookDota_Info_Body", THEME.value, 3)
+
+    AddSeparator(parent)
+    AddLine(parent, "Background opacity changes only the map panel and grid. Marker opacity is controlled separately, so markers keep their brightness when you fade the background.", "BookDota_Info_Small", THEME.dim, 8)
+end
+
 local function BuildSettings(parent)
     AddLine(parent, "Settings", "BookDota_Info_Head", THEME.title, 10)
     AddLine(parent, "Client-side settings. Saved locally.", "BookDota_Info_Small", THEME.dim, 10)
@@ -977,6 +1038,7 @@ end
 local CATEGORIES = {
     { id = "settings",   name = "Settings",   build = BuildSettings   },  -- самый верх
     { id = "hudlayout",  name = "HUD Layout", build = BuildHUDLayout },
+    { id = "minimap",    name = "Minimap",    build = BuildMinimapSettings },
     { id = "controls",   name = "Controls",   build = BuildControls   },  -- сразу под ним
     { id = "overview",   name = "Overview",   build = BuildOverview   },
     { id = "roles",      name = "Roles",      build = BuildRoles      },
