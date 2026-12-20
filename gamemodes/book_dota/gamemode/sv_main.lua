@@ -2091,15 +2091,6 @@ RawSpawnFromNode = function(node, forceSpawn)
         end
 
         ScheduleNext(node:GetRespawnTime())
-        print(string.format(
-            "[Dota] SpawnFromNode: node=%d class=%s created=%d requested=%d failed=%d phase=%s",
-            node:EntIndex(),
-            tostring(class),
-            spawnedCount,
-            count,
-            failedCount,
-            tostring(BOOK_DOTA.State and BOOK_DOTA.State.phase)
-        ))
         return spawnedCount, failedCount > 0 and (tostring(failedCount) .. " entity creation(s) failed") or nil
     end
 
