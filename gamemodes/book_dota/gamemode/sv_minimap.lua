@@ -247,22 +247,23 @@ local function BuildNatureMarkers()
         -- not prevent them from appearing on the minimap.
         local isTree = class == "book_dota_tree"
         local isRock = class == "book_dota_rock"
+        local isRockBorder = class == "book_dota_rock_border"
 
         -- Also support ordinary prop_* foliage/rock entities by model name.
-        if not isTree and not isRock and string.sub(class, 1, 5) == "prop_" and model ~= "" then
+        if not isTree and not isRock and not isRockBorder and string.sub(class, 1, 5) == "prop_" and model ~= "" then
             isTree = HasAnyToken(model, treeTokens)
             isRock = not isTree and HasAnyToken(model, rockTokens)
         end
 
-        if not isTree and not isRock then continue end
+        if not isTree and not isRock and not isRockBorder then continue end
 
         result[#result + 1] = {
-            type = isTree and MARKER.TREE or MARKER.ROCK,
+            type = isRockBorder and MARKER.ROCK_BORDER or (isTree and MARKER.TREE or MARKER.ROCK),
             team = 0,
             pos = ent:GetPos(),
             angle = 0,
             entityIndex = ent:EntIndex(),
-            name = isTree and "Tree" or "Rock"
+            name = isRockBorder and "Rock Border" or (isTree and "Tree" or "Rock")
         }
     end
 
