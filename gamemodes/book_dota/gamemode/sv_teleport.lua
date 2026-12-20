@@ -1,7 +1,6 @@
 BOOK_DOTA = BOOK_DOTA or {}
 
 util.AddNetworkString("BookDota_Teleport_Status")
-util.AddNetworkString("BookDota_Teleport_Request")
 util.AddNetworkString("BookDota_Teleport_Select")
 util.AddNetworkString("BookDota_Teleport_Fountain")
 
@@ -411,12 +410,6 @@ net.Receive("BookDota_Teleport_Select", function(_, ply)
 end)
 
 net.Receive("BookDota_Teleport_Fountain", function(_, ply)
-    if not IsValid(ply) then return end
-    StartTeleportCast(ply, "fountain")
-end)
-
--- Backwards compatibility for older client files still sending the old request.
-net.Receive("BookDota_Teleport_Request", function(_, ply)
     if not IsValid(ply) then return end
     StartTeleportCast(ply, "fountain")
 end)
