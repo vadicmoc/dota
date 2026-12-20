@@ -21,7 +21,8 @@ local MARKER = {
     ROSHAN = 7,
     PLAYER = 8,
     CREEP = 9,
-    WARD = 10
+    WARD = 10,
+    NEUTRAL_CAMP = 11
 }
 
 local STATIC_CLASSES = {
@@ -52,6 +53,15 @@ local CREEP_CLASSES = {
     "book_dota_creep_lane_ranged",
     "book_dota_creep_lane_catapult"
 }
+
+-- Neutral camps are map spawn nodes, not the creeps currently alive there.
+local NEUTRAL_CAMP_CLASSES = {
+    book_dota_creep_melee = true,
+    book_dota_creep_ranged = true
+}
+
+local NEUTRAL_VISIT_RADIUS = 500
+local neutralVisits = setmetatable({}, { __mode = "k" })
 
 local staticMarkers = {}
 local mapBounds = nil
@@ -154,17 +164,74 @@ local function BuildStaticMarkers()
     -- boss entity, so it remains visible while Roshan is dead/respawning.
     for _, node in ipairs(ents.FindByClass("ent_book_dota_ent_spawn")) do
         if not IsValid(node) or not node.GetSpawnClass then continue end
-        if node:GetSpawnClass() ~= "book_dota_creep_roshan" then continue end
 
-        result[#result + 1] = {
-            type = MARKER.ROSHAN,
-            team = 0,
-            pos = node:GetPos(),
-            angle = 0
-        }
+        local spawnClass = node:GetSpawnClass()
+
+        if spawnClass == "book_dota_creep_roshan" then
+            result[#result + 1] = {
+                type = MARKER.ROSHAN,
+                team = 0,
+                pos = node:GetPos(),
+                angle = 0
+            }
+        elseif NEUTRAL_CAMP_CLASSES[spawnClass] then
+            result[#result + 1] = {
+                type = MARKER.NEUTRAL_CAMP,
+                team = 0,
+                pos = node:GetPos(),
+                angle = 0,
+                campID = node:EntIndex()
+            }
+        end
     end
 
     return result
+end
+
+local function GetNeutralMinuteIndex()
+    local matchStart = GetGlobalFloat("bookdota_match_start", 0)
+    if matchStart <= 0 then return nil end
+
+    return math.floor(math.max(0, CurTime() - matchStart) / 60)
+end
+
+local function UpdateNeutralCampVisits()
+    local minuteIndex = GetNeutralMinuteIndex()
+    if minuteIndex == nil then return end
+
+    local camps = {}
+    for _, marker in ipairs(staticMarkers) do
+        if marker.type == MARKER.NEUTRAL_CAMP then
+            camps[#camps + 1] = marker
+        end
+    end
+    if #camps == 0 then return end
+
+    local visitRadiusSqr = NEUTRAL_VISIT_RADIUS * NEUTRAL_VISIT_RADIUS
+
+    for _, ply in ipairs(player.GetAll()) do
+        if not IsValid(ply) then continue end
+        local team = ply:Team()
+        if (team ~= 2 and team ~= 3) or ply:GetNWBool("InLobby", false) then continue end
+
+        local state = neutralVisits[ply]
+        if not state or state.minute ~= minuteIndex then
+            state = {
+                minute = minuteIndex,
+                camps = {}
+            }
+            neutralVisits[ply] = state
+        end
+
+        local playerPos = ply:GetPos()
+        for _, camp in ipairs(camps) do
+            local campID = camp.campID
+            if campID and not state.camps[campID]
+                and playerPos:DistToSqr(camp.pos) <= visitRadiusSqr then
+                state.camps[campID] = true
+            end
+        end
+    end
 end
 
 local function CollectDynamicMarkers()
@@ -228,8 +295,19 @@ local function SendMapToPlayer(ply, dynamicMarkers)
 
     local markers = {}
 
+    local visitState = neutralVisits[ply]
     for _, marker in ipairs(staticMarkers) do
-        markers[#markers + 1] = marker
+        if marker.type == MARKER.NEUTRAL_CAMP then
+            markers[#markers + 1] = {
+                type = marker.type,
+                team = marker.team,
+                pos = marker.pos,
+                angle = marker.angle,
+                visited = visitState and visitState.camps[marker.campID] == true
+            }
+        else
+            markers[#markers + 1] = marker
+        end
     end
 
     for _, marker in ipairs(dynamicMarkers) do
@@ -275,6 +353,8 @@ timer.Create("BookDota_Minimap_ServerSync", SEND_INTERVAL, 0, function()
     end
 
     if not mapBounds then return end
+
+    UpdateNeutralCampVisits()
 
     local dynamicMarkers = CollectDynamicMarkers()
     for _, ply in ipairs(player.GetAll()) do
