@@ -132,6 +132,7 @@ include("sv_spawn_presets.lua")
 
 if SERVER then
     resource.AddFile("materials/dota/moon.png")
+    resource.AddFile("sound/thisservesapurpose.mp3")
 
     -- =========================================================
     -- МУЗЫКА (Темы)
