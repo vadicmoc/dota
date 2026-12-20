@@ -2556,13 +2556,14 @@ timer.Create("Equip_HeartRegen", 1, 0, function()
             end
         end
         if hasAC then
-            for _, p in ipairs(player.GetAll()) do
-                if not IsValid(p) or p == ply or not p:Alive() then continue end
+            -- Пространственный поиск вместо полного перебора всех игроков
+            -- для каждой Assault Cuirass.
+            local auraPos = ply:GetPos()
+            for _, p in ipairs(ents.FindInSphere(auraPos, 600)) do
+                if not IsValid(p) or not p:IsPlayer() or p == ply or not p:Alive() then continue end
                 if p:Team() ~= ply:Team() then continue end
-                if p:GetPos():DistToSqr(ply:GetPos()) <= 600 * 600 then
-                    if p:Armor() < 20 then
-                        p:SetArmor(math.min(p:Armor() + 1, 20))
-                    end
+                if p:Armor() < 20 then
+                    p:SetArmor(math.min(p:Armor() + 1, 20))
                 end
             end
         end
