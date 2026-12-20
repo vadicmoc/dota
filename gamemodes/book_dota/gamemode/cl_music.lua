@@ -12,17 +12,26 @@ BookDotaMusic.darkMoonSound = BookDotaMusic.darkMoonSound or nil
 local DARK_MOON_TRACK = "thisservesapurpose.mp3"
 local DARK_MOON_BASE_VOLUME = 0.75
 
--- The gamemode always uses the 2D skybox. r_3dsky is clientside,
--- so enforce it independently on every client.
+-- The gamemode always uses the 2D skybox. r_3dsky is a client ConVar.
+-- Keep enforcing it because some client configs/addons may change it again.
 local function Disable3DSkybox()
     local skyCVar = GetConVar("r_3dsky")
-    if skyCVar and skyCVar:GetString() ~= "0" then
-        RunConsoleCommand("r_3dsky", "0")
+    if not skyCVar or skyCVar:GetString() == "0" then return end
+
+    RunConsoleCommand("r_3dsky", "0")
+
+    -- Fallback through the local player's console command queue.
+    local ply = LocalPlayer()
+    if IsValid(ply) then
+        ply:ConCommand("r_3dsky 0")
     end
 end
 
 Disable3DSkybox()
 hook.Add("InitPostEntity", "BookDota_Disable3DSkybox", Disable3DSkybox)
+
+-- Recheck periodically so late-loaded client configs/addons cannot restore 3D sky.
+timer.Create("BookDota_Disable3DSkybox_Enforce", 1, 0, Disable3DSkybox)
 
 -- Client music volume (0..1), persisted in data/.
 local VOLUME_CVAR = CreateClientConVar("bookdota_music_volume", "0.5", true, false,
