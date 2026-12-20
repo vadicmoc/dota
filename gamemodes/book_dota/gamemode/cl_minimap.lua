@@ -48,10 +48,10 @@ net.Receive(NET_NAME, function()
 end)
 
 local COLOR = {
-    background = Color(5, 12, 27, 242),
-    backgroundInner = Color(10, 23, 45, 248),
-    border = Color(55, 85, 125, 255),
-    grid = Color(65, 100, 145, 85),
+    background = Color(26, 44, 47, 242), -- #1a2c2f
+    backgroundInner = Color(47, 63, 68, 248), -- #2f3f44
+    border = Color(75, 96, 101, 255),
+    grid = Color(105, 127, 130, 75),
     ally = Color(0, 205, 75, 255),
     allyBright = Color(185, 255, 85, 255),
     enemy = Color(245, 70, 70, 255),
@@ -187,7 +187,7 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
         DrawWardEye(x, y, COLOR.allyBright)
     elseif marker.type == MARKER.NEUTRAL_CAMP then
         local campColor = marker.isSelf and COLOR.neutralVisited or COLOR.neutralCamp
-        DrawHollowTriangle(x, y, 90, 5.2, campColor)
+        DrawHollowTriangle(x, y, 90, 3.8, campColor)
     end
 end
 
