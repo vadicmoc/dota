@@ -112,7 +112,8 @@ local function StartTeleportCast(ply, targetMode, targetEnt, targetPos)
     if not tp then return false end
 
     local now = CurTime()
-    if now - (tp.lastRequestAt or 0) < TELEPORT_REQUEST_DEBOUNCE then return false end
+    if (tp.lastRequestAt or 0) > 0
+        and now - tp.lastRequestAt < TELEPORT_REQUEST_DEBOUNCE then return false end
     tp.lastRequestAt = now
 
     if tp.state == "cooldown" then
