@@ -147,20 +147,117 @@ hook.Add("Think", "BookDota_DistanceFog_Update", function()
     end
 end)
 
+-- =========================================================
+-- Dynamic sky replacement.
+-- Covers the map's original 2D sky texture, while the map's 3D
+-- skybox geometry is drawn afterward and remains visible.
+-- =========================================================
+
 local moonMaterial = Material("dota/moon.png", "smooth")
+local skyWhiteMaterial = Material("models/debug/debugwhite")
 
--- Draw the moon as a sky overlay while Dark Moon is enabled.
-hook.Add("HUDPaint", "BookDota_DarkMoon_Moon", function()
-    if not GetGlobalBool("BookDota_DarkMoon", false) then return end
-    if not moonMaterial or moonMaterial:IsError() then return end
+local function GetSkyPalette()
+    local presets = BOOK_DOTA.SKYPAINT
+    local consts = BOOK_DOTA.DAYNIGHT_CONSTS
+    if not presets or not consts then
+        return Vector(0.08, 0.12, 0.20), Vector(0.20, 0.35, 0.55)
+    end
 
-    local size = math.Clamp(math.min(ScrW(), ScrH()) * 0.12, 72, 150)
-    local x = ScrW() * 0.72 - size * 0.5
-    local y = ScrH() * 0.16 - size * 0.5
+    local dn = BOOK_DOTA.DayNight
+    local gameTime = dn and tonumber(dn.m_Time)
+    if gameTime == nil then gameTime = GetGlobalFloat("daynight_time", 0) end
+    gameTime = gameTime % 24
 
-    surface.SetMaterial(moonMaterial)
-    surface.SetDrawColor(255, 255, 255, 245)
-    surface.DrawTexturedRect(x, y, size, size)
+    local cur, nxt, frac = 0, 0, 0
+    local dawnMid = (consts.TIME_DAWN_START + consts.TIME_DAWN_END) * 0.5
+    local duskMid = (consts.TIME_DUSK_START + consts.TIME_DUSK_END) * 0.5
+    local ease = 0.3
+
+    if gameTime >= consts.TIME_DAWN_START and gameTime < dawnMid then
+        cur, nxt = 0, 1
+        frac = math.EaseInOut((gameTime - consts.TIME_DAWN_START) / (dawnMid - consts.TIME_DAWN_START), ease, ease)
+    elseif gameTime >= dawnMid and gameTime < consts.TIME_DAWN_END then
+        cur, nxt = 1, 2
+        frac = math.EaseInOut((gameTime - dawnMid) / (consts.TIME_DAWN_END - dawnMid), ease, ease)
+    elseif gameTime >= consts.TIME_DAWN_END and gameTime < consts.TIME_DUSK_START then
+        cur, nxt = 2, 2
+    elseif gameTime >= consts.TIME_DUSK_START and gameTime < duskMid then
+        cur, nxt = 2, 3
+        frac = math.EaseInOut((gameTime - consts.TIME_DUSK_START) / (duskMid - consts.TIME_DUSK_START), ease, ease)
+    elseif gameTime >= duskMid and gameTime < consts.TIME_DUSK_END then
+        cur, nxt = 3, 0
+        frac = math.EaseInOut((gameTime - duskMid) / (consts.TIME_DUSK_END - duskMid), ease, ease)
+    end
+
+    local a, b = presets[cur], presets[nxt]
+    if not a or not b then
+        return Vector(0.08, 0.12, 0.20), Vector(0.20, 0.35, 0.55)
+    end
+
+    return LerpVector(frac, a.BottomColor, b.BottomColor),
+        LerpVector(frac, a.TopColor, b.TopColor)
+end
+
+hook.Add("PostDraw2DSkyBox", "BookDota_DynamicSkyReplacement", function()
+    local darkMoon = GetGlobalBool("BookDota_DarkMoon", false)
+    local bottomColor, topColor
+
+    if darkMoon then
+        bottomColor = Vector(0, 0, 0)
+        topColor = Vector(0, 0, 0)
+    else
+        bottomColor, topColor = GetSkyPalette()
+    end
+
+    local eyeAngles = EyeAngles()
+    local forward = eyeAngles:Forward()
+    local right = eyeAngles:Right()
+    local up = eyeAngles:Up()
+    local skyDistance = 5000
+    local bandCount = 12
+    local bandHeight = 10000 / bandCount
+
+    cam.Start3D(Vector(0, 0, 0), eyeAngles)
+        render.OverrideDepthEnable(true, false)
+        render.SetMaterial(skyWhiteMaterial)
+
+        -- Draw horizontal color bands to create a smooth-looking sky gradient.
+        for i = 0, bandCount - 1 do
+            local t = i / math.max(bandCount - 1, 1)
+            local color = LerpVector(t, bottomColor, topColor)
+            local drawColor = Color(
+                math.Clamp(math.floor(color.x * 255 + 0.5), 0, 255),
+                math.Clamp(math.floor(color.y * 255 + 0.5), 0, 255),
+                math.Clamp(math.floor(color.z * 255 + 0.5), 0, 255),
+                255
+            )
+            local verticalOffset = -5000 + (i + 0.5) * bandHeight
+            render.DrawQuadEasy(
+                forward * skyDistance + up * verticalOffset,
+                -forward,
+                20000,
+                bandHeight + 2,
+                drawColor
+            )
+        end
+
+        -- The moon is part of the sky, not a HUD element.
+        if darkMoon and not moonMaterial:IsError() then
+            render.SetMaterial(moonMaterial)
+            local moonPosition = forward * (skyDistance - 5)
+                + up * 1450
+                + right * 1850
+            render.DrawQuadEasy(
+                moonPosition,
+                -forward,
+                620,
+                620,
+                Color(255, 255, 255, 255)
+            )
+        end
+
+        render.OverrideDepthEnable(false, false)
+    cam.End3D()
 end)
 
 hook.Add("ShutDown", "BookDota_DistanceFog_Restore", function()
