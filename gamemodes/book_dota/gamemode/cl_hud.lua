@@ -22,6 +22,13 @@ local BAR_GAP     = 32
 local X           = 20
 local BOTTOM_PAD  = 20
 
+local function GetHUDPosition(id, defaultX, defaultY)
+    if BOOK_DOTA.HUDLayout and BOOK_DOTA.HUDLayout.GetPosition then
+        return BOOK_DOTA.HUDLayout.GetPosition(id, defaultX, defaultY)
+    end
+    return defaultX, defaultY
+end
+
 -- =========================================================
 -- НЕЙТРАЛЬНАЯ ТЕМА
 -- =========================================================
@@ -178,8 +185,11 @@ local function UpdatePortrait(ply)
         portraitPanel.Entity:SetNoDraw(false)
     end
 
-    local x = X + BAR_W + PORTRAIT_GAP
-    local y = ScrH() - BOTTOM_PAD - PORTRAIT_SIZE + PORTRAIT_Y_OFFSET
+    local x, y = GetHUDPosition(
+        "portrait",
+        X + BAR_W + PORTRAIT_GAP,
+        ScrH() - BOTTOM_PAD - PORTRAIT_SIZE + PORTRAIT_Y_OFFSET
+    )
 
     portraitPanel:SetPos(x, y)
     portraitPanel:SetVisible(true)
@@ -359,7 +369,8 @@ hook.Add("HUDPaint", "BookDota_CustomHUD", function()
             draw.SimpleTextOutlined(
                 "RESPAWN IN " .. math.ceil(left) .. "s",
                 "BookDota_HUD_Value",
-                X, ScrH() - BOTTOM_PAD - 30,
+                select(1, GetHUDPosition("health", X, ScrH() - BOTTOM_PAD - BAR_H)),
+                select(2, GetHUDPosition("health", X, ScrH() - BOTTOM_PAD - BAR_H)) - 30,
                 THEME.deadText,
                 TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM,
                 1, Color(0, 0, 0, 255)
@@ -383,13 +394,16 @@ hook.Add("HUDPaint", "BookDota_CustomHUD", function()
     local armorFrac = math.Clamp(armor / maxArmor, 0, 1)
 
     -- =========================================================
-    -- РАСКЛАДКА
+    -- НЕЗАВИСИМЫЕ ПОЗИЦИИ ПОЛОС
     -- =========================================================
-    local yBottom = ScrH() - BOTTOM_PAD
-    local y = yBottom - BAR_H
+    local defaultHealthX = X
+    local defaultHealthY = ScrH() - BOTTOM_PAD - BAR_H
+    local healthX, healthY = GetHUDPosition("health", defaultHealthX, defaultHealthY)
+    local armorX, armorY = GetHUDPosition("armor", X, defaultHealthY - BAR_H - BAR_GAP)
+    local bloodArmorX, bloodArmorY = GetHUDPosition("bloodarmor", X, defaultHealthY - (BAR_H + BAR_GAP) * 2)
 
-    -- HP
-    DrawBarFrame(THEME, X, y, BAR_W, BAR_H)
+    -- HEALTH
+    DrawBarFrame(THEME, healthX, healthY, BAR_W, BAR_H)
 
     local hpBase = Color(40, 110, 40, 245)
     local hpTop  = Color(90, 200, 90, 180)
@@ -403,27 +417,39 @@ hook.Add("HUDPaint", "BookDota_CustomHUD", function()
         hpLabelCol = Color(220, 55, 55, 255)
     end
 
-    DrawBarFill(X, y, BAR_W, BAR_H, hpFrac, hpBase, hpTop, hpBot)
-    DrawBarCorners(THEME, X, y, BAR_W, BAR_H)
-    DrawBarLabel(hpLabelCol, "HEALTH", X, y)
-    DrawBarValue(THEME, X, y, BAR_W, BAR_H, math.ceil(hp) .. " / " .. maxHp)
-
-    y = y - BAR_H - BAR_GAP
+    DrawBarFill(healthX, healthY, BAR_W, BAR_H, hpFrac, hpBase, hpTop, hpBot)
+    DrawBarCorners(THEME, healthX, healthY, BAR_W, BAR_H)
+    DrawBarLabel(hpLabelCol, "HEALTH", healthX, healthY)
+    DrawBarValue(THEME, healthX, healthY, BAR_W, BAR_H, math.ceil(hp) .. " / " .. maxHp)
 
     -- ARMOR
     if maxArmor > 0 then
-        DrawBarFrame(THEME, X, y, BAR_W, BAR_H)
-
-        DrawBarFill(X, y, BAR_W, BAR_H, armorFrac,
+        DrawBarFrame(THEME, armorX, armorY, BAR_W, BAR_H)
+        DrawBarFill(armorX, armorY, BAR_W, BAR_H, armorFrac,
             Color(50, 70, 100, 245),
             Color(110, 160, 220, 180),
             Color(20, 30, 50, 170)
         )
-        DrawBarCorners(THEME, X, y, BAR_W, BAR_H)
-        DrawBarLabel(Color(110, 160, 220, 255), "ARMOR", X, y)
-        DrawBarValue(THEME, X, y, BAR_W, BAR_H, math.ceil(armor) .. " / " .. maxArmor)
+        DrawBarCorners(THEME, armorX, armorY, BAR_W, BAR_H)
+        DrawBarLabel(Color(110, 160, 220, 255), "ARMOR", armorX, armorY)
+        DrawBarValue(THEME, armorX, armorY, BAR_W, BAR_H, math.ceil(armor) .. " / " .. maxArmor)
+    end
 
-        y = y - BAR_H - BAR_GAP
+    -- BLOOD ARMOR: value is provided by the Book addon through NWFloat.
+    local bloodArmor = math.max(0, ply:GetNWFloat("BloodArmor", 0))
+    local maxBloodArmor = BLOOD_ARMOR_MAX or 100
+    if bloodArmor > 0 then
+        local bloodFrac = math.Clamp(bloodArmor / math.max(maxBloodArmor, 1), 0, 1)
+        DrawBarFrame(THEME, bloodArmorX, bloodArmorY, BAR_W, BAR_H)
+        DrawBarFill(bloodArmorX, bloodArmorY, BAR_W, BAR_H, bloodFrac,
+            Color(115, 15, 35, 245),
+            Color(230, 55, 85, 190),
+            Color(55, 0, 15, 180)
+        )
+        DrawBarCorners(THEME, bloodArmorX, bloodArmorY, BAR_W, BAR_H)
+        DrawBarLabel(Color(235, 80, 110, 255), "BLOOD ARMOR", bloodArmorX, bloodArmorY)
+        DrawBarValue(THEME, bloodArmorX, bloodArmorY, BAR_W, BAR_H,
+            math.ceil(bloodArmor) .. " / " .. maxBloodArmor)
     end
 
     -- =========================================================
