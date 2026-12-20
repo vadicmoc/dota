@@ -385,12 +385,19 @@ timer.Create("BookDota_Minimap_ServerSync", SEND_INTERVAL, 0, function()
 
     if now >= nextStaticRefresh then
         nextStaticRefresh = now + STATIC_REFRESH
+        -- Refresh core map data first so a problem while scanning optional
+        -- nature props can never prevent the minimap from receiving its bounds.
         staticMarkers = BuildStaticMarkers()
-        local natureMarkers = BuildNatureMarkers()
-        for _, marker in ipairs(natureMarkers) do
-            staticMarkers[#staticMarkers + 1] = marker
-        end
         mapBounds = BuildMapBounds()
+
+        local ok, natureMarkers = pcall(BuildNatureMarkers)
+        if ok and istable(natureMarkers) then
+            for _, marker in ipairs(natureMarkers) do
+                staticMarkers[#staticMarkers + 1] = marker
+            end
+        elseif not ok then
+            ErrorNoHalt("[BookDota Minimap] Nature marker scan failed: " .. tostring(natureMarkers) .. "\n")
+        end
     end
 
     if not mapBounds then return end
