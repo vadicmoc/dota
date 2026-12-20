@@ -15,6 +15,7 @@ HUDLayout.Elements = {
     { id = "mana",         name = "Mana Bar" },
     { id = "weaponselect", name = "Weapon Select" },
     { id = "target",       name = "Target HUD" },
+    { id = "minimap",      name = "Minimap" },
 }
 
 HUDLayout.PresetFile = "bookdota/hud_presets.json"
@@ -85,6 +86,7 @@ function HUDLayout.GetBuiltinPresets()
         mana = { x = 270, y = 0 },
         weaponselect = { x = 0, y = 0 },
         target = { x = 0, y = 0 },
+        minimap = { x = 0, y = 0 },
     }
 
     return {
