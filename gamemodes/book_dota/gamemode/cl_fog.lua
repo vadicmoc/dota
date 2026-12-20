@@ -18,6 +18,7 @@ local NIGHT_FOG_COLOR = Vector(12, 17, 28)
 
 local currentRadius = NIGHT_RADIUS
 local currentRadiusSqr = NIGHT_RADIUS * NIGHT_RADIUS
+local currentRenderRadiusSqr = (NIGHT_RADIUS * 1.1) * (NIGHT_RADIUS * 1.1)
 local currentFogColor = Color(12, 17, 28)
 local currentFogStart = NIGHT_RADIUS * 0.58
 
@@ -53,6 +54,9 @@ local function UpdateFogProfile()
 
     currentRadius = Lerp(nightWeight, DAY_RADIUS, NIGHT_RADIUS)
     currentRadiusSqr = currentRadius * currentRadius
+    local renderRadius = currentRadius * 1.1
+    currentRenderRadiusSqr = renderRadius * renderRadius
+    BOOK_DOTA.FogVisibilityRadius = currentRadius
 
     local fogColor = LerpVector(nightWeight, DAY_FOG_COLOR, NIGHT_FOG_COLOR)
     currentFogColor = Color(
@@ -84,7 +88,7 @@ hook.Add("PrePlayerDraw", "BookDota_DistanceFog_Players", function(target)
     if not IsValid(ply) or not IsValid(target) or target == ply then return end
     if not fogOrigin then return end
 
-    if target:GetPos():DistToSqr(fogOrigin) > currentRadiusSqr then
+    if target:GetPos():DistToSqr(fogOrigin) > currentRenderRadiusSqr then
         return true
     end
 end)
@@ -104,7 +108,7 @@ local function UpdateEntityVisibility()
         if ent == viewModel then continue end
 
         local wasHiddenByFog = ent._BookDotaFogHidden == true
-        local isOutside = ent:GetPos():DistToSqr(fogOrigin) > currentRadiusSqr
+        local isOutside = ent:GetPos():DistToSqr(fogOrigin) > currentRenderRadiusSqr
 
         if wasHiddenByFog then
             if not isOutside then
