@@ -1,0 +1,218 @@
+-- =========================================================
+-- BOOK DOTA MINIMAP - static full-area radar HUD
+-- =========================================================
+
+if not CLIENT then return end
+
+local NET_NAME = "BookDota_Minimap_Update"
+
+local MARKER = {
+    FOUNTAIN = 1,
+    TOWER = 2,
+    OUTPOST = 3,
+    PORTAL = 4,
+    ALTAR = 5,
+    SANCTUM = 6,
+    ROSHAN = 7,
+    PLAYER = 8,
+    CREEP = 9,
+    WARD = 10
+}
+
+local mapBounds = nil
+local mapMarkers = {}
+
+net.Receive(NET_NAME, function()
+    mapBounds = {
+        minX = net.ReadFloat(),
+        maxX = net.ReadFloat(),
+        minY = net.ReadFloat(),
+        maxY = net.ReadFloat()
+    }
+
+    local count = net.ReadUInt(10)
+    local markers = {}
+
+    for i = 1, count do
+        markers[i] = {
+            type = net.ReadUInt(4),
+            team = net.ReadUInt(2),
+            pos = net.ReadVector(),
+            angle = net.ReadFloat(),
+            isSelf = net.ReadBool()
+        }
+    end
+
+    mapMarkers = markers
+end)
+
+local COLOR = {
+    background = Color(8, 15, 13, 238),
+    backgroundInner = Color(14, 28, 22, 245),
+    border = Color(75, 105, 88, 255),
+    grid = Color(55, 85, 67, 75),
+    ally = Color(70, 235, 125, 255),
+    allyBright = Color(115, 255, 155, 255),
+    enemy = Color(245, 70, 70, 255),
+    neutral = Color(175, 180, 170, 255),
+    purple = Color(205, 75, 255, 255),
+    blue = Color(65, 185, 255, 255),
+    orange = Color(255, 155, 55, 255),
+    roshan = Color(255, 45, 45, 255),
+    text = Color(220, 235, 225, 230)
+}
+
+local function GetTeamColor(team, ownTeam)
+    if team == 0 then return COLOR.neutral end
+    if team == ownTeam then return COLOR.ally end
+    return COLOR.enemy
+end
+
+local function DrawFilledDot(x, y, radius, color)
+    draw.RoundedBox(radius, math.floor(x - radius), math.floor(y - radius), radius * 2, radius * 2, color)
+end
+
+local function DrawCircleMarker(x, y, radius, color, outlineColor)
+    DrawFilledDot(x, y, radius, color)
+    if outlineColor then
+        surface.SetDrawColor(outlineColor)
+        surface.DrawCircle(x, y, radius + 1, outlineColor.r, outlineColor.g, outlineColor.b, outlineColor.a)
+    end
+end
+
+local function DrawSquareMarker(x, y, radius, color)
+    surface.SetDrawColor(color)
+    surface.DrawRect(x - radius, y - radius, radius * 2, radius * 2)
+    surface.SetDrawColor(15, 20, 18, 230)
+    surface.DrawOutlinedRect(x - radius, y - radius, radius * 2, radius * 2, 1)
+end
+
+local function DrawTriangle(x, y, angle, size, color)
+    local rad = math.rad(-angle)
+    local fx, fy = math.cos(rad), math.sin(rad)
+    local rx, ry = -fy, fx
+
+    local tipX, tipY = x + fx * size, y + fy * size
+    local backX, backY = x - fx * size * 0.72, y - fy * size * 0.72
+    local half = size * 0.72
+
+    draw.NoTexture()
+    surface.SetDrawColor(color)
+    surface.DrawPoly({
+        { x = tipX, y = tipY },
+        { x = backX + rx * half, y = backY + ry * half },
+        { x = backX - rx * half, y = backY - ry * half }
+    })
+end
+
+local function DrawPlayerArrow(x, y, angle, size, color)
+    DrawTriangle(x, y, angle, size, color)
+    surface.SetDrawColor(10, 20, 14, 230)
+    surface.DrawCircle(x, y, 1.5, 10, 20, 14, 230)
+end
+
+local function DrawWardEye(x, y, color)
+    surface.SetDrawColor(color)
+    surface.DrawCircle(x, y, 3.2, color.r, color.g, color.b, color.a)
+    surface.DrawCircle(x, y, 2.2, color.r, color.g, color.b, color.a)
+    draw.RoundedBox(2, x - 1.2, y - 1.2, 2.4, 2.4, color)
+end
+
+local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
+    local rangeX = math.max(bounds.maxX - bounds.minX, 1)
+    local rangeY = math.max(bounds.maxY - bounds.minY, 1)
+
+    local worldX = (marker.pos.x - bounds.minX) / rangeX
+    local worldY = (marker.pos.y - bounds.minY) / rangeY
+
+    local x = mapX + worldX * mapW
+    local y = mapY + (1 - worldY) * mapH
+
+    if x < mapX - 10 or x > mapX + mapW + 10 then return end
+    if y < mapY - 10 or y > mapY + mapH + 10 then return end
+
+    local teamColor = GetTeamColor(marker.team, ownTeam)
+
+    if marker.type == MARKER.FOUNTAIN then
+        DrawCircleMarker(x, y, 6, teamColor, Color(8, 15, 13, 255))
+    elseif marker.type == MARKER.TOWER then
+        DrawCircleMarker(x, y, 4, teamColor, Color(8, 15, 13, 255))
+    elseif marker.type == MARKER.OUTPOST then
+        surface.SetDrawColor(teamColor)
+        surface.DrawCircle(x, y, 4.5, teamColor.r, teamColor.g, teamColor.b, teamColor.a)
+        surface.DrawCircle(x, y, 2.5, teamColor.r, teamColor.g, teamColor.b, teamColor.a)
+    elseif marker.type == MARKER.PORTAL then
+        DrawCircleMarker(x, y, 3.5, COLOR.purple, Color(65, 20, 80, 255))
+    elseif marker.type == MARKER.ALTAR then
+        -- Altar of Restoration heals in the current entity code.
+        DrawSquareMarker(x, y, 4.2, COLOR.blue)
+    elseif marker.type == MARKER.SANCTUM then
+        -- Sanctum is the trade/purchase location in the current entity code.
+        DrawSquareMarker(x, y, 4.2, COLOR.orange)
+    elseif marker.type == MARKER.ROSHAN then
+        DrawTriangle(x, y, 0, 8, COLOR.roshan)
+    elseif marker.type == MARKER.PLAYER then
+        if marker.isSelf then
+            DrawPlayerArrow(x, y, marker.angle, 7.5, COLOR.allyBright)
+        elseif marker.team == ownTeam then
+            DrawPlayerArrow(x, y, marker.angle, 4.8, COLOR.ally)
+        else
+            DrawPlayerArrow(x, y, marker.angle, 5.5, COLOR.enemy)
+        end
+    elseif marker.type == MARKER.CREEP then
+        DrawFilledDot(x, y, 2, COLOR.ally)
+    elseif marker.type == MARKER.WARD then
+        DrawWardEye(x, y, COLOR.allyBright)
+    end
+end
+
+hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
+    local ply = LocalPlayer()
+    if not IsValid(ply) then return end
+
+    local ownTeam = ply:Team()
+    if ownTeam ~= 2 and ownTeam ~= 3 then return end
+    if ply:GetNWBool("InLobby", false) then return end
+    if not mapBounds then return end
+
+    local size = 220
+    local x = 22
+    local y = ScrH() - size - 22
+
+    draw.RoundedBox(5, x - 4, y - 4, size + 8, size + 8, Color(0, 0, 0, 180))
+    draw.RoundedBox(4, x - 2, y - 2, size + 4, size + 4, COLOR.border)
+    draw.RoundedBox(3, x, y, size, size, COLOR.background)
+
+    local inset = 9
+    local innerX, innerY = x + inset, y + inset
+    local innerW, innerH = size - inset * 2, size - inset * 2
+
+    -- Preserve the world aspect ratio while keeping the complete play area visible.
+    local rangeX = math.max(mapBounds.maxX - mapBounds.minX, 1)
+    local rangeY = math.max(mapBounds.maxY - mapBounds.minY, 1)
+    local scale = math.min(innerW / rangeX, innerH / rangeY)
+    local mapW, mapH = rangeX * scale, rangeY * scale
+    local mapX = innerX + (innerW - mapW) * 0.5
+    local mapY = innerY + (innerH - mapH) * 0.5
+
+    draw.RoundedBox(2, innerX, innerY, innerW, innerH, COLOR.backgroundInner)
+
+    -- Subtle radar grid.
+    surface.SetDrawColor(COLOR.grid)
+    for i = 1, 3 do
+        local gx = mapX + mapW * (i / 4)
+        local gy = mapY + mapH * (i / 4)
+        surface.DrawLine(gx, mapY, gx, mapY + mapH)
+        surface.DrawLine(mapX, gy, mapX + mapW, gy)
+    end
+
+    -- Static structures and moving units are already ordered by the server;
+    -- players are sent after structures so their arrows stay visible.
+    for _, marker in ipairs(mapMarkers) do
+        DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, mapBounds)
+    end
+
+    surface.SetDrawColor(COLOR.border)
+    surface.DrawOutlinedRect(x, y, size, size, 1)
+    draw.SimpleText("TACTICAL MAP", "DermaDefaultBold", x + 7, y + 5, COLOR.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+end)
