@@ -73,6 +73,9 @@ if SERVER then
         end
     end
 
+    BOOK_DOTA = BOOK_DOTA or {}
+    BOOK_DOTA.ApplyDarkMoonModels = ApplyDarkMoonModels
+
     -- Re-apply after the gamemode has selected the player's normal model.
     hook.Add("PlayerSpawn", "BookDota_DarkMoon_PlayerModel", function(ply)
         if not GetGlobalBool("BookDota_DarkMoon", false) then return end
@@ -690,7 +693,9 @@ local function TryRegisterULX()
     local darkMoonCommand = ulx.command(CATEGORY, "ulx darkmoon", function(calling_ply)
         local enabled = not GetGlobalBool("BookDota_DarkMoon", false)
         SetGlobalBool("BookDota_DarkMoon", enabled)
-        ApplyDarkMoonModels(enabled)
+        if BOOK_DOTA and BOOK_DOTA.ApplyDarkMoonModels then
+            BOOK_DOTA.ApplyDarkMoonModels(enabled)
+        end
 
         net.Start("BookDota_DarkMoonMusic")
             net.WriteBool(enabled)
