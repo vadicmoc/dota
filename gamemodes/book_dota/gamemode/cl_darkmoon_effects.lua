@@ -38,6 +38,23 @@ hook.Add("Think", "BookDota_DarkMoon_FearTextSchedule", function()
     end
 end)
 
+-- Subtle blood-red screen tint while Dark Moon is active.
+hook.Add("RenderScreenspaceEffects", "BookDota_DarkMoon_BloodTint", function()
+    if not IsDarkMoonActive() then return end
+
+    DrawColorModify({
+        ["$pp_colour_addr"] = 0.035,
+        ["$pp_colour_addg"] = 0,
+        ["$pp_colour_addb"] = 0,
+        ["$pp_colour_brightness"] = -0.015,
+        ["$pp_colour_contrast"] = 1.04,
+        ["$pp_colour_colour"] = 0.88,
+        ["$pp_colour_mulr"] = 0.04,
+        ["$pp_colour_mulg"] = 0,
+        ["$pp_colour_mulb"] = 0
+    })
+end)
+
 hook.Add("HUDPaint", "BookDota_DarkMoon_FearText", function()
     if not IsDarkMoonActive() or not textVisible then return end
 
