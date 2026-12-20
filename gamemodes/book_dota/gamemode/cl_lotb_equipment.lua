@@ -1068,8 +1068,11 @@ hook.Add("HUDPaint", "BookDota_ActiveItemHUD", function()
     local TP_BY = ScrH() - 20 - 96 + (96 - BOX) / 2
     local MANA_GAP = 40
 
-    local ax = TP_BX + BOX + MANA_GAP
-    local ay = TP_BY
+    local defaultAX = TP_BX + BOX + MANA_GAP
+    local ax, ay = defaultAX, TP_BY
+    if BOOK_DOTA.HUDLayout and BOOK_DOTA.HUDLayout.GetPosition then
+        ax, ay = BOOK_DOTA.HUDLayout.GetPosition("activeitem", defaultAX, TP_BY)
+    end
     local cx = ax + BOX / 2
     local cy = ay + BOX / 2
 
