@@ -44,10 +44,11 @@ local function GetTravelTier(ply)
     if not IsValid(ply) or not ply.Equipped then return 0 end
     local tier = 0
     for _, classname in pairs(ply.Equipped) do
-        if classname == "boots_of_travel_2" then
+        local def = EQUIPMENT and EQUIPMENT.Definitions and EQUIPMENT.Definitions[classname]
+        if def and def.teleport_target_players then
             return 2
-        elseif classname == "boots_of_travel" then
-            tier = 1
+        elseif def and def.teleport_target_creeps then
+            tier = math.max(tier, 1)
         end
     end
     return tier
