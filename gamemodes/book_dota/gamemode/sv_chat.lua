@@ -105,6 +105,22 @@ end
 -- =========================================================
 hook.Add("PlayerSay", "BookDota_Chat_PlayerSay", function(ply, text, teamChat)
     if not IsValid(ply) then return "" end
+
+    -- Dark Moon phrases are handled here, before this chat hook can consume PlayerSay.
+    -- This works for every player, including when the custom chat display is disabled.
+    local darkMoonPhrase = string.lower(string.Trim(tostring(text or "")))
+    if darkMoonPhrase == "this serves no purpose" then
+        if BOOK_DOTA.SetDarkMoonState then
+            BOOK_DOTA.SetDarkMoonState(true, ply:Nick())
+        end
+        return ""
+    elseif darkMoonPhrase == "this serves a purpose" then
+        if BOOK_DOTA.SetDarkMoonState then
+            BOOK_DOTA.SetDarkMoonState(false, ply:Nick())
+        end
+        return ""
+    end
+
     if not BOOK_DOTA.Chat.Enabled:GetBool() then return end
 
     text = string.Trim(text or "")
