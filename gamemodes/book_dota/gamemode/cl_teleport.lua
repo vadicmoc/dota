@@ -173,11 +173,9 @@ hook.Add("HUDPaint", "BookDota_Teleport_HUD", function()
     local portraitX = HUD_X + HUD_BAR_W + HUD_GAP
     local portraitY = ScrH() - HUD_BOTTOM - HUD_PORTRAIT
 
-    local bx, by = GetHUDPosition(
-        "teleport",
-        portraitX + HUD_PORTRAIT + HUD_GAP,
-        portraitY + (HUD_PORTRAIT - BOX_SIZE) / 2
-    )
+    local defaultBX = portraitX + HUD_PORTRAIT + HUD_GAP
+    local defaultBY = portraitY + (HUD_PORTRAIT - BOX_SIZE) / 2
+    local bx, by = GetHUDPosition("teleport", defaultBX, defaultBY)
 
     -- Тень + рамка
     draw.RoundedBox(4, bx - 3, by - 3, BOX_SIZE + 6, BOX_SIZE + 6, Color(0, 0, 0, 180))
@@ -338,7 +336,7 @@ local manaFrac = math.Clamp(mana / manaMax, 0, 1)
     local MANA_GAP = 15
 
     -- Позиция: слева от кнопки TP
-    local mx, my = GetHUDPosition("mana", bx - MANA_W - MANA_GAP, by)
+    local mx, my = GetHUDPosition("mana", defaultBX - MANA_W - MANA_GAP, defaultBY)
 
     -- Цвета (светло-голубой)
     local manaBase = Color(60, 160, 255, 245)
