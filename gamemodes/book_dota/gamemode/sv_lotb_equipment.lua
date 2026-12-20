@@ -997,7 +997,6 @@ local function ApplyActiveEffect(ply, def, aimOverride)
             return false
         end
     end
-
     -- =========================================================
     -- AoE-эффекты (mana / heal / bonus_armor / push / manta / satanic)
     -- Всегда успешны — «промахнуться» невозможно
@@ -1997,8 +1996,7 @@ hook.Add("PlayerDeath", "Equip_StripOnDeath", function(ply)
         if ply.EquipInventory[i] == "divine_rapier" then
             DropRapier("divine_rapier")
             table.remove(ply.EquipInventory, i)
-        end
-    end
+        end    end
     ply.EquipBaseStats.walk = 0
     ply.EquipBaseStats.run  = 0
     ply.EquipSnapshot = {}
@@ -2527,34 +2525,44 @@ timer.Create("Equip_HeartRegen", 1, 0, function()
         if not ply.Equipped then continue end
 
         -- ---------------------------------------------------------
-        -- 1) Восстановление брони (Buckler / Assault Cuirass)
+        -- 1) Один проход по экипировке: броня, аура и HP-регенерация
         -- ---------------------------------------------------------
+        local currentArmor = ply:Armor()
         local regenArmor = 0
         local threshold = 0
+        local hasAC = false
+        local regenPercent = 0
+        local regenFlat = 0
+
         for _, classname in pairs(ply.Equipped) do
             local def = EQUIPMENT.Definitions[classname]
-            if def and def.regen_armor_flat and def.regen_armor_threshold then
-                if ply:Armor() < def.regen_armor_threshold then
-                    regenArmor = regenArmor + def.regen_armor_flat
-                    threshold = math.max(threshold, def.regen_armor_threshold)
-                end
+            if not def then continue end
+
+            if def.regen_armor_flat and def.regen_armor_threshold
+                and currentArmor < def.regen_armor_threshold then
+                regenArmor = regenArmor + def.regen_armor_flat
+                threshold = math.max(threshold, def.regen_armor_threshold)
+            end
+
+            if def.aura_armor_regen then
+                hasAC = true
+            end
+
+            if def.regen and def.regen > 0 then
+                regenPercent = regenPercent + def.regen
+            end
+            if def.regen_flat and def.regen_flat > 0 then
+                regenFlat = regenFlat + def.regen_flat
             end
         end
-        if regenArmor > 0 and ply:Armor() < threshold then
-            ply:SetArmor(math.min(ply:Armor() + regenArmor, threshold))
+
+        if regenArmor > 0 and currentArmor < threshold then
+            ply:SetArmor(math.min(currentArmor + regenArmor, threshold))
         end
 
         -- ---------------------------------------------------------
         -- 2) Аура Assault Cuirass для союзников
         -- ---------------------------------------------------------
-        local hasAC = false
-        for _, classname in pairs(ply.Equipped) do
-            local def = EQUIPMENT.Definitions[classname]
-            if def and def.aura_armor_regen then
-                hasAC = true
-                break
-            end
-        end
         if hasAC then
             -- Пространственный поиск вместо полного перебора всех игроков
             -- для каждой Assault Cuirass.
@@ -2562,8 +2570,9 @@ timer.Create("Equip_HeartRegen", 1, 0, function()
             for _, p in ipairs(ents.FindInSphere(auraPos, 600)) do
                 if not IsValid(p) or not p:IsPlayer() or p == ply or not p:Alive() then continue end
                 if p:Team() ~= ply:Team() then continue end
-                if p:Armor() < 20 then
-                    p:SetArmor(math.min(p:Armor() + 1, 20))
+                local armor = p:Armor()
+                if armor < 20 then
+                    p:SetArmor(math.min(armor + 1, 20))
                 end
             end
         end
@@ -2571,19 +2580,6 @@ timer.Create("Equip_HeartRegen", 1, 0, function()
         -- ---------------------------------------------------------
         -- 3) HP-регенерация (Heart / Force Boots / и т.п.)
         -- ---------------------------------------------------------
-        local regenPercent = 0
-        local regenFlat = 0
-        for _, classname in pairs(ply.Equipped) do
-            local def = EQUIPMENT.Definitions[classname]
-            if def then
-                if def.regen and def.regen > 0 then
-                    regenPercent = regenPercent + def.regen
-                end
-                if def.regen_flat and def.regen_flat > 0 then
-                    regenFlat = regenFlat + def.regen_flat
-                end
-            end
-        end
 
         local healedByEquip = false
         if regenPercent > 0 or regenFlat > 0 then
@@ -2997,8 +2993,7 @@ net.Receive("Equip_SellWeapon", function(_, ply)
     data.gold = (data.gold or 0) + sellPrice
     if BOOK_DOTA and BOOK_DOTA.NotifyGoldGain then
         BOOK_DOTA:NotifyGoldGain(ply, sellPrice)
-    end
-    ply:ChatPrint(string.format("Sold %s for %dg", wepName, sellPrice))
+    end    ply:ChatPrint(string.format("Sold %s for %dg", wepName, sellPrice))
     ply:EmitSound("dota/ui_coins.ogg", 100, 100)
 
     if BOOK_DOTA.SyncStateToAll then BOOK_DOTA:SyncStateToAll() end
