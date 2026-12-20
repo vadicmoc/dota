@@ -363,10 +363,13 @@ local function SendMapToPlayer(ply, dynamicMarkers)
     if not mapBounds then return end
 
     local markers = {}
+    local natureMarkers = {}
 
     local visitState = neutralVisits[ply]
     for _, marker in ipairs(staticMarkers) do
-        if marker.type == MARKER.NEUTRAL_CAMP then
+        if marker.type == MARKER.TREE or marker.type == MARKER.ROCK then
+            natureMarkers[#natureMarkers + 1] = marker
+        elseif marker.type == MARKER.NEUTRAL_CAMP then
             markers[#markers + 1] = {
                 type = marker.type,
                 team = marker.team,
@@ -392,6 +395,12 @@ local function SendMapToPlayer(ply, dynamicMarkers)
             -- Allied lane creeps and allied wards only.
             markers[#markers + 1] = marker
         end
+    end
+
+    -- Nature props are decorative; append them last so they can never
+    -- crowd out player and allied-creep markers used by teleport targeting.
+    for _, marker in ipairs(natureMarkers) do
+        markers[#markers + 1] = marker
     end
 
     local count = math.min(#markers, 1023)
