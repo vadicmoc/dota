@@ -48,12 +48,12 @@ net.Receive(NET_NAME, function()
 end)
 
 local COLOR = {
-    background = Color(8, 15, 13, 238),
-    backgroundInner = Color(14, 28, 22, 245),
-    border = Color(75, 105, 88, 255),
-    grid = Color(55, 85, 67, 75),
-    ally = Color(70, 235, 125, 255),
-    allyBright = Color(115, 255, 155, 255),
+    background = Color(5, 12, 27, 242),
+    backgroundInner = Color(10, 23, 45, 248),
+    border = Color(55, 85, 125, 255),
+    grid = Color(65, 100, 145, 85),
+    ally = Color(0, 205, 75, 255),
+    allyBright = Color(185, 255, 85, 255),
     enemy = Color(245, 70, 70, 255),
     neutral = Color(175, 180, 170, 255),
     purple = Color(205, 75, 255, 255),
@@ -63,8 +63,8 @@ local COLOR = {
     text = Color(220, 235, 225, 230),
     neutralCamp = Color(255, 155, 55, 255),
     neutralVisited = Color(135, 145, 145, 255),
-    hudAccent = Color(80, 190, 145, 220),
-    hudEdge = Color(40, 65, 55, 255)
+    hudAccent = Color(75, 145, 225, 230),
+    hudEdge = Color(28, 48, 78, 255)
 }
 
 local function GetTeamColor(team, ownTeam)
@@ -187,7 +187,7 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
         DrawWardEye(x, y, COLOR.allyBright)
     elseif marker.type == MARKER.NEUTRAL_CAMP then
         local campColor = marker.isSelf and COLOR.neutralVisited or COLOR.neutralCamp
-        DrawHollowTriangle(x, y, 90, 6.5, campColor)
+        DrawHollowTriangle(x, y, 90, 5.2, campColor)
     end
 end
 
@@ -201,7 +201,7 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
     if not mapBounds then return end
 
     local size = 280
-    local defaultX = 24
+    local defaultX = ScrW() - size - 24
     local defaultY = ScrH() - size - 24
     local layout = BOOK_DOTA and BOOK_DOTA.HUDLayout
     local x, y = defaultX, defaultY
