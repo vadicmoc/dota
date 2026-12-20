@@ -409,6 +409,9 @@ hook.Add("PostDrawHUD", "BookDota_WeaponSelectionHUD", function()
     local scrW, scrH = ScrW(), ScrH()
     local x = scrW - panelW - 20
     local y = scrH - totalH - 20
+    if BOOK_DOTA.HUDLayout and BOOK_DOTA.HUDLayout.GetPosition then
+        x, y = BOOK_DOTA.HUDLayout.GetPosition("weaponselect", x, y)
+    end
 
     -- Панель
     draw.RoundedBox(6, x - 2, y - 2, panelW + 4, totalH + 4, Color(0, 0, 0, 180))
