@@ -309,6 +309,38 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
         bounds = mapBounds, ownTeam = ownTeam
     }
 
+    -- Highlight the player's current visual visibility radius.
+    -- The circle is projected in world units, so its scale matches the full-area map.
+    local visibilityRadius = tonumber(BOOK_DOTA.FogVisibilityRadius) or 1800
+    local playerPos = ply:GetPos()
+    local playerMapX = mapX + ((playerPos.x - mapBounds.minX) / rangeX) * mapW
+    local playerMapY = mapY + (1 - (playerPos.y - mapBounds.minY) / rangeY) * mapH
+    local visibilityPixelRadius = visibilityRadius * scale
+
+    if visibilityPixelRadius > 0 then
+        local circle = {}
+        local segments = 64
+        circle[#circle + 1] = { x = playerMapX, y = playerMapY }
+
+        for i = 0, segments do
+            local angle = (i / segments) * math.pi * 2
+            circle[#circle + 1] = {
+                x = playerMapX + math.cos(angle) * visibilityPixelRadius,
+                y = playerMapY + math.sin(angle) * visibilityPixelRadius
+            }
+        end
+
+        -- Clip the illuminated area to the minimap's inner frame.
+        render.SetScissorRect(innerX, innerY, innerX + innerW, innerY + innerH, true)
+        draw.NoTexture()
+        surface.SetDrawColor(185, 225, 195, 24)
+        surface.DrawPoly(circle)
+        surface.SetDrawColor(205, 245, 215, 145)
+        surface.DrawCircle(playerMapX, playerMapY, visibilityPixelRadius,
+            205, 245, 215, 145)
+        render.SetScissorRect(0, 0, 0, 0, false)
+    end
+
     -- Static structures and moving units are already ordered by the server;
     -- players are sent after structures so their arrows stay visible.
     for _, marker in ipairs(mapMarkers) do
