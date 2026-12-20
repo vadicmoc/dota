@@ -240,13 +240,20 @@ local function BuildNatureMarkers()
         if not IsValid(ent) or ent:IsPlayer() then continue end
 
         local class = ent:GetClass() or ""
-        if string.sub(class, 1, 5) ~= "prop_" then continue end
-
         local model = string.lower(ent:GetModel() or "")
-        if model == "" then continue end
 
-        local isTree = HasAnyToken(model, treeTokens)
-        local isRock = not isTree and HasAnyToken(model, rockTokens)
+        -- These are the gamemode's own entities, not prop_* entities.
+        -- Detect them by their exact class so random model selection does
+        -- not prevent them from appearing on the minimap.
+        local isTree = class == "book_dota_tree"
+        local isRock = class == "book_dota_rock"
+
+        -- Also support ordinary prop_* foliage/rock entities by model name.
+        if not isTree and not isRock and string.sub(class, 1, 5) == "prop_" and model ~= "" then
+            isTree = HasAnyToken(model, treeTokens)
+            isRock = not isTree and HasAnyToken(model, rockTokens)
+        end
+
         if not isTree and not isRock then continue end
 
         result[#result + 1] = {
