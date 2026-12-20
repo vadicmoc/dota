@@ -156,8 +156,11 @@ local function IsValidUnitTarget(ply, target, targetMode)
     if targetMode == "creep" then
         if CREEP_CLASSES[target:GetClass()] ~= true then return false end
         if target:Health() <= 0 then return false end
-        local team = target.GetTeamId and target:GetTeamId() or target.TeamIdAssign or 0
-        return tonumber(team) == ply:Team()
+        local team = target.GetTeamId and (tonumber(target:GetTeamId()) or 0) or 0
+        if team ~= 2 and team ~= 3 then
+            team = tonumber(target.TeamIdAssign) or team
+        end
+        return team == ply:Team()
     end
 
     return false
