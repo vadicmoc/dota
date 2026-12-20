@@ -415,8 +415,9 @@ local function ApplyBuffs(ply)
             roleSpeed = (rs and rs.speed) or 1.0
         end
     end
-    ply.EquipBaseStats.walk = 200 * roleSpeed
-    ply.EquipBaseStats.run  = 400 * roleSpeed
+    local roleMoveSpeed = 400 * roleSpeed
+    ply.EquipBaseStats.walk = roleMoveSpeed
+    ply.EquipBaseStats.run  = roleMoveSpeed
 
     -- =========================================================
     -- Mana: не даём абузить переодеванием
@@ -2648,8 +2649,8 @@ local function RecomputeSpeed(ply)
         end
     end
 
-    local baseWalk = 200 * roleSpeed
-    local baseRun  = 400 * roleSpeed
+    -- No walk mode: WalkSpeed and RunSpeed must always be identical.
+    local baseMoveSpeed = 400 * roleSpeed
 
     -- Процентные бонусы от экипировки, транквила, фаз и т.д.
     local totalPct = 0
@@ -2682,12 +2683,10 @@ end
         totalPct = totalPct + 50
     end
     local mult = 1 + totalPct / 100
-    local walk = baseWalk * mult
-    local run  = baseRun  * mult
+    local moveSpeed = baseMoveSpeed * mult
 
     if BOOK_DOTA.IsNightForSpeed and BOOK_DOTA.IsNightForSpeed() then
-        walk = walk + 30
-        run  = run  + 30
+        moveSpeed = moveSpeed + 30
     end
 
     -- =========================================================
@@ -2728,15 +2727,20 @@ end
         end
     end
 
-    -- Итоговая скорость = базовая + внешняя
-    ply:SetWalkSpeed(walk + ext.walk)
-    ply:SetRunSpeed(run + ext.run)
+    -- Legacy speed effects may have stored separate walk/run deltas.
+    -- Collapse them into one shared delta so Shift can never change speed.
+    local externalMoveBonus = ((ext.walk or 0) + (ext.run or 0)) * 0.5
+    local finalMoveSpeed = math.max(1, moveSpeed + externalMoveBonus)
 
-    -- Запоминаем то, что выставили
-    ply._SpeedExpected = { walk = walk + ext.walk, run = run + ext.run }
-    
-    ply.EquipBaseStats.walk = baseWalk
-    ply.EquipBaseStats.run  = baseRun
+    ply:SetWalkSpeed(finalMoveSpeed)
+    ply:SetRunSpeed(finalMoveSpeed)
+
+    -- Both movement modes intentionally use the exact same speed.
+    ply._SpeedExpected = { walk = finalMoveSpeed, run = finalMoveSpeed }
+    ply._SpeedExternal = { walk = externalMoveBonus, run = externalMoveBonus }
+
+    ply.EquipBaseStats.walk = baseMoveSpeed
+    ply.EquipBaseStats.run  = baseMoveSpeed
 	
 end
 EQUIPMENT.RecomputeSpeed = RecomputeSpeed
