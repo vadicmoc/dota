@@ -2,7 +2,7 @@ AddCSLuaFile()
 
 ENT.Type = "anim"
 ENT.Base        = "ent_book_sck_base"
-ENT.PrintName = "Observer"
+ENT.PrintName = "Watcher"
 ENT.Author = "Vadicmoc"
 ENT.Category = "Library of the Banished"
 ENT.SubCategory = "Thaumaturgy"
@@ -152,10 +152,10 @@ if SERVER then
         self:EmitSound("ambient/energy/zap" .. math.random(1, 9) .. ".wav", 100, 100)
 
         net.Start("BookDota_FountainAlert")
-        net.WriteString("Observer captured by " .. (newTeam == 2 and "Dire" or "Radiant") .. "!")
+        net.WriteString("Watcher captured by " .. (newTeam == 2 and "Dire" or "Radiant") .. "!")
         net.Broadcast()
         
-        print("[Observer] Captured by team " .. newTeam .. "!")
+        print("[Watcher] Captured by team " .. newTeam .. "!")
     end
 
     function ENT:Sleep()
