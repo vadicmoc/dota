@@ -1267,18 +1267,20 @@ function BOOK_DOTA:SyncScoreboard()
         }
     end
 
+    -- Пустой сервер/лобби: не рассылаем пустой scoreboard.
+    if #rows == 0 then return end
+
     net.Start("BookDota_Scoreboard")
         net.WriteTable(rows)
     net.Broadcast()
 end
 
 hook.Add("Think", "BookDota_ScoreboardThink", function()
-    if CurTime() < nextScoreboardSync then return end
-    nextScoreboardSync = CurTime() + 1.5
+    local now = CurTime()
+    if now < nextScoreboardSync then return end
+    nextScoreboardSync = now + 1.5
 
-    -- Не шлём, если в матче никого нет (лобби / пустой сервер)
-    if #BOOK_DOTA:GetPlayersInMatch() == 0 then return end
-
+    -- SyncScoreboard сам проверяет наличие игроков и делает только один проход.
     BOOK_DOTA:SyncScoreboard()
 end)
 -- =========================================================
