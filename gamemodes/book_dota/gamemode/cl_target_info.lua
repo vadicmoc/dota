@@ -562,6 +562,7 @@ hook.Add("HUDPaint", "BookDota_TargetInfoHUD", function()
     if BOOK_DOTA.HUDLayout and BOOK_DOTA.HUDLayout.GetPosition then
         panelX, panelY = BOOK_DOTA.HUDLayout.GetPosition("target", panelX, panelY)
     end
+    cx = panelX + panelW / 2
     BOOK_DOTA._TargetInfoBottomY = panelY + panelH
 
     draw.RoundedBox(6, panelX, panelY, panelW, panelH, COL_BG)
