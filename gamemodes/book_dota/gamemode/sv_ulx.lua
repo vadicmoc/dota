@@ -87,13 +87,7 @@ if SERVER then
             net.WriteBool(enabled)
         net.Broadcast()
 
-        local message = enabled
-            and ((actorName or "A player") .. " enabled Dark Moon. Visibility radius: 400.")
-            or ((actorName or "A player") .. " disabled Dark Moon.")
-        for _, target in ipairs(player.GetAll()) do
-            if IsValid(target) then target:ChatPrint("[Dota] " .. message) end
-        end
-        print("[Dota] " .. message)
+        -- Dark Moon state changes are intentionally silent in chat and console.
         return true
     end
 
