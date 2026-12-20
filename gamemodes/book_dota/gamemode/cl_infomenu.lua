@@ -940,6 +940,7 @@ local function BuildSettings(parent)
         { name = "Teleport (spawn)",     cvar = "bookdota_bind_tp",          default = tostring(KEY_T) },
         { name = "Shop",                 cvar = "bookdota_bind_shop",        default = tostring(KEY_B) },
         { name = "Ping",                 cvar = "bookdota_bind_ping",        default = tostring(KEY_F) },
+        { name = "Map Overview",          cvar = "bookdota_bind_map_overview", default = tostring(KEY_C) },
         { name = "Inventory / Equipment", cvar = "bookdota_bind_equip",       default = tostring(KEY_Q) },
         { name = "Gem Menu",             cvar = "bookdota_bind_gems",        default = tostring(KEY_I) },
         { name = "Active Item",          cvar = "bookdota_bind_active",      default = tostring(KEY_R) },
