@@ -50,6 +50,17 @@ local function GetNightWeight()
 end
 
 local function UpdateFogProfile()
+    if GetGlobalBool("BookDota_DarkMoon", false) then
+        currentRadius = 400
+        currentRadiusSqr = currentRadius * currentRadius
+        local renderRadius = currentRadius * 1.1
+        currentRenderRadiusSqr = renderRadius * renderRadius
+        BOOK_DOTA.FogVisibilityRadius = currentRadius
+        currentFogColor = Color(0, 0, 0)
+        currentFogStart = 0
+        return
+    end
+
     local nightWeight = GetNightWeight()
 
     currentRadius = Lerp(nightWeight, DAY_RADIUS, NIGHT_RADIUS)
@@ -134,6 +145,22 @@ hook.Add("Think", "BookDota_DistanceFog_Update", function()
         nextEntityUpdate = now + ENTITY_UPDATE_INTERVAL
         UpdateEntityVisibility()
     end
+end)
+
+local moonMaterial = Material("dota/moon.png", "smooth")
+
+-- Draw the moon as a sky overlay while Dark Moon is enabled.
+hook.Add("HUDPaint", "BookDota_DarkMoon_Moon", function()
+    if not GetGlobalBool("BookDota_DarkMoon", false) then return end
+    if not moonMaterial or moonMaterial:IsError() then return end
+
+    local size = math.Clamp(math.min(ScrW(), ScrH()) * 0.12, 72, 150)
+    local x = ScrW() * 0.72 - size * 0.5
+    local y = ScrH() * 0.16 - size * 0.5
+
+    surface.SetMaterial(moonMaterial)
+    surface.SetDrawColor(255, 255, 255, 245)
+    surface.DrawTexturedRect(x, y, size, size)
 end)
 
 hook.Add("ShutDown", "BookDota_DistanceFog_Restore", function()
