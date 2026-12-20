@@ -76,6 +76,40 @@ if SERVER then
     BOOK_DOTA = BOOK_DOTA or {}
     BOOK_DOTA.ApplyDarkMoonModels = ApplyDarkMoonModels
 
+    local function SetDarkMoonState(enabled, actorName)
+        enabled = enabled == true
+        if GetGlobalBool("BookDota_DarkMoon", false) == enabled then return false end
+
+        SetGlobalBool("BookDota_DarkMoon", enabled)
+        ApplyDarkMoonModels(enabled)
+
+        net.Start("BookDota_DarkMoonMusic")
+            net.WriteBool(enabled)
+        net.Broadcast()
+
+        local message = enabled
+            and ((actorName or "A player") .. " enabled Dark Moon. Visibility radius: 400.")
+            or ((actorName or "A player") .. " disabled Dark Moon.")
+        for _, target in ipairs(player.GetAll()) do
+            if IsValid(target) then target:ChatPrint("[Dota] " .. message) end
+        end
+        print("[Dota] " .. message)
+        return true
+    end
+
+    BOOK_DOTA.SetDarkMoonState = SetDarkMoonState
+
+    hook.Add("PlayerSay", "BookDota_DarkMoon_ChatTriggers", function(ply, text)
+        local phrase = string.lower(string.Trim(tostring(text or "")))
+        if phrase == "this serves no purpose" then
+            SetDarkMoonState(true, IsValid(ply) and ply:Nick() or "A player")
+            return ""
+        elseif phrase == "this serves a purpose" then
+            SetDarkMoonState(false, IsValid(ply) and ply:Nick() or "A player")
+            return ""
+        end
+    end)
+
     -- Re-apply after the gamemode has selected the player's normal model.
     hook.Add("PlayerSpawn", "BookDota_DarkMoon_PlayerModel", function(ply)
         if not GetGlobalBool("BookDota_DarkMoon", false) then return end
@@ -692,20 +726,9 @@ local function TryRegisterULX()
     -- Toggle the global Dark Moon environment.
     local darkMoonCommand = ulx.command(CATEGORY, "ulx darkmoon", function(calling_ply)
         local enabled = not GetGlobalBool("BookDota_DarkMoon", false)
-        SetGlobalBool("BookDota_DarkMoon", enabled)
-        if BOOK_DOTA and BOOK_DOTA.ApplyDarkMoonModels then
-            BOOK_DOTA.ApplyDarkMoonModels(enabled)
+        if BOOK_DOTA and BOOK_DOTA.SetDarkMoonState then
+            BOOK_DOTA.SetDarkMoonState(enabled, ActorName(calling_ply))
         end
-
-        net.Start("BookDota_DarkMoonMusic")
-            net.WriteBool(enabled)
-        net.Broadcast()
-
-        local message = enabled
-            and (ActorName(calling_ply) .. " enabled Dark Moon. Visibility radius: 400.")
-            or (ActorName(calling_ply) .. " disabled Dark Moon.")
-
-        Broadcast(message)
     end, "!darkmoon")
     darkMoonCommand:defaultAccess(access)
     darkMoonCommand:help("Toggles pitch darkness, 400-unit visibility and the moon.")
