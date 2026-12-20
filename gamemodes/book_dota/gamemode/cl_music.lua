@@ -9,7 +9,7 @@ BookDotaMusic.normalBaseVolume = BookDotaMusic.normalBaseVolume or 0.5
 BookDotaMusic.darkMoonActive = BookDotaMusic.darkMoonActive or false
 BookDotaMusic.darkMoonSound = BookDotaMusic.darkMoonSound or nil
 
-local DARK_MOON_TRACK = "sounds/thisservesapurpose.mp3"
+local DARK_MOON_TRACK = "thisservesapurpose.mp3"
 local DARK_MOON_BASE_VOLUME = 0.75
 
 -- Client music volume (0..1), persisted in data/.
