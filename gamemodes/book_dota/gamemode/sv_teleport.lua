@@ -75,6 +75,7 @@ end
 
 local function CanTeleport(ply)
     if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
+    if ply:Team() ~= 2 and ply:Team() ~= 3 then return false end
     if ply:GetNWBool("InLobby", false) then return false end
     local data = GetData(ply)
     if not data or not data.team or not data.role then return false end
