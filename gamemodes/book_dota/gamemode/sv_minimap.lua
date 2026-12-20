@@ -22,7 +22,9 @@ local MARKER = {
     PLAYER = 8,
     CREEP = 9,
     WARD = 10,
-    NEUTRAL_CAMP = 11
+    NEUTRAL_CAMP = 11,
+    TREE = 12,
+    ROCK = 13
 }
 
 local STATIC_CLASSES = {
@@ -188,7 +190,42 @@ local function BuildStaticMarkers()
     return result
 end
 
-local function GetNeutralMinuteIndex()
+
+local function BuildNatureMarkers()
+    local result = {}
+    -- Entity-backed map props only; Source BSP static props may not be exposed
+    -- as Lua entities and therefore cannot be enumerated here.
+    for _, ent in ipairs(ents.GetAll()) do
+        if not IsValid(ent) or ent:IsPlayer() then continue end
+        local class = ent:GetClass()
+        if class ~= "prop_static" and class ~= "prop_dynamic" and class ~= "prop_physics"
+            and class ~= "prop_physics_multiplayer" and class ~= "prop_dynamic_override" then
+            continue
+        end
+
+        local model = string.lower(ent:GetModel() or "")
+        if model == "" then continue end
+
+        local isTree = string.find(model, "tree", 1, true)
+            or string.find(model, "foliage", 1, true)
+            or string.find(model, "bush", 1, true)
+        local isRock = string.find(model, "rock", 1, true)
+            or string.find(model, "boulder", 1, true)
+            or string.find(model, "stone", 1, true)
+
+        local markerType = isTree and MARKER.TREE or (isRock and MARKER.ROCK or nil)
+        if markerType then
+            result[#result + 1] = {
+                type = markerType,
+                team = 0,
+                pos = ent:GetPos(),
+                angle = 0
+            }
+        end
+    end
+    return result
+end
+\nlocal function GetNeutralMinuteIndex()
     local matchStart = GetGlobalFloat("bookdota_match_start", 0)
     if matchStart <= 0 then return nil end
 
