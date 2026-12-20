@@ -175,11 +175,34 @@ end)
 
 local moonMaterial = Material("dota/moon.png", "smooth")
 local skyWhiteMaterial = Material("models/debug/debugwhite")
-local darkMoonMapMaterial = Material("models/flesh")
 
--- Replace the map's brush materials only while Dark Moon is enabled.
--- WorldMaterialOverride is frame-scoped, so the normal map materials return
--- automatically as soon as the global mode is disabled.
+-- "models/flesh" is a model material (VertexLitGeneric). Map brush surfaces
+-- require LightmappedGeneric, so reuse its actual base texture in a compatible
+-- world material instead of passing the model material to the world renderer.
+local fleshSourceMaterial = Material("models/flesh")
+local darkMoonMapMaterial
+
+if not fleshSourceMaterial:IsError() then
+    local fleshBaseTexture = fleshSourceMaterial:GetTexture("$basetexture")
+
+    if fleshBaseTexture and not fleshBaseTexture:IsErrorTexture() then
+        darkMoonMapMaterial = CreateMaterial(
+            "BookDota_DarkMoon_WorldFlesh",
+            "LightmappedGeneric",
+            {
+                ["$basetexture"] = fleshBaseTexture:GetName(),
+                ["$surfaceprop"] = "flesh"
+            }
+        )
+    else
+        ErrorNoHalt("[BookDota] DarkMoon: models/flesh has no valid $basetexture; map material override is unavailable.\\n")
+    end
+else
+    ErrorNoHalt("[BookDota] DarkMoon: material models/flesh could not be loaded.\\n")
+end
+
+-- Apply the compatible material to world brush geometry while Dark Moon is
+-- active. The override is frame-scoped; regular map materials return afterward.
 hook.Add("PreDrawOpaqueRenderables", "BookDota_DarkMoon_MapMaterial", function(_, isDrawingSkybox)
     if not GetGlobalBool("BookDota_DarkMoon", false) then return end
     if isDrawingSkybox then return end
