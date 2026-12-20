@@ -12,27 +12,17 @@ BookDotaMusic.darkMoonSound = BookDotaMusic.darkMoonSound or nil
 local DARK_MOON_TRACK = "thisservesapurpose.mp3"
 local DARK_MOON_BASE_VOLUME = 0.75
 
--- r_3dsky is clientside. Remember each player's original setting so Dark Moon
--- can disable the 3D skybox temporarily and restore the exact prior value.
-local originalR3DSky = nil
-
-local function SetDarkMoonSky(enabled)
+-- The gamemode always uses the 2D skybox. r_3dsky is clientside,
+-- so enforce it independently on every client.
+local function Disable3DSkybox()
     local skyCVar = GetConVar("r_3dsky")
-    if not skyCVar then return end
-
-    if enabled then
-        if originalR3DSky == nil then
-            originalR3DSky = skyCVar:GetString()
-        end
-
-        if skyCVar:GetString() ~= "0" then
-            RunConsoleCommand("r_3dsky", "0")
-        end
-    elseif originalR3DSky ~= nil then
-        RunConsoleCommand("r_3dsky", originalR3DSky)
-        originalR3DSky = nil
+    if skyCVar and skyCVar:GetString() ~= "0" then
+        RunConsoleCommand("r_3dsky", "0")
     end
 end
+
+Disable3DSkybox()
+hook.Add("InitPostEntity", "BookDota_Disable3DSkybox", Disable3DSkybox)
 
 -- Client music volume (0..1), persisted in data/.
 local VOLUME_CVAR = CreateClientConVar("bookdota_music_volume", "0.5", true, false,
@@ -77,12 +67,8 @@ local function PlayNormalTrack(track, volume)
 end
 
 local function StartDarkMoonMusic()
-    if BookDotaMusic.darkMoonActive then
-        SetDarkMoonSky(true)
-        return
-    end
+    if BookDotaMusic.darkMoonActive then return end
     BookDotaMusic.darkMoonActive = true
-    SetDarkMoonSky(true)
 
     -- Fade out the regular gamemode track without losing its identity.
     if BookDotaMusic.current then
@@ -104,12 +90,8 @@ local function StartDarkMoonMusic()
 end
 
 local function StopDarkMoonMusic()
-    if not BookDotaMusic.darkMoonActive then
-        SetDarkMoonSky(false)
-        return
-    end
+    if not BookDotaMusic.darkMoonActive then return end
     BookDotaMusic.darkMoonActive = false
-    SetDarkMoonSky(false)
 
     if BookDotaMusic.darkMoonSound then
         StopPatch(BookDotaMusic.darkMoonSound, 1.5)
