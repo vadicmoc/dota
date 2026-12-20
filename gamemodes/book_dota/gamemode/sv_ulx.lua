@@ -99,17 +99,6 @@ if SERVER then
 
     BOOK_DOTA.SetDarkMoonState = SetDarkMoonState
 
-    hook.Add("PlayerSay", "BookDota_DarkMoon_ChatTriggers", function(ply, text)
-        local phrase = string.lower(string.Trim(tostring(text or "")))
-        if phrase == "this serves no purpose" then
-            SetDarkMoonState(true, IsValid(ply) and ply:Nick() or "A player")
-            return ""
-        elseif phrase == "this serves a purpose" then
-            SetDarkMoonState(false, IsValid(ply) and ply:Nick() or "A player")
-            return ""
-        end
-    end)
-
     -- Re-apply after the gamemode has selected the player's normal model.
     hook.Add("PlayerSpawn", "BookDota_DarkMoon_PlayerModel", function(ply)
         if not GetGlobalBool("BookDota_DarkMoon", false) then return end
