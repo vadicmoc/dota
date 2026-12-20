@@ -37,31 +37,46 @@ function HUDLayout.GetOffset(id)
     return x and x:GetInt() or 0, y and y:GetInt() or 0
 end
 
--- Dark Moon HUD distortion: each HUD element drifts independently
--- across the screen using smooth, out-of-phase oscillations.
-local chaosPhases = {
-    health = 0.2, armor = 1.1, bloodarmor = 2.0, portrait = 2.8,
-    teleport = 3.7, activeitem = 4.5, mana = 5.3,
-    weaponselect = 0.8, target = 2.6, minimap = 4.1
-}
+-- Dark Moon HUD distortion uses sudden, independent position jumps.
+local chaosOffsets = {}
+local nextChaosUpdate = 0
+
+for _, element in ipairs(HUDLayout.Elements) do
+    chaosOffsets[element.id] = { x = 0, y = 0 }
+end
+
+hook.Add("Think", "BookDota_DarkMoon_HUDJumps", function()
+    if not GetGlobalBool("BookDota_DarkMoon", false) then
+        nextChaosUpdate = 0
+        for _, element in ipairs(HUDLayout.Elements) do
+            chaosOffsets[element.id].x = 0
+            chaosOffsets[element.id].y = 0
+        end
+        return
+    end
+
+    local now = CurTime()
+    if now < nextChaosUpdate then return end
+
+    -- Every element jumps to a new random position roughly 8-12 times
+    -- per second. There is deliberately no interpolation between positions.
+    nextChaosUpdate = now + math.Rand(0.08, 0.13)
+    local width = ScrW()
+    local height = ScrH()
+
+    for _, element in ipairs(HUDLayout.Elements) do
+        local offset = chaosOffsets[element.id]
+        offset.x = math.Rand(-width * 0.55, width * 0.55)
+        offset.y = math.Rand(-height * 0.65, height * 0.65)
+    end
+end)
 
 function HUDLayout.GetChaosOffset(id)
     if not GetGlobalBool("BookDota_DarkMoon", false) then return 0, 0 end
 
-    -- Faster, less predictable drift with a much wider vertical spread.
-    local t = CurTime() * 2.65
-    local phase = chaosPhases[id] or 0
-    local width = ScrW()
-    local height = ScrH()
-
-    local x = math.sin(t * 1.00 + phase) * width * 0.34
-        + math.sin(t * 1.73 + phase * 2.1) * width * 0.20
-        + math.cos(t * 2.31 + phase * 0.63) * width * 0.10
-    local y = math.cos(t * 1.19 + phase * 1.37) * height * 0.42
-        + math.sin(t * 1.91 + phase * 0.73) * height * 0.22
-        + math.cos(t * 2.57 + phase * 1.83) * height * 0.12
-
-    return x, y
+    local offset = chaosOffsets[id]
+    if not offset then return 0, 0 end
+    return offset.x, offset.y
 end
 
 function HUDLayout.GetPosition(id, defaultX, defaultY)
