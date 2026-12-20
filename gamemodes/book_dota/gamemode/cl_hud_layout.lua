@@ -75,50 +75,17 @@ end
 -- Built-in layouts. Dota 2 uses screen-relative anchors converted to
 -- offsets from each HUD element's existing default position.
 function HUDLayout.GetBuiltinPresets()
-    local sw, sh = ScrW(), ScrH()
-    local barW, barH = 270, 20
-    local centerX = math.floor(sw / 2)
-    local barX = centerX - math.floor(barW / 2)
-    local healthY = sh - 20 - barH
-    local armorY = healthY - 42
-    local bloodY = armorY - 42
-
-    local portraitX = barX - 112
-    local portraitY = sh - 109
-    local teleportX = barX + barW + 16
-    local teleportY = sh - 90
-    local activeX = teleportX + 68
-    local activeY = teleportY
-    local manaX = portraitX - 20
-    local manaY = portraitY + 5
-
-    local defaults = {
-        health = { x = 20, y = healthY },
-        armor = { x = 20, y = healthY - 52 },
-        bloodarmor = { x = 20, y = healthY - 104 },
-        portrait = { x = 20 + barW + 16, y = sh - 20 - 96 },
-        teleport = { x = 20 + barW + 16 + 96 + 16, y = sh - 20 - 96 + 16 },
-        activeitem = { x = 20 + barW + 16 + 96 + 16 + 64 + 40, y = sh - 20 - 96 + 16 },
-        mana = { x = 20 + barW + 16 + 96 + 16 - 10 - 15, y = sh - 20 - 96 + 16 },
+    local offsets = {
+        health = { x = 805, y = 10 },
+        armor = { x = 805, y = 25 },
+        bloodarmor = { x = 805, y = 40 },
+        portrait = { x = 405, y = 0 },
+        teleport = { x = 670, y = 0 },
+        activeitem = { x = 665, y = 0 },
+        mana = { x = 270, y = 0 },
+        weaponselect = { x = 0, y = 0 },
+        target = { x = 0, y = 0 },
     }
-
-    local targets = {
-        health = { x = barX, y = healthY },
-        armor = { x = barX, y = armorY },
-        bloodarmor = { x = barX, y = bloodY },
-        portrait = { x = portraitX, y = portraitY },
-        teleport = { x = teleportX, y = teleportY },
-        activeitem = { x = activeX, y = activeY },
-        mana = { x = manaX, y = manaY },
-    }
-
-    local offsets = {}
-    for id, target in pairs(targets) do
-        local base = defaults[id]
-        offsets[id] = { x = target.x - base.x, y = target.y - base.y }
-    end
-    offsets.weaponselect = { x = 0, y = 0 }
-    offsets.target = { x = 0, y = 0 }
 
     return {
         default = { name = "Default", builtin = true, offsets = {} },
