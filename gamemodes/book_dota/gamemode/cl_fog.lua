@@ -263,6 +263,9 @@ hook.Add("PostDraw2DSkyBox", "BookDota_DynamicSkyReplacement", function()
 
         -- The moon is part of the sky, not a HUD element.
         if darkMoon and not moonMaterial:IsError() then
+            -- The moon is a distant sky element: temporarily disable fog
+            -- only for this draw call, then immediately restore the active fog.
+            render.FogMode(MATERIAL_FOG_NONE)
             render.SetMaterial(moonMaterial)
             local moonPosition = forward * (skyDistance - 5)
                 + up * 1450
@@ -274,6 +277,7 @@ hook.Add("PostDraw2DSkyBox", "BookDota_DynamicSkyReplacement", function()
                 620,
                 Color(255, 255, 255, 255)
             )
+            ApplyFog()
         end
 
         render.OverrideDepthEnable(false, false)
