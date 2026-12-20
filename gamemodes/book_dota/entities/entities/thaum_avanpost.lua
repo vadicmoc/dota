@@ -256,6 +256,8 @@ self._nextTeamXPTick = CurTime() + 60
     -- USE (нажатие E) — ТП
     ---------------------------------------------------------
     function ENT:Use(activator, caller)
+        -- Temporarily disabled: building interaction is now handled by the minimap teleport selector.
+        return
         if not IsValid(activator) or not activator:IsPlayer() then return end
         if not activator:Alive() or activator:GetNWBool("InLobby", false) then return end
 
