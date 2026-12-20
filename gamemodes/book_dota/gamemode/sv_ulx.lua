@@ -16,7 +16,7 @@ if SERVER then
     util.AddNetworkString("BookDota_DarkMoonMusic")
 
     -- Dark Moon replaces every player and creep model with the Fast Zombie.
-    local DARK_MOON_MODEL = "models/zombie/fast.mdl"
+    local DARK_MOON_MODEL = "models/player/zombie_fast.mdl"
     util.PrecacheModel(DARK_MOON_MODEL)
 
     local function IsDarkMoonCreep(ent)
