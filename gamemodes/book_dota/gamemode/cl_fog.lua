@@ -7,18 +7,18 @@ if not CLIENT then return end
 -- Day: 1000 units. Night: 800 units.
 -- =========================================================
 
-local DAY_RADIUS = 1000
-local NIGHT_RADIUS = 800
+local DAY_RADIUS = 1800
+local NIGHT_RADIUS = 1000
 
 local FOG_UPDATE_INTERVAL = 0.1
 local ENTITY_UPDATE_INTERVAL = 0.15
 
 local DAY_FOG_COLOR = Vector(132, 148, 148)
-local NIGHT_FOG_COLOR = Vector(38, 47, 62)
+local NIGHT_FOG_COLOR = Vector(12, 17, 28)
 
 local currentRadius = NIGHT_RADIUS
 local currentRadiusSqr = NIGHT_RADIUS * NIGHT_RADIUS
-local currentFogColor = Color(38, 47, 62)
+local currentFogColor = Color(12, 17, 28)
 local currentFogStart = NIGHT_RADIUS * 0.58
 
 local nextEntityUpdate = 0
