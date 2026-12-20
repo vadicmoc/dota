@@ -209,18 +209,23 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
         local campColor = marker.isSelf and COLOR.neutralVisited or COLOR.neutralCamp
         DrawHollowTriangle(x, y, 90, 3.8, MarkerColor(campColor, markerAlpha))
     elseif marker.type == MARKER.TREE then
-        -- Light muted green: the previous #1a2c2f was almost identical
-        -- to the minimap background and made nature markers disappear.
-        local natureAlpha = math.floor(235 * markerAlpha)
-        surface.SetDrawColor(12, 24, 25, math.floor(255 * markerAlpha))
+        -- Nature markers are intentionally subdued and follow map/background
+        -- opacity, not the separate unit/building marker opacity setting.
+        local bgAlphaCV = GetConVar("bookdota_minimap_background_alpha")
+        local natureAlpha = math.floor(math.Clamp(bgAlphaCV and bgAlphaCV:GetInt() or 242, 0, 255) * 0.48)
+        local outlineAlpha = math.floor(natureAlpha * 0.65)
+        surface.SetDrawColor(12, 24, 25, outlineAlpha)
         surface.DrawLine(x - 1, y - 4, x - 1, y + 4)
-        surface.SetDrawColor(145, 180, 155, natureAlpha)
+        surface.SetDrawColor(105, 132, 112, natureAlpha)
         surface.DrawLine(x, y - 4, x, y + 4)
     elseif marker.type == MARKER.ROCK then
-        local natureAlpha = math.floor(235 * markerAlpha)
-        surface.SetDrawColor(12, 24, 25, math.floor(255 * markerAlpha))
+        -- Same subdued opacity behavior as tree markers.
+        local bgAlphaCV = GetConVar("bookdota_minimap_background_alpha")
+        local natureAlpha = math.floor(math.Clamp(bgAlphaCV and bgAlphaCV:GetInt() or 242, 0, 255) * 0.48)
+        local outlineAlpha = math.floor(natureAlpha * 0.65)
+        surface.SetDrawColor(12, 24, 25, outlineAlpha)
         surface.DrawRect(x - 3, y - 3, 6, 6)
-        surface.SetDrawColor(155, 170, 165, natureAlpha)
+        surface.SetDrawColor(112, 122, 118, natureAlpha)
         surface.DrawRect(x - 2, y - 2, 4, 4)
     elseif marker.type == MARKER.ROCK_BORDER then
         -- Large, solid gray circle for the rocky boundary.
