@@ -86,7 +86,8 @@ function HUDLayout.GetBuiltinPresets()
         mana = { x = 270, y = 0 },
         weaponselect = { x = 0, y = 0 },
         target = { x = 0, y = 0 },
-        minimap = { x = 0, y = 0 },
+        -- Shift the right-anchored default minimap to the lower-left corner.
+        minimap = { x = 280 + 48 - ScrW(), y = 0 },
     }
 
     return {
