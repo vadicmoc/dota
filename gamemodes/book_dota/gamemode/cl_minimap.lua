@@ -21,7 +21,8 @@ local MARKER = {
     WARD = 10,
     NEUTRAL_CAMP = 11,
     TREE = 12,
-    ROCK = 13
+    ROCK = 13,
+    ROCK_BORDER = 14
 }
 
 local mapBounds = nil
@@ -221,6 +222,9 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
         surface.DrawRect(x - 3, y - 3, 6, 6)
         surface.SetDrawColor(155, 170, 165, natureAlpha)
         surface.DrawRect(x - 2, y - 2, 4, 4)
+    elseif marker.type == MARKER.ROCK_BORDER then
+        -- Large, solid gray circle for the rocky boundary.
+        DrawFilledDot(x, y, 7, MarkerColor(Color(150, 155, 160, 255), markerAlpha))
     end
 end
 
