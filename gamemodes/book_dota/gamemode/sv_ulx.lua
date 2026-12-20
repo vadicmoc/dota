@@ -593,7 +593,7 @@ local function TryRegisterULX()
     })
 
     -- Toggle the global Dark Moon environment.
-    ulx.command(CATEGORY, "ulx darkmoon", function(calling_ply)
+    local darkMoonCommand = ulx.command(CATEGORY, "ulx darkmoon", function(calling_ply)
         local enabled = not GetGlobalBool("BookDota_DarkMoon", false)
         SetGlobalBool("BookDota_DarkMoon", enabled)
 
@@ -603,8 +603,8 @@ local function TryRegisterULX()
 
         Broadcast(message)
     end, "!darkmoon")
-        :defaultAccess(access)
-        :help("Toggles pitch darkness, 400-unit visibility and the moon.")
+    darkMoonCommand:defaultAccess(access)
+    darkMoonCommand:help("Toggles pitch darkness, 400-unit visibility and the moon.")
 
     REGISTERED = true
 
