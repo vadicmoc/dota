@@ -338,7 +338,7 @@ local function SendMapToPlayer(ply, dynamicMarkers)
             net.WriteUInt(marker.team or 0, 2)
             net.WriteVector(marker.pos)
             net.WriteFloat(marker.angle or 0)
-            net.WriteBool(marker.player == ply)
+            net.WriteBool(marker.player == ply or marker.visited == true)
         end
     net.Send(ply)
 end
