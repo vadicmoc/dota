@@ -71,9 +71,9 @@ function ENT:ThinkExtend()
     local radius = self:GetTriggerRadius()
     local r2 = radius * radius
 
-    local pct = self:GetSpeedBonusPercent() / 100
     local dur = self:GetDuration()
     local cooldown = self:GetCooldown()
+    local bonusPercent = self:GetSpeedBonusPercent()
 
     for _, ply in ipairs(player.GetAll()) do
         if not IsValid(ply) or not ply:Alive() then continue end
@@ -83,35 +83,14 @@ function ENT:ThinkExtend()
 
         ply._NextSpeedPadUse = now + cooldown
 
-        -- =========================================================
-        -- Инициализация «базовой» скорости пада:
-        --   при первом срабатывании берём текущую скорость
-        --   минус любые прошлые баффы пада (если остались).
-        -- =========================================================
-        local padState = ply._SpeedPadState or {
-            baseWalk = ply:GetWalkSpeed(),
-            baseRun  = ply:GetRunSpeed(),
-            endTime  = 0,
-        }
+        -- Регистрируем временный бонус в общей системе скорости.
+        -- Повторное срабатывание обновляет длительность, не накапливая проценты.
+        ply._SpeedPadBonusPercent = bonusPercent
+        ply._SpeedPadUntil = now + dur
 
-        -- Если бафф ещё активен — обновляем baseWalk/baseRun
-        -- только на разницу: чтобы не накапливать стаки.
-        -- Точнее: baseWalk — это скорость БЕЗ баффа пада.
-        -- Поэтому при повторном срабатывании НЕ трогаем baseWalk,
-        -- а продлеваем только endTime.
-
-        local newEndTime = now + dur
-        if not padState.endTime or now >= padState.endTime then
-    padState.endTime = newEndTime
-end
-        ply._SpeedPadState = padState
-
-        -- Применяем бафф к базовой скорости
-        local targetWalk = padState.baseWalk * (1 + pct)
-        local targetRun  = padState.baseRun  * (1 + pct)
-
-        ply:SetWalkSpeed(targetWalk)
-        ply:SetRunSpeed(targetRun)
+        if EQUIPMENT and EQUIPMENT.RecomputeSpeed then
+            EQUIPMENT.RecomputeSpeed(ply)
+        end
 
         ply:EmitSound("items/suitchargeok1.wav", 100, 140)
         ply:ViewPunch(Angle(0, 0, math.Rand(-3, 3)))
@@ -130,15 +109,22 @@ if SERVER then
         local now = CurTime()
         for _, ply in ipairs(player.GetAll()) do
             if not IsValid(ply) then continue end
-            local s = ply._SpeedPadState
-            if not s then continue end
 
-            if now >= (s.endTime or 0) then
-                -- Бафф истёк — вернуть базовую скорость
-                ply:SetWalkSpeed(s.baseWalk)
-                ply:SetRunSpeed(s.baseRun)
-                ply._SpeedPadState = nil
+            local expiresAt = ply._SpeedPadUntil
+            if not expiresAt or now < expiresAt then continue end
+
+            ply._SpeedPadUntil = nil
+            ply._SpeedPadBonusPercent = nil
+
+            if ply:Alive() and EQUIPMENT and EQUIPMENT.RecomputeSpeed then
+                EQUIPMENT.RecomputeSpeed(ply)
             end
         end
+    end)
+
+    hook.Add("PlayerDeath", "BookDota_SpeedPadClearOnDeath", function(ply)
+        if not IsValid(ply) then return end
+        ply._SpeedPadUntil = nil
+        ply._SpeedPadBonusPercent = nil
     end)
 end
