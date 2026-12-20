@@ -30,6 +30,8 @@ local mapMarkers = {}
 local lastMapGeometry = nil
 local teleportSelectionActive = false
 local teleportSelectionTier = 0
+local mapOverviewHeld = false
+local mapPings = {}
 
 CreateClientConVar("bookdota_minimap_size", "280", true, false)
 CreateClientConVar("bookdota_minimap_background_alpha", "242", true, false)
@@ -63,6 +65,14 @@ net.Receive(NET_NAME, function()
     end
 
     mapMarkers = markers
+end)
+
+net.Receive("BookDota_MapPing", function()
+    local pos = net.ReadVector()
+    local kind = net.ReadUInt(1)
+    local nick = net.ReadString()
+    local sid = net.ReadString()
+    mapPings[sid] = { pos = pos, kind = kind, nick = nick, expires = CurTime() + 15 }
 end)
 
 local COLOR = {
@@ -299,7 +309,33 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
         DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, mapBounds)
     end
 
-    if teleportSelectionActive then
+    local pingNow = CurTime()
+    for sid, ping in pairs(mapPings) do
+        if pingNow >= ping.expires then
+            mapPings[sid] = nil
+        else
+            local wx = (ping.pos.x - mapBounds.minX) / math.max(mapBounds.maxX - mapBounds.minX, 1)
+            local wy = (ping.pos.y - mapBounds.minY) / math.max(mapBounds.maxY - mapBounds.minY, 1)
+            local px, py = mapX + wx * mapW, mapY + (1 - wy) * mapH
+            local alpha = math.floor(100 + math.abs(math.sin(pingNow * 5)) * 155)
+            local col = ping.kind == 1 and Color(255, 65, 65, alpha) or Color(255, 220, 80, alpha)
+            surface.SetDrawColor(col)
+            if ping.kind == 1 then
+                surface.DrawLine(px - 5, py - 5, px + 5, py + 5)
+                surface.DrawLine(px - 5, py + 5, px + 5, py - 5)
+            else
+                surface.DrawLine(px, py - 7, px, py + 7)
+                surface.DrawLine(px - 7, py, px + 7, py)
+                surface.DrawCircle(px, py, 5, col.r, col.g, col.b, alpha)
+            end
+            draw.SimpleTextOutlined(string.sub(ping.nick or "?", 1, 12), "DermaDefaultBold",
+                px, py + 10, Color(255,255,255,alpha), TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP,
+                1, Color(0,0,0,alpha))
+        end
+    end
+
+    if teleportSelectionActive or mapOverviewHeld then
+        if teleportSelectionActive then
         surface.SetDrawColor(100, 190, 255, 255)
         surface.DrawOutlinedRect(x - 2, y - 2, size + 4, size + 4, 2)
         draw.SimpleTextOutlined(
@@ -327,6 +363,7 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
             1, Color(0, 0, 0, 240)
         )
 
+        end
         local mx, my = input.GetCursorPos()
         local hovered = nil
         local bestDist = 14 * 14
@@ -342,7 +379,8 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
             end
         end
 
-        if hovered and hovered.name and hovered.name ~= "" then
+        if hovered and hovered.type ~= MARKER.TREE and hovered.type ~= MARKER.ROCK
+            and hovered.type ~= MARKER.ROCK_BORDER and hovered.name and hovered.name ~= "" then
             surface.SetFont("DermaDefaultBold")
             local tw, th = surface.GetTextSize(hovered.name)
             local boxW = math.max(110, tw + 18)
@@ -512,4 +550,51 @@ hook.Add("PlayerButtonDown", "BookDota_MinimapTeleportCancelKey", function(ply, 
     if button == MOUSE_RIGHT or button == KEY_ESCAPE then
         BOOK_DOTA.CancelTeleportSelection()
     end
+end)
+
+
+-- Hold Map Overview (C by default) to inspect the map and place team pings.
+local function GetMapOverviewKey()
+    local cv = GetConVar("bookdota_bind_map_overview")
+    return tonumber(cv and cv:GetString()) or KEY_C
+end
+
+hook.Add("PlayerButtonDown", "BookDota_MapOverviewHold", function(ply, key)
+    if ply ~= LocalPlayer() or key ~= GetMapOverviewKey() then return end
+    if not IsValid(ply) or not ply:Alive() or (ply:Team() ~= 2 and ply:Team() ~= 3)
+        or ply:GetNWBool("InLobby", false) then return end
+    mapOverviewHeld = true
+    gui.EnableScreenClicker(true)
+end)
+
+hook.Add("PlayerButtonUp", "BookDota_MapOverviewRelease", function(ply, key)
+    if ply ~= LocalPlayer() or key ~= GetMapOverviewKey() then return end
+    mapOverviewHeld = false
+    if not teleportSelectionActive then gui.EnableScreenClicker(false) end
+end)
+
+hook.Add("GUIMousePressed", "BookDota_MapOverviewPing", function(mouseCode)
+    if not mapOverviewHeld or teleportSelectionActive then return end
+    if mouseCode ~= MOUSE_LEFT and mouseCode ~= MOUSE_RIGHT then return end
+    local g = lastMapGeometry
+    if not g or not g.bounds then return true end
+    local mx, my = input.GetCursorPos()
+    if mx < g.mapX or mx > g.mapX + g.mapW or my < g.mapY or my > g.mapY + g.mapH then return true end
+    if CurTime() < (BOOK_DOTA._nextMapPing or 0) then return true end
+    BOOK_DOTA._nextMapPing = CurTime() + 1
+    local wx = (mx - g.mapX) / math.max(g.mapW, 1)
+    local wy = 1 - (my - g.mapY) / math.max(g.mapH, 1)
+    local pos = Vector(Lerp(wx, g.bounds.minX, g.bounds.maxX), Lerp(wy, g.bounds.minY, g.bounds.maxY), 0)
+    local kind = mouseCode == MOUSE_RIGHT and 1 or 0
+    net.Start("BookDota_MapPing")
+        net.WriteVector(pos)
+        net.WriteUInt(kind, 1)
+    net.SendToServer()
+    surface.PlaySound(kind == 1 and "dota/Ui_ping_attack_layer.ogg" or "dota/ui_ping.ogg")
+    return true
+end)
+
+hook.Add("ShutDown", "BookDota_MapOverviewCleanup", function()
+    mapOverviewHeld = false
+    if not teleportSelectionActive then gui.EnableScreenClicker(false) end
 end)
