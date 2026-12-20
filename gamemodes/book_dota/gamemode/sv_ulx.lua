@@ -12,6 +12,20 @@ local CATEGORY = "Dota"
 local COMMAND_PREFIX = "ulx dota_"
 local REGISTERED = false
 
+if SERVER then
+    util.AddNetworkString("BookDota_DarkMoonMusic")
+
+    -- A player joining during Dark Moon must receive the current music state.
+    hook.Add("PlayerInitialSpawn", "BookDota_DarkMoonMusic_InitialState", function(ply)
+        timer.Simple(3, function()
+            if not IsValid(ply) then return end
+            net.Start("BookDota_DarkMoonMusic")
+                net.WriteBool(GetGlobalBool("BookDota_DarkMoon", false))
+            net.Send(ply)
+        end)
+    end)
+end
+
 local function Tell(ply, message)
     if IsValid(ply) then
         ply:ChatPrint("[Dota] " .. message)
@@ -596,6 +610,10 @@ local function TryRegisterULX()
     local darkMoonCommand = ulx.command(CATEGORY, "ulx darkmoon", function(calling_ply)
         local enabled = not GetGlobalBool("BookDota_DarkMoon", false)
         SetGlobalBool("BookDota_DarkMoon", enabled)
+
+        net.Start("BookDota_DarkMoonMusic")
+            net.WriteBool(enabled)
+        net.Broadcast()
 
         local message = enabled
             and (ActorName(calling_ply) .. " enabled Dark Moon. Visibility radius: 400.")
