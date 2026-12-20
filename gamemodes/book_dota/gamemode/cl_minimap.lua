@@ -301,6 +301,14 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
             TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER,
             1, Color(0, 0, 0, 240)
         )
+        draw.SimpleTextOutlined(
+            "Double tap TP key: Fountain",
+            "DermaDefault",
+            x + size / 2, y + size + 31,
+            Color(190, 210, 235),
+            TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER,
+            1, Color(0, 0, 0, 240)
+        )
 
         local mx, my = input.GetCursorPos()
         local hovered = nil
