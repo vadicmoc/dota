@@ -287,14 +287,16 @@ local function DrawBarLabel(color, text, x, y)
 end
 
 local function DrawBarValue(theme, x, y, w, h, text)
-    draw.SimpleText(
+    draw.SimpleTextOutlined(
         text,
         "BookDota_HUD_Value",
         x + w / 2,
         y + h / 2 + 1,
         theme.value,
         TEXT_ALIGN_CENTER,
-        TEXT_ALIGN_CENTER
+        TEXT_ALIGN_CENTER,
+        1,
+        Color(0, 0, 0, 255)
     )
 end
 
