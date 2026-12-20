@@ -83,6 +83,16 @@ local function GetEntityTeam(ent)
     return 0
 end
 
+local function GetMarkerName(ent, fallback)
+    if IsValid(ent) then
+        local label = ent:GetNWString("BookDota_Label", "")
+        if label ~= "" then return label end
+        if ent:IsPlayer() then return ent:Nick() end
+        if ent.PrintName and ent.PrintName ~= "" then return ent.PrintName end
+    end
+    return fallback or "Unknown"
+end
+
 local function BuildMapBounds()
     local minX, maxX = math.huge, -math.huge
     local minY, maxY = math.huge, -math.huge
@@ -157,7 +167,16 @@ local function BuildStaticMarkers()
                 type = markerType,
                 team = GetEntityTeam(ent),
                 pos = ent:GetPos(),
-                angle = 0
+                angle = 0,
+                entityIndex = ent:EntIndex(),
+                name = GetMarkerName(ent, ({
+                    thaum_fountain = "Fountain",
+                    thaum_tower = "Tower",
+                    thaum_avanpost = "Outpost",
+                    thaum_portal = "Portal",
+                    thaum_altar = "Altar of Restoration",
+                    thaum_sanctum = "Sanctum"
+                })[class])
             }
         end
     end
@@ -174,7 +193,9 @@ local function BuildStaticMarkers()
                 type = MARKER.ROSHAN,
                 team = 0,
                 pos = node:GetPos(),
-                angle = 0
+                angle = 0,
+                entityIndex = node:EntIndex(),
+                name = "Roshan"
             }
         elseif NEUTRAL_CAMP_CLASSES[spawnClass] then
             result[#result + 1] = {
@@ -182,6 +203,8 @@ local function BuildStaticMarkers()
                 team = 0,
                 pos = node:GetPos(),
                 angle = 0,
+                entityIndex = node:EntIndex(),
+                name = "Neutral Camp",
                 campID = node:EntIndex()
             }
         end
@@ -219,7 +242,9 @@ local function BuildNatureMarkers()
                 type = markerType,
                 team = 0,
                 pos = ent:GetPos(),
-                angle = 0
+                angle = 0,
+                entityIndex = ent:EntIndex(),
+                name = isTree and "Tree" or "Rock"
             }
         end
     end
@@ -287,6 +312,8 @@ local function CollectDynamicMarkers()
             team = team,
             pos = ply:GetPos(),
             angle = ply:EyeAngles().y,
+            entityIndex = ply:EntIndex(),
+            name = ply:Nick(),
             player = ply
         }
     end
@@ -302,7 +329,9 @@ local function CollectDynamicMarkers()
                 type = MARKER.CREEP,
                 team = team,
                 pos = ent:GetPos(),
-                angle = 0
+                angle = 0,
+                entityIndex = ent:EntIndex(),
+                name = GetMarkerName(ent, "Lane Creep")
             }
         end
     end
@@ -317,7 +346,9 @@ local function CollectDynamicMarkers()
             type = MARKER.WARD,
             team = team,
             pos = ward:GetPos(),
-            angle = 0
+            angle = 0,
+            entityIndex = ward:EntIndex(),
+            name = GetMarkerName(ward, "Ward")
         }
     end
 
@@ -341,6 +372,8 @@ local function SendMapToPlayer(ply, dynamicMarkers)
                 team = marker.team,
                 pos = marker.pos,
                 angle = marker.angle,
+                entityIndex = marker.entityIndex,
+                name = marker.name,
                 visited = visitState and visitState.camps[marker.campID] == true
             }
         else
@@ -377,6 +410,8 @@ local function SendMapToPlayer(ply, dynamicMarkers)
             net.WriteVector(marker.pos)
             net.WriteFloat(marker.angle or 0)
             net.WriteBool(marker.player == ply or marker.visited == true)
+            net.WriteUInt(marker.entityIndex or 0, 16)
+            net.WriteString(marker.name or "Unknown")
         end
     net.Send(ply)
 end
