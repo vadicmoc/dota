@@ -592,6 +592,20 @@ local function TryRegisterULX()
         { type = ULib.cmds.NumArg, min = 1, max = 10, hint = "count" },
     })
 
+    -- Toggle the global Dark Moon environment.
+    ulx.command(CATEGORY, "ulx darkmoon", function(calling_ply)
+        local enabled = not GetGlobalBool("BookDota_DarkMoon", false)
+        SetGlobalBool("BookDota_DarkMoon", enabled)
+
+        local message = enabled
+            and (ActorName(calling_ply) .. " enabled Dark Moon. Visibility radius: 400.")
+            or (ActorName(calling_ply) .. " disabled Dark Moon.")
+
+        Broadcast(message)
+    end, "!darkmoon")
+        :defaultAccess(access)
+        :help("Toggles pitch darkness, 400-unit visibility and the moon.")
+
     REGISTERED = true
 
     -- XGUI builds its command list once during initialization and refreshes
