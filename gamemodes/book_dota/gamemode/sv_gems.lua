@@ -887,18 +887,44 @@ hook.Add("PlayerSpawn", "LOTB_Gems_ReapplyStats", function(ply)
 end)
 
 -- Weapon gem stats are active while the weapon remains in the player's inventory.
--- Refresh only when the weapon inventory signature changes.
+-- Refresh only when the weapon inventory changes. Compare class counts directly:
+-- this avoids sorting the weapon list and building a temporary concatenated string
+-- every half-second, while still treating duplicate weapons as separate entries.
 timer.Create("LOTB_Gems_WeaponInventoryWatch", 0.5, 0, function()
     for _, ply in ipairs(player.GetAll()) do
         if not IsValid(ply) or not ply.LOTBGemData then continue end
-        local classes = {}
+
+        local currentCounts = {}
         for _, wep in ipairs(ply:GetWeapons()) do
-            if IsValid(wep) then classes[#classes + 1] = wep:GetClass() end
+            if IsValid(wep) then
+                local classname = wep:GetClass()
+                currentCounts[classname] = (currentCounts[classname] or 0) + 1
+            end
         end
-        table.sort(classes)
-        local signature = table.concat(classes, "|")
-        if signature ~= ply._LOTBGemWeaponSignature then
-            ply._LOTBGemWeaponSignature = signature
+
+        local previousCounts = ply._LOTBGemWeaponCounts
+        local changed = not previousCounts
+
+        if not changed then
+            for classname, count in pairs(currentCounts) do
+                if previousCounts[classname] ~= count then
+                    changed = true
+                    break
+                end
+            end
+
+            if not changed then
+                for classname, count in pairs(previousCounts) do
+                    if currentCounts[classname] ~= count then
+                        changed = true
+                        break
+                    end
+                end
+            end
+        end
+
+        if changed then
+            ply._LOTBGemWeaponCounts = currentCounts
             if EQUIPMENT and EQUIPMENT.ApplyBuffs then EQUIPMENT.ApplyBuffs(ply) end
             SendSync(ply)
         end
