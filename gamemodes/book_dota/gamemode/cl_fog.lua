@@ -4,7 +4,7 @@ if not CLIENT then return end
 
 -- =========================================================
 -- BOOK DOTA - DAY/NIGHT DISTANCE FOG
--- Day: 1000 units. Night: 800 units.
+-- Day: 1800 units. Night: 1000 units.
 -- =========================================================
 
 local DAY_RADIUS = 1800
@@ -12,6 +12,7 @@ local NIGHT_RADIUS = 1000
 
 local FOG_UPDATE_INTERVAL = 0.1
 local ENTITY_UPDATE_INTERVAL = 0.15
+local FOG_BLEND_DURATION = 4 -- seconds to smoothly follow day/night changes
 
 local DAY_FOG_COLOR = Vector(132, 148, 148)
 local NIGHT_FOG_COLOR = Vector(12, 17, 28)
@@ -21,6 +22,8 @@ local currentRadiusSqr = NIGHT_RADIUS * NIGHT_RADIUS
 local currentRenderRadiusSqr = (NIGHT_RADIUS * 1.1) * (NIGHT_RADIUS * 1.1)
 local currentFogColor = Color(12, 17, 28)
 local currentFogStart = NIGHT_RADIUS * 0.58
+local currentNightWeight = nil
+local lastFogProfileUpdate = nil
 
 local nextEntityUpdate = 0
 local fogOrigin = nil
@@ -61,7 +64,24 @@ local function UpdateFogProfile()
         return
     end
 
-    local nightWeight = GetNightWeight()
+    local targetNightWeight = GetNightWeight()
+    local now = CurTime()
+
+    if currentNightWeight == nil then
+        -- Avoid a visible transition when the client first loads the HUD.
+        currentNightWeight = targetNightWeight
+    else
+        local deltaTime = math.max(0, now - (lastFogProfileUpdate or now))
+        local maxChange = deltaTime / FOG_BLEND_DURATION
+        currentNightWeight = math.Approach(
+            currentNightWeight,
+            targetNightWeight,
+            maxChange
+        )
+    end
+
+    lastFogProfileUpdate = now
+    local nightWeight = currentNightWeight
 
     currentRadius = Lerp(nightWeight, DAY_RADIUS, NIGHT_RADIUS)
     currentRadiusSqr = currentRadius * currentRadius
