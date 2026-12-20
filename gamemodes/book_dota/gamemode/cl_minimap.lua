@@ -201,8 +201,18 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
     if not mapBounds then return end
 
     local size = 280
-    local x = 24
-    local y = ScrH() - size - 24
+    local defaultX = 24
+    local defaultY = ScrH() - size - 24
+    local layout = BOOK_DOTA and BOOK_DOTA.HUDLayout
+    local x, y = defaultX, defaultY
+
+    if layout and layout.GetPosition then
+        x, y = layout.GetPosition("minimap", defaultX, defaultY)
+    end
+
+    -- Keep the complete HUD panel on-screen even with large saved offsets.
+    x = math.Clamp(x, 5, ScrW() - size - 5)
+    y = math.Clamp(y, 5, ScrH() - size - 5)
 
     -- Compact, framed HUD panel without a title or text.
     draw.RoundedBox(6, x - 5, y - 5, size + 10, size + 10, Color(0, 0, 0, 205))
