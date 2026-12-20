@@ -596,6 +596,78 @@ for _, pair in ipairs(KEY_NAMES_MAP) do
     if value ~= nil then keyNames[value] = pair[2] end
 end
 
+local function BuildHUDLayout(parent)
+    AddLine(parent, "HUD Layout", "BookDota_Info_Head", THEME.title, 8)
+    AddLine(parent, "Adjust each element independently. X/Y are pixel offsets from its default screen position. Changes are saved locally.", "BookDota_Info_Small", THEME.dim, 10)
+
+    local layout = BOOK_DOTA.HUDLayout
+    if not layout or not layout.Elements then
+        AddLine(parent, "HUD layout module is not loaded.", "BookDota_Info_Body", THEME.dim, 6)
+        return
+    end
+
+    for _, element in ipairs(layout.Elements) do
+        local row = vgui.Create("DPanel", parent)
+        row:SetTall(76)
+        row:Dock(TOP)
+        row:DockMargin(0, 0, 0, 8)
+        row.Paint = function(_, w, h)
+            draw.RoundedBox(4, 0, 0, w, h, THEME.panelAlt)
+            surface.SetDrawColor(THEME.frameOuter)
+            surface.DrawOutlinedRect(0, 0, w, h, 1)
+            draw.SimpleText(element.name, "BookDota_Info_Body", 10, 10, THEME.gold, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        end
+
+        local xSlider = vgui.Create("DNumSlider", row)
+        xSlider:SetText("X")
+        xSlider:SetMinMax(-ScrW(), ScrW())
+        xSlider:SetDecimals(0)
+        xSlider:SetDark(true)
+        local currentX, currentY = layout.GetOffset(element.id)
+        xSlider:SetValue(currentX)
+        xSlider.OnValueChanged = function(_, value)
+            RunConsoleCommand("bookdota_hud_" .. element.id .. "_x", tostring(math.Round(value)))
+        end
+
+        local ySlider = vgui.Create("DNumSlider", row)
+        ySlider:SetText("Y")
+        ySlider:SetMinMax(-ScrH(), ScrH())
+        ySlider:SetDecimals(0)
+        ySlider:SetDark(true)
+        ySlider:SetValue(currentY)
+        ySlider.OnValueChanged = function(_, value)
+            RunConsoleCommand("bookdota_hud_" .. element.id .. "_y", tostring(math.Round(value)))
+        end
+
+        local reset = vgui.Create("DButton", row)
+        reset:SetText("Reset")
+        reset:SetFont("DermaDefaultBold")
+        reset.DoClick = function()
+            layout.Reset(element.id)
+            xSlider:SetValue(0)
+            ySlider:SetValue(0)
+        end
+
+        row.PerformLayout = function(_, w)
+            xSlider:SetPos(8, 24)
+            xSlider:SetSize(w - 118, 24)
+            ySlider:SetPos(8, 49)
+            ySlider:SetSize(w - 118, 24)
+            reset:SetPos(w - 98, 34)
+            reset:SetSize(88, 30)
+        end
+    end
+
+    local resetAll = vgui.Create("DButton", parent)
+    resetAll:Dock(TOP)
+    resetAll:SetTall(34)
+    resetAll:SetText("Reset all HUD positions")
+    resetAll:SetFont("DermaDefaultBold")
+    resetAll.DoClick = function()
+        layout.Reset()
+    end
+end
+
 local function BuildSettings(parent)
     AddLine(parent, "Settings", "BookDota_Info_Head", THEME.title, 10)
     AddLine(parent, "Client-side settings. Saved locally.", "BookDota_Info_Small", THEME.dim, 10)
@@ -784,6 +856,7 @@ end
 -- =========================================================
 local CATEGORIES = {
     { id = "settings",   name = "Settings",   build = BuildSettings   },  -- самый верх
+    { id = "hudlayout",  name = "HUD Layout", build = BuildHUDLayout },
     { id = "controls",   name = "Controls",   build = BuildControls   },  -- сразу под ним
     { id = "overview",   name = "Overview",   build = BuildOverview   },
     { id = "roles",      name = "Roles",      build = BuildRoles      },
