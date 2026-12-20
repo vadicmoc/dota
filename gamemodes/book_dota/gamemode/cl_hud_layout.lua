@@ -48,16 +48,18 @@ local chaosPhases = {
 function HUDLayout.GetChaosOffset(id)
     if not GetGlobalBool("BookDota_DarkMoon", false) then return 0, 0 end
 
-    local t = CurTime() * 1.35
+    -- Faster, less predictable drift with a much wider vertical spread.
+    local t = CurTime() * 2.65
     local phase = chaosPhases[id] or 0
     local width = ScrW()
     local height = ScrH()
 
-    -- Two frequencies prevent the movement from looking like a simple circle.
-    local x = math.sin(t + phase) * width * 0.31
-        + math.sin(t * 0.57 + phase * 2.1) * width * 0.16
-    local y = math.cos(t * 0.83 + phase * 1.37) * height * 0.28
-        + math.sin(t * 1.41 + phase * 0.73) * height * 0.12
+    local x = math.sin(t * 1.00 + phase) * width * 0.34
+        + math.sin(t * 1.73 + phase * 2.1) * width * 0.20
+        + math.cos(t * 2.31 + phase * 0.63) * width * 0.10
+    local y = math.cos(t * 1.19 + phase * 1.37) * height * 0.42
+        + math.sin(t * 1.91 + phase * 0.73) * height * 0.22
+        + math.cos(t * 2.57 + phase * 1.83) * height * 0.12
 
     return x, y
 end
