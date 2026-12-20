@@ -386,6 +386,10 @@ timer.Create("BookDota_Minimap_ServerSync", SEND_INTERVAL, 0, function()
     if now >= nextStaticRefresh then
         nextStaticRefresh = now + STATIC_REFRESH
         staticMarkers = BuildStaticMarkers()
+        local natureMarkers = BuildNatureMarkers()
+        for _, marker in ipairs(natureMarkers) do
+            staticMarkers[#staticMarkers + 1] = marker
+        end
         mapBounds = BuildMapBounds()
     end
 
