@@ -473,3 +473,46 @@ timer.Create("BookDota_Minimap_ServerSync", SEND_INTERVAL, 0, function()
         SendMapToPlayer(ply, dynamicMarkers)
     end
 end)
+
+
+-- Team-shared map pings. One active ping per player; clients replace it by SteamID.
+util.AddNetworkString("BookDota_MapPing")
+local mapPingCooldowns = {}
+
+net.Receive("BookDota_MapPing", function(_, ply)
+    if not IsValid(ply) or not ply:Alive() then return end
+    local teamID = ply:Team()
+    if (teamID ~= 2 and teamID ~= 3) or ply:GetNWBool("InLobby", false) then return end
+    local phase = BOOK_DOTA and BOOK_DOTA.State and BOOK_DOTA.State.phase
+    if phase ~= "prep" and phase ~= "battle" then return end
+
+    local sid = ply:SteamID64()
+    local now = CurTime()
+    if now - (mapPingCooldowns[sid] or 0) < 1 then return end
+
+    local pos = net.ReadVector()
+    local kind = net.ReadUInt(1)
+    if not isvector(pos) or not mapBounds then return end
+    if pos.x < mapBounds.minX or pos.x > mapBounds.maxX
+        or pos.y < mapBounds.minY or pos.y > mapBounds.maxY then return end
+    if ply:GetPos():DistToSqr(pos) > 30000 * 30000 then return end
+
+    mapPingCooldowns[sid] = now
+    for _, teammate in ipairs(player.GetAll()) do
+        if not IsValid(teammate) or teammate:Team() ~= teamID
+            or teammate:GetNWBool("InLobby", false) then continue end
+        net.Start("BookDota_MapPing")
+            net.WriteVector(pos)
+            net.WriteUInt(kind, 1)
+            net.WriteString(string.sub(ply:Nick(), 1, 24))
+            net.WriteString(sid)
+        net.Send(teammate)
+        if teammate ~= ply then
+            teammate:EmitSound(kind == 1 and "dota/Ui_ping_attack_layer.ogg" or "dota/ui_ping.ogg", 65, 100)
+        end
+    end
+end)
+
+hook.Add("PlayerDisconnected", "BookDota_MapPingCooldownCleanup", function(ply)
+    if IsValid(ply) then mapPingCooldowns[ply:SteamID64()] = nil end
+end)
