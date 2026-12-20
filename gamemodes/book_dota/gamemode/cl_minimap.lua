@@ -17,11 +17,21 @@ local MARKER = {
     PLAYER = 8,
     CREEP = 9,
     WARD = 10,
-    NEUTRAL_CAMP = 11
+    NEUTRAL_CAMP = 11,
+    TREE = 12,
+    ROCK = 13
 }
 
 local mapBounds = nil
 local mapMarkers = {}
+
+CreateClientConVar("bookdota_minimap_size", "280", true, false)
+CreateClientConVar("bookdota_minimap_background_alpha", "242", true, false)
+CreateClientConVar("bookdota_minimap_marker_alpha", "255", true, false)
+
+local function MarkerColor(color, alpha)
+    return Color(color.r, color.g, color.b, math.Clamp(color.a * alpha, 0, 255))
+end
 
 net.Receive(NET_NAME, function()
     mapBounds = {
@@ -153,7 +163,9 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
     if x < mapX - 10 or x > mapX + mapW + 10 then return end
     if y < mapY - 10 or y > mapY + mapH + 10 then return end
 
-    local teamColor = GetTeamColor(marker.team, ownTeam)
+    local markerAlphaCV = GetConVar("bookdota_minimap_marker_alpha")
+    local markerAlpha = math.Clamp((markerAlphaCV and markerAlphaCV:GetFloat() or 255) / 255, 0, 1)
+    local teamColor = MarkerColor(GetTeamColor(marker.team, ownTeam), markerAlpha)
 
     if marker.type == MARKER.FOUNTAIN then
         DrawCircleMarker(x, y, 6, teamColor, Color(8, 15, 13, 255))
@@ -164,30 +176,36 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
         surface.DrawCircle(x, y, 4.5, teamColor.r, teamColor.g, teamColor.b, teamColor.a)
         surface.DrawCircle(x, y, 2.5, teamColor.r, teamColor.g, teamColor.b, teamColor.a)
     elseif marker.type == MARKER.PORTAL then
-        DrawCircleMarker(x, y, 3.5, COLOR.purple, Color(65, 20, 80, 255))
+        DrawCircleMarker(x, y, 3.5, MarkerColor(COLOR.purple, markerAlpha), MarkerColor(Color(65, 20, 80, 255), markerAlpha))
     elseif marker.type == MARKER.ALTAR then
         -- Altar of Restoration heals in the current entity code.
-        DrawSquareMarker(x, y, 4.2, COLOR.blue)
+        DrawSquareMarker(x, y, 4.2, MarkerColor(COLOR.blue, markerAlpha))
     elseif marker.type == MARKER.SANCTUM then
         -- Sanctum is the trade/purchase location in the current entity code.
-        DrawSquareMarker(x, y, 4.2, COLOR.orange)
+        DrawSquareMarker(x, y, 4.2, MarkerColor(COLOR.orange, markerAlpha))
     elseif marker.type == MARKER.ROSHAN then
-        DrawTriangle(x, y, 0, 8, COLOR.roshan)
+        DrawTriangle(x, y, 0, 8, MarkerColor(COLOR.roshan, markerAlpha))
     elseif marker.type == MARKER.PLAYER then
         if marker.isSelf then
-            DrawPlayerArrow(x, y, marker.angle, 7.5, COLOR.allyBright)
+            DrawPlayerArrow(x, y, marker.angle, 7.5, MarkerColor(COLOR.allyBright, markerAlpha))
         elseif marker.team == ownTeam then
             DrawPlayerArrow(x, y, marker.angle, 4.8, teamColor)
         else
-            DrawPlayerArrow(x, y, marker.angle, 5.5, COLOR.enemy)
+            DrawPlayerArrow(x, y, marker.angle, 5.5, MarkerColor(COLOR.enemy, markerAlpha))
         end
     elseif marker.type == MARKER.CREEP then
-        DrawFilledDot(x, y, 2, COLOR.ally)
+        DrawFilledDot(x, y, 2, MarkerColor(COLOR.ally, markerAlpha))
     elseif marker.type == MARKER.WARD then
-        DrawWardEye(x, y, COLOR.allyBright)
+        DrawWardEye(x, y, MarkerColor(COLOR.allyBright, markerAlpha))
     elseif marker.type == MARKER.NEUTRAL_CAMP then
         local campColor = marker.isSelf and COLOR.neutralVisited or COLOR.neutralCamp
-        DrawHollowTriangle(x, y, 90, 3.8, campColor)
+        DrawHollowTriangle(x, y, 90, 3.8, MarkerColor(campColor, markerAlpha))
+    elseif marker.type == MARKER.TREE then
+        surface.SetDrawColor(26, 44, 47, math.floor(255 * markerAlpha))
+        surface.DrawLine(x, y - 3, x, y + 3)
+    elseif marker.type == MARKER.ROCK then
+        surface.SetDrawColor(26, 44, 47, math.floor(255 * markerAlpha))
+        surface.DrawRect(x - 2, y - 2, 4, 4)
     end
 end
 
@@ -200,7 +218,8 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
     if ply:GetNWBool("InLobby", false) then return end
     if not mapBounds then return end
 
-    local size = 280
+    local sizeCV = GetConVar("bookdota_minimap_size")
+    local size = math.Clamp(sizeCV and sizeCV:GetInt() or 280, 160, 480)
     local defaultX = ScrW() - size - 24
     local defaultY = ScrH() - size - 24
     local layout = BOOK_DOTA and BOOK_DOTA.HUDLayout
@@ -215,9 +234,11 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
     y = math.Clamp(y, 5, ScrH() - size - 5)
 
     -- Compact, framed HUD panel without a title or text.
-    draw.RoundedBox(6, x - 5, y - 5, size + 10, size + 10, Color(0, 0, 0, 205))
-    draw.RoundedBox(5, x - 2, y - 2, size + 4, size + 4, COLOR.hudEdge)
-    draw.RoundedBox(4, x, y, size, size, COLOR.background)
+    local bgAlphaCV = GetConVar("bookdota_minimap_background_alpha")
+    local bgAlpha = math.Clamp(bgAlphaCV and bgAlphaCV:GetInt() or 242, 0, 255)
+    draw.RoundedBox(6, x - 5, y - 5, size + 10, size + 10, Color(0, 0, 0, math.floor(bgAlpha * 0.85)))
+    draw.RoundedBox(5, x - 2, y - 2, size + 4, size + 4, Color(COLOR.hudEdge.r, COLOR.hudEdge.g, COLOR.hudEdge.b, bgAlpha))
+    draw.RoundedBox(4, x, y, size, size, Color(COLOR.background.r, COLOR.background.g, COLOR.background.b, bgAlpha))
 
     local inset = 8
     local innerX, innerY = x + inset, y + inset
@@ -231,10 +252,10 @@ hook.Add("HUDPaint", "BookDota_FullAreaMinimap", function()
     local mapX = innerX + (innerW - mapW) * 0.5
     local mapY = innerY + (innerH - mapH) * 0.5
 
-    draw.RoundedBox(2, innerX, innerY, innerW, innerH, COLOR.backgroundInner)
+    draw.RoundedBox(2, innerX, innerY, innerW, innerH, Color(COLOR.backgroundInner.r, COLOR.backgroundInner.g, COLOR.backgroundInner.b, bgAlpha))
 
     -- Subtle radar grid.
-    surface.SetDrawColor(COLOR.grid)
+    surface.SetDrawColor(COLOR.grid.r, COLOR.grid.g, COLOR.grid.b, math.floor(COLOR.grid.a * bgAlpha / 255))
     for i = 1, 3 do
         local gx = mapX + mapW * (i / 4)
         local gy = mapY + mapH * (i / 4)
