@@ -593,6 +593,14 @@ local function TryRegisterULX()
     })
 
     REGISTERED = true
+
+    -- XGUI builds its command list once during initialization and refreshes
+    -- it on UCLChanged. ULX can become available after that initial refresh,
+    -- so notify the client after registering this gamemode's commands.
+    if CLIENT then
+        hook.Run("UCLChanged")
+    end
+
     print("[Dota] ULX commands registered under category: " .. CATEGORY)
     return true
 end
