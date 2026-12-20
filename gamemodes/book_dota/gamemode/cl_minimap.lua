@@ -355,9 +355,10 @@ local function GetTravelTier()
     local equipped = BOOK_DOTA and BOOK_DOTA.EquipData and BOOK_DOTA.EquipData.equipped or {}
     local tier = 0
     for _, classname in pairs(equipped) do
-        if classname == "boots_of_travel_2" then
+        local def = EQUIPMENT and EQUIPMENT.Definitions and EQUIPMENT.Definitions[classname]
+        if def and def.teleport_target_players then
             tier = 2
-        elseif classname == "boots_of_travel" then
+        elseif def and def.teleport_target_creeps then
             tier = math.max(tier, 1)
         end
     end
