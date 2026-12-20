@@ -1,0 +1,283 @@
+-- =========================================================
+-- BOOK DOTA MINIMAP - server snapshots
+-- Sends map-wide markers so clients are not limited by PVS.
+-- =========================================================
+
+if not SERVER then return end
+
+util.AddNetworkString("BookDota_Minimap_Update")
+
+local NET_NAME = "BookDota_Minimap_Update"
+local SEND_INTERVAL = 0.25
+local STATIC_REFRESH = 5
+
+local MARKER = {
+    FOUNTAIN = 1,
+    TOWER = 2,
+    OUTPOST = 3,
+    PORTAL = 4,
+    ALTAR = 5,
+    SANCTUM = 6,
+    ROSHAN = 7,
+    PLAYER = 8,
+    CREEP = 9,
+    WARD = 10
+}
+
+local STATIC_CLASSES = {
+    thaum_fountain = MARKER.FOUNTAIN,
+    thaum_tower = MARKER.TOWER,
+    thaum_avanpost = MARKER.OUTPOST,
+    thaum_portal = MARKER.PORTAL,
+    thaum_altar = MARKER.ALTAR,
+    thaum_sanctum = MARKER.SANCTUM
+}
+
+local BOUNDS_CLASSES = {
+    "thaum_fountain",
+    "thaum_tower",
+    "thaum_avanpost",
+    "thaum_forge",
+    "thaum_sanctum",
+    "thaum_altar",
+    "thaum_portal",
+    "thaum_observer",
+    "ent_book_dota_spawn",
+    "ent_book_dota_ent_spawn",
+    "ent_book_dota_waypoint"
+}
+
+local CREEP_CLASSES = {
+    "book_dota_creep_lane_melee",
+    "book_dota_creep_lane_ranged",
+    "book_dota_creep_lane_catapult"
+}
+
+local staticMarkers = {}
+local mapBounds = nil
+local nextStaticRefresh = 0
+
+local function GetEntityTeam(ent)
+    if not IsValid(ent) then return 0 end
+
+    if ent.GetTeamId then
+        local team = tonumber(ent:GetTeamId()) or 0
+        if team == 2 or team == 3 then return team end
+    end
+
+    local assigned = tonumber(ent.TeamIdAssign) or 0
+    if assigned == 2 or assigned == 3 then return assigned end
+
+    return 0
+end
+
+local function BuildMapBounds()
+    local minX, maxX = math.huge, -math.huge
+    local minY, maxY = math.huge, -math.huge
+
+    for _, class in ipairs(BOUNDS_CLASSES) do
+        for _, ent in ipairs(ents.FindByClass(class)) do
+            if not IsValid(ent) then continue end
+
+            local pos = ent:GetPos()
+            minX = math.min(minX, pos.x)
+            maxX = math.max(maxX, pos.x)
+            minY = math.min(minY, pos.y)
+            maxY = math.max(maxY, pos.y)
+        end
+    end
+
+    -- The playable area is defined by the same anchor radius as the
+    -- boundary system, so the radar includes the whole allowed zone.
+    local padding = 1600
+    if BOOK_DOTA and BOOK_DOTA.CONFIG then
+        padding = tonumber(BOOK_DOTA.CONFIG.BOUNDARY_MAX_DISTANCE) or padding
+    end
+    padding = math.max(padding, 300)
+
+    if minX == math.huge then
+        local world = game.GetWorld()
+        if IsValid(world) then
+            local ok, mins, maxs = pcall(world.GetModelBounds, world)
+            if ok and isvector(mins) and isvector(maxs) then
+                minX, minY = mins.x, mins.y
+                maxX, maxY = maxs.x, maxs.y
+            end
+        end
+    end
+
+    if minX == math.huge then
+        minX, minY = -8192, -8192
+        maxX, maxY = 8192, 8192
+        padding = 0
+    end
+
+    minX = minX - padding
+    maxX = maxX + padding
+    minY = minY - padding
+    maxY = maxY + padding
+
+    if maxX - minX < 1000 then
+        local center = (maxX + minX) * 0.5
+        minX, maxX = center - 500, center + 500
+    end
+    if maxY - minY < 1000 then
+        local center = (maxY + minY) * 0.5
+        minY, maxY = center - 500, center + 500
+    end
+
+    return {
+        minX = minX,
+        maxX = maxX,
+        minY = minY,
+        maxY = maxY
+    }
+end
+
+local function BuildStaticMarkers()
+    local result = {}
+
+    for class, markerType in pairs(STATIC_CLASSES) do
+        for _, ent in ipairs(ents.FindByClass(class)) do
+            if not IsValid(ent) then continue end
+
+            result[#result + 1] = {
+                type = markerType,
+                team = GetEntityTeam(ent),
+                pos = ent:GetPos(),
+                angle = 0
+            }
+        end
+    end
+
+    -- Roshan's marker is tied to his configured spawn node, not to the
+    -- boss entity, so it remains visible while Roshan is dead/respawning.
+    for _, node in ipairs(ents.FindByClass("ent_book_dota_ent_spawn")) do
+        if not IsValid(node) or not node.GetSpawnClass then continue end
+        if node:GetSpawnClass() ~= "book_dota_creep_roshan" then continue end
+
+        result[#result + 1] = {
+            type = MARKER.ROSHAN,
+            team = 0,
+            pos = node:GetPos(),
+            angle = 0
+        }
+    end
+
+    return result
+end
+
+local function CollectDynamicMarkers()
+    local result = {}
+
+    for _, ply in ipairs(player.GetAll()) do
+        if not IsValid(ply) then continue end
+
+        local team = ply:Team()
+        if team ~= 2 and team ~= 3 then continue end
+        if ply:GetNWBool("InLobby", false) then continue end
+
+        result[#result + 1] = {
+            type = MARKER.PLAYER,
+            team = team,
+            pos = ply:GetPos(),
+            angle = ply:EyeAngles().y,
+            player = ply
+        }
+    end
+
+    for _, class in ipairs(CREEP_CLASSES) do
+        for _, ent in ipairs(ents.FindByClass(class)) do
+            if not IsValid(ent) or ent:Health() <= 0 then continue end
+
+            local team = GetEntityTeam(ent)
+            if team ~= 2 and team ~= 3 then continue end
+
+            result[#result + 1] = {
+                type = MARKER.CREEP,
+                team = team,
+                pos = ent:GetPos(),
+                angle = 0
+            }
+        end
+    end
+
+    for _, ward in ipairs(ents.FindByClass("thaum_ward")) do
+        if not IsValid(ward) then continue end
+
+        local team = GetEntityTeam(ward)
+        if team ~= 2 and team ~= 3 then continue end
+
+        result[#result + 1] = {
+            type = MARKER.WARD,
+            team = team,
+            pos = ward:GetPos(),
+            angle = 0
+        }
+    end
+
+    return result
+end
+
+local function SendMapToPlayer(ply, dynamicMarkers)
+    if not IsValid(ply) then return end
+
+    local ownTeam = ply:Team()
+    if (ownTeam ~= 2 and ownTeam ~= 3) or ply:GetNWBool("InLobby", false) then return end
+    if not mapBounds then return end
+
+    local markers = {}
+
+    for _, marker in ipairs(staticMarkers) do
+        markers[#markers + 1] = marker
+    end
+
+    for _, marker in ipairs(dynamicMarkers) do
+        if marker.type == MARKER.PLAYER then
+            local other = marker.player
+            if not IsValid(other) then continue end
+            if other ~= ply and not other:Alive() then continue end
+
+            markers[#markers + 1] = marker
+        elseif marker.team == ownTeam then
+            -- Allied lane creeps and allied wards only.
+            markers[#markers + 1] = marker
+        end
+    end
+
+    local count = math.min(#markers, 1023)
+
+    net.Start(NET_NAME)
+        net.WriteFloat(mapBounds.minX)
+        net.WriteFloat(mapBounds.maxX)
+        net.WriteFloat(mapBounds.minY)
+        net.WriteFloat(mapBounds.maxY)
+        net.WriteUInt(count, 10)
+
+        for i = 1, count do
+            local marker = markers[i]
+            net.WriteUInt(marker.type, 4)
+            net.WriteUInt(marker.team or 0, 2)
+            net.WriteVector(marker.pos)
+            net.WriteFloat(marker.angle or 0)
+            net.WriteBool(marker.player == ply)
+        end
+    net.Send(ply)
+end
+
+timer.Create("BookDota_Minimap_ServerSync", SEND_INTERVAL, 0, function()
+    local now = CurTime()
+
+    if now >= nextStaticRefresh then
+        nextStaticRefresh = now + STATIC_REFRESH
+        staticMarkers = BuildStaticMarkers()
+        mapBounds = BuildMapBounds()
+    end
+
+    if not mapBounds then return end
+
+    local dynamicMarkers = CollectDynamicMarkers()
+    for _, ply in ipairs(player.GetAll()) do
+        SendMapToPlayer(ply, dynamicMarkers)
+    end
+end)
