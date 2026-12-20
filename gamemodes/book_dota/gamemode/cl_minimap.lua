@@ -1,3 +1,5 @@
+BOOK_DOTA = BOOK_DOTA or {}
+
 -- =========================================================
 -- BOOK DOTA MINIMAP - static full-area radar HUD
 -- =========================================================
@@ -466,5 +468,12 @@ hook.Add("Think", "BookDota_MinimapTeleportStateGuard", function()
     if not IsValid(ply) or not ply:Alive() or ply:GetNWBool("InLobby", false) then
         teleportSelectionActive = false
         gui.EnableScreenClicker(false)
+    end
+end)
+
+hook.Add("PlayerButtonDown", "BookDota_MinimapTeleportCancelKey", function(ply, button)
+    if ply ~= LocalPlayer() or not teleportSelectionActive then return end
+    if button == MOUSE_RIGHT or button == KEY_ESCAPE then
+        BOOK_DOTA.CancelTeleportSelection()
     end
 end)
