@@ -857,6 +857,8 @@ function BOOK_DOTA:BuildFallbackSpawns()
     -- =====================================================
     -- TEAM BASES: FOUNTAIN, PLAYER SPAWN, FORGE, FOUNTAIN TOWER
     -- =====================================================
+    local towerPositions = {}
+
     for _, team in ipairs(teams) do
         local basePos = team.base
         local baseDirection = team.direction
@@ -915,6 +917,7 @@ function BOOK_DOTA:BuildFallbackSpawns()
                 "fountain_" .. team.suffix .. ":1"
             )
             Reserve(fountainTowerPos)
+            towerPositions[#towerPositions + 1] = fountainTowerPos
         end
     end
 
@@ -984,14 +987,52 @@ function BOOK_DOTA:BuildFallbackSpawns()
                 local centerPoint = GetRoutePoint(directedRoute, fraction)
                 if not centerPoint then continue end
 
-                local towerOffset = team.id == 2 and 115 or -115
-                local towerPos = FindGroundPosition(
-                    navAreas,
-                    centerPoint.x + side.x * towerOffset,
-                    centerPoint.y + side.y * towerOffset,
-                    centerPoint.z,
-                    180
-                )
+                -- Use the local lane direction, not the global map axis.
+                -- Since each team's route runs in the opposite direction,
+                -- the same positive local-side offset places their towers
+                -- on opposite sides of the lane.
+                local beforePoint = GetRoutePoint(directedRoute, math.max(0, fraction - 0.015))
+                local afterPoint = GetRoutePoint(directedRoute, math.min(1, fraction + 0.015))
+                local tangent = (afterPoint or centerPoint) - (beforePoint or centerPoint)
+                tangent.z = 0
+
+                if tangent:LengthSqr() < 1 then
+                    tangent = team.direction
+                else
+                    tangent:Normalize()
+                end
+
+                local laneSide = Vector(-tangent.y, tangent.x, 0)
+                local towerPos
+                local towerOffsets = { 260, 340, 420, 500 }
+
+                -- Ground snapping can return the same nav-area point for
+                -- two nearby requests. Reject positions that would stack
+                -- this tower on any previously generated tower.
+                for _, offset in ipairs(towerOffsets) do
+                    local candidate = FindGroundPosition(
+                        navAreas,
+                        centerPoint.x + laneSide.x * offset,
+                        centerPoint.y + laneSide.y * offset,
+                        centerPoint.z,
+                        180
+                    )
+
+                    if candidate then
+                        local separated = true
+                        for _, existing in ipairs(towerPositions) do
+                            if candidate:DistToSqr(existing) < 360 * 360 then
+                                separated = false
+                                break
+                            end
+                        end
+
+                        if separated then
+                            towerPos = candidate
+                            break
+                        end
+                    end
+                end
 
                 if towerPos then
                     AddEntityNode(
@@ -1005,6 +1046,7 @@ function BOOK_DOTA:BuildFallbackSpawns()
                         laneId .. ":" .. tier
                     )
                     Reserve(towerPos)
+                    towerPositions[#towerPositions + 1] = towerPos
 
                     -- Defense mode uses guard spawn nodes to place allied
                     -- defenders around the Radiant side's outer lane towers.
