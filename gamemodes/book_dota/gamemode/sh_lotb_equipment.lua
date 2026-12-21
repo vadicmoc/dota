@@ -287,7 +287,7 @@ EQUIPMENT.Definitions = {
             cooldown = 12,
             blink_dagger = true,
             sound = "dota/custom_blink_dagger.ogg", -- arrival sound
-            departure_sound = "dota/custom_blink_dagger_departure.ogg",
+            departure_sound = "dota/custom_blink_departure.ogg",
         },
         rarity = "rare",
     },
@@ -339,7 +339,7 @@ EQUIPMENT.Definitions = {
         active = {
             cooldown = 9, range = 1500, blink_dagger = true, arcane_blink = true,
             sound = "dota/custom_arcane_blink.ogg", -- arrival sound
-            departure_sound = "dota/custom_arcane_blink_departure.ogg",
+            departure_sound = "dota/custom_blink_departure.ogg",
         },
         rarity = "epic",
         crafted = true,
@@ -352,7 +352,7 @@ EQUIPMENT.Definitions = {
         active = {
             cooldown = 12, range = 1200, blink_dagger = true, swift_blink = true,
             sound = "dota/custom_swift_blink.ogg", -- arrival sound
-            departure_sound = "dota/custom_swift_blink_departure.ogg",
+            departure_sound = "dota/custom_blink_departure.ogg",
         },
         rarity = "epic",
         crafted = true,
@@ -365,7 +365,7 @@ EQUIPMENT.Definitions = {
         active = {
             cooldown = 12, range = 1200, blink_dagger = true, overwhelming_blink = true,
             sound = "dota/custom_overwhelming_blink.ogg", -- arrival sound
-            departure_sound = "dota/custom_overwhelming_blink_departure.ogg",
+            departure_sound = "dota/custom_blink_departure.ogg",
         },
         rarity = "epic",
         crafted = true,
