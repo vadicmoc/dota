@@ -376,6 +376,28 @@ net.Receive("Equip_ActivateActive", function(_, ply)
     end
 end)
 
+local nextEulsManaRegen = {}
+
+hook.Add("Think", "BookDota_EulsManaRegen", function()
+    local now = CurTime()
+    for _, ply in ipairs(player.GetAll()) do
+        if not IsValid(ply) or not ply:Alive() then continue end
+        local hasEuls = false
+        for _, class in pairs(ply.Equipped or {}) do
+            if class == "euls_scepter_of_divinity" then
+                hasEuls = true
+                break
+            end
+        end
+        if hasEuls and now >= (nextEulsManaRegen[ply] or 0) then
+            nextEulsManaRegen[ply] = now + 10
+            ply:GiveAmmo(1, "book_mana", true)
+        elseif not hasEuls then
+            nextEulsManaRegen[ply] = nil
+        end
+    end
+end)
+
 hook.Add("Think", "BookDota_LOTBActiveItems", function()
     local now = CurTime()
     for target, state in pairs(EULS_CYCLONED) do
