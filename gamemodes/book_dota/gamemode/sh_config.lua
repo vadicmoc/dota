@@ -2,7 +2,7 @@ BOOK_DOTA = BOOK_DOTA or {}
 
 -- =========================================================
 -- ТИПЫ УРОНА
--- Пока используются только как идентификаторы.
+-- Если тип не задан явно, урон считается физическим.
 -- Защита, сопротивления и расчёт итогового урона не затрагиваются.
 -- =========================================================
 BOOK_DOTA.DAMAGE_TYPES = {
@@ -36,12 +36,12 @@ function BOOK_DOTA.SetDamageType(dmgInfo, damageType)
 end
 
 function BOOK_DOTA.GetDamageType(dmgInfo)
-    if not dmgInfo then return nil end
+    if not dmgInfo then return BOOK_DOTA.DAMAGE_TYPES.PHYSICAL end
 
     local damageType = bit.band(dmgInfo:GetDamageCustom() or 0, DAMAGE_TYPE_MASK)
     if damageType < BOOK_DOTA.DAMAGE_TYPES.PHYSICAL
         or damageType > BOOK_DOTA.DAMAGE_TYPES.PURE then
-        return nil
+        return BOOK_DOTA.DAMAGE_TYPES.PHYSICAL
     end
 
     return damageType
