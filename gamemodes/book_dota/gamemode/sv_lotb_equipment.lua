@@ -2446,7 +2446,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         if not ActivateGhostScepter(ply, duration) then return end
         ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 22)
             * (1 - GetEquipmentCooldownReduction(ply))
-        ply:EmitSound("dota/Items_ghost_scepter.ogg", 75, 100)
+        ply:EmitSound(def.active.sound or "dota/Items_ghost_scepter.ogg", 75, 100)
         SyncPlayer(ply)
         return
     end
