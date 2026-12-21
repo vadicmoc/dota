@@ -304,6 +304,7 @@ EQUIPMENT.Definitions = {
             duration = 2.5,
             range = 900,
             euls_cyclone = true,
+            sound = "dota/custom_euls_scepter.ogg",
         },
         rarity = "epic",
         crafted = true,
@@ -318,6 +319,7 @@ EQUIPMENT.Definitions = {
         active = {
             cooldown = 20, mana_cost = 6, duration = 2.5, range = 900,
             euls_cyclone = true, wind_waker = true,
+            sound = "dota/custom_wind_waker.ogg",
         },
         rarity = "legendary",
         crafted = true,
