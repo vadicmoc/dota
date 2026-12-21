@@ -18,7 +18,6 @@ util.AddNetworkString("Equip_CycleActive")
 local DMG_CUSTOM_SOULBURN = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.SOULBURN
 local DMG_CUSTOM_REFLECT = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.REFLECT
 local DMG_CUSTOM_CLEAVE = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.CLEAVE
-local DMG_CUSTOM_GHOST_EQUIPMENT = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.GHOST_EQUIPMENT
 
 -- =========================================================
 -- Тег на флоутер урона (CRIT! / PIERCE! / SOULBURN!)
@@ -2074,7 +2073,6 @@ local function EndEulsCyclone(target, applyLandingDamage)
         damage:SetDamage(15)
         damage:SetDamageType(DMG_GENERIC)
         BOOK_DOTA.SetDamageType(damage, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
-        BOOK_DOTA.AddDamageFlag(damage, DMG_CUSTOM_GHOST_EQUIPMENT)
         damage:SetAttacker(attacker)
         damage:SetInflictor(IsValid(state.caster) and state.caster or game.GetWorld())
         target:TakeDamageInfo(damage)
@@ -2448,7 +2446,6 @@ net.Receive("Equip_ActivateActive", function(_, ply)
                 damage:SetDamage(25)
                 damage:SetDamageType(DMG_GENERIC)
                 BOOK_DOTA.SetDamageType(damage, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
-                BOOK_DOTA.AddDamageFlag(damage, DMG_CUSTOM_GHOST_EQUIPMENT)
                 damage:SetAttacker(ply)
                 damage:SetInflictor(ply)
                 target:TakeDamageInfo(damage)
@@ -2750,7 +2747,7 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
     if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_REFLECT)
        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE)
-       or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_GHOST_EQUIPMENT) then
+       then
         return
     end
 
@@ -3511,7 +3508,6 @@ timer.Create("Equip_RadianceAura", 0.5, 0, function()
             local dmg = DamageInfo()
             dmg:SetDamage(dmgAmount)
             BOOK_DOTA.SetDamageType(dmg, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
-            BOOK_DOTA.AddDamageFlag(dmg, DMG_CUSTOM_GHOST_EQUIPMENT)
             dmg:SetAttacker(ply)
             dmg:SetInflictor(ply:GetActiveWeapon() or ply)
             dmg:SetDamageType(DMG_BURN)
@@ -4582,73 +4578,27 @@ end)
 -- end)
 
 -- =========================================================
--- GHOST SCEPTER: selective damage immunity
--- Equipment damage and eligible spell-book damage still work,
--- but deal 30% additional damage during the ghost form.
 -- =========================================================
-local function IsGhostScepterDamageAllowed(dmg)
-    if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
-        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_REFLECT)
-        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE)
-        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_GHOST_EQUIPMENT) then
-        return true
-    end
-
-    local function IsEligibleBookWeapon(weapon)
-        if not IsValid(weapon) then return false end
-        local class = weapon:GetClass()
-        local stored = weapons.GetStored(class)
-        if not stored or stored.Category ~= "Library of the Banished" then
-            return false
-        end
-
-        local sub = string.lower(tostring(stored.SubCategory or ""))
-        local identity = string.lower(class .. " " .. tostring(stored.PrintName or ""))
-        local isStaff = sub == "staff" or sub == "staves"
-            or string.find(identity, "staff", 1, true) ~= nil
-        return sub ~= "artifacts" and (sub ~= "ranged" or isStaff)
-    end
-
-    local cur = dmg:GetInflictor()
-    local seen = {}
-    while IsValid(cur) and not seen[cur] do
-        seen[cur] = true
-        local class = cur:GetClass()
-
-        if EQUIPMENT.Definitions and EQUIPMENT.Definitions[class] then
-            return true
-        end
-        if IsEligibleBookWeapon(cur) then return true end
-
-        -- Some spell projectiles are owned by the player rather than the SWEP.
-        -- In that case, classify the owner's currently held spell book.
-        if cur:IsPlayer() then
-            return IsEligibleBookWeapon(cur:GetActiveWeapon())
-        end
-
-        local owner
-        if cur.GetOwner then owner = cur:GetOwner() end
-        if not IsValid(owner) and cur.Owner then owner = cur.Owner end
-        if IsValid(owner) and owner ~= cur then
-            cur = owner
-        else
-            break
-        end
-    end
-
-    return false
-end
-
+-- GHOST SCEPTER: physical immunity, magical/pure vulnerability
+-- =========================================================
 hook.Add("EntityTakeDamage", "BookDota_GhostScepterDamageFilter", function(target, dmg)
     if not IsValid(target) or not target:IsPlayer() then return end
     local untilTime = target._GhostScepterUntil or 0
     if untilTime <= CurTime() then return end
 
-    if not IsGhostScepterDamageAllowed(dmg) then
+    local damageType = BOOK_DOTA.GetDamageType(dmg)
+
+    -- Физический урон полностью игнорируется.
+    if damageType == BOOK_DOTA.DAMAGE_TYPES.PHYSICAL then
         dmg:SetDamage(0)
         dmg:SetDamageForce(vector_origin)
         return true
     end
 
-    dmg:SetDamage(dmg:GetDamage() * 1.3)
+    -- Магический и чистый урон проходят с увеличением на 30%.
+    if damageType == BOOK_DOTA.DAMAGE_TYPES.MAGICAL
+        or damageType == BOOK_DOTA.DAMAGE_TYPES.PURE then
+        dmg:SetDamage(dmg:GetDamage() * 1.3)
+    end
+    -- Урон без указанного типа не изменяем.
 end)
