@@ -127,7 +127,7 @@ include("sv_chat.lua")
 include("sh_levels.lua")
 include("sv_levels.lua")
 include("sv_spawn_presets.lua")
---include("sv_autogen_spawns.lua")
+include("sv_autogen_spawns.lua")
 
 
 
