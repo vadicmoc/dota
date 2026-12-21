@@ -93,7 +93,14 @@ hook.Add("PlayerButtonDown", "BookDota_CustomBinds", function(ply, button)
         end
         lastActiveUseTime = now
 
-        net.Start("Equip_ActivateActive")
+        local equipData = BOOK_DOTA.EquipData
+        local activeClass = equipData and equipData.equipped
+            and equipData.activeSlot and equipData.equipped[equipData.activeSlot]
+        if activeClass == "blink_dagger" or activeClass == "euls_scepter_of_divinity" then
+            net.Start("BookDota_ActivateSpecialEquipment")
+        else
+            net.Start("Equip_ActivateActive")
+        end
             net.WriteVector(ply:GetAimVector())
         net.SendToServer()
         return
