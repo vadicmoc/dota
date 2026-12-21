@@ -2079,8 +2079,10 @@ hook.Add("Think", "BookDota_EulsCycloneMotion", function()
                 horizontalPos = Vector(target:GetPos().x, target:GetPos().y, state.basePos.z)
             end
             target:SetPos(horizontalPos + Vector(0, 0, descendOffset))
-            target:SetAngles(Angle(0, yaw, 0))
-            target:SetEyeAngles(Angle(0, yaw, 0))
+            if not state.canMove then
+                target:SetAngles(Angle(0, yaw, 0))
+                target:SetEyeAngles(Angle(0, yaw, 0))
+            end
 
             if descendProgress >= 1 then
                 EndEulsCyclone(target, true)
@@ -2093,8 +2095,10 @@ hook.Add("Think", "BookDota_EulsCycloneMotion", function()
             hoverBase = Vector(target:GetPos().x, target:GetPos().y, state.basePos.z)
         end
         target:SetPos(hoverBase + Vector(0, 0, hover))
-        target:SetAngles(Angle(0, yaw, 0))
-        target:SetEyeAngles(Angle(0, yaw, 0))
+        if not state.canMove then
+            target:SetAngles(Angle(0, yaw, 0))
+            target:SetEyeAngles(Angle(0, yaw, 0))
+        end
     end
 end)
 
@@ -2124,6 +2128,17 @@ hook.Add("PlayerShouldTakeDamage", "BookDota_BlinkEulsInvulnerability", function
     if now < (ply:GetNWFloat("BookDota_BlinkInvulnerableUntil", 0) or 0)
         or ply:GetNWBool("BookDota_EulCycloned", false) then
         return false
+    end
+end)
+
+-- Backup damage guard: keeps Wind Waker/Eul targets invulnerable even if
+-- another gamemode damage path bypasses PlayerShouldTakeDamage.
+hook.Add("EntityTakeDamage", "BookDota_EulsCycloneInvulnerability", function(target, dmg)
+    if not IsValid(target) or not target:IsPlayer() then return end
+    if target:GetNWBool("BookDota_EulCycloned", false) then
+        dmg:SetDamage(0)
+        dmg:SetDamageForce(vector_origin)
+        return true
     end
 end)
 
@@ -2220,14 +2235,17 @@ net.Receive("Equip_ActivateActive", function(_, ply)
                 local targetTeam
                 if target:IsPlayer() then
                     targetTeam = target:Team()
-                elseif target.TeamIdAssign ~= nil then
-                    targetTeam = target.TeamIdAssign
-                elseif target.GetTeamId then
-                    targetTeam = target:GetTeamId()
+                    -- Players must belong to one of the two opposing teams.
+                    if targetTeam ~= 2 and targetTeam ~= 3 then continue end
+                elseif target.CreepClass then
+                    -- Lane and neutral creeps can have TeamIdAssign 0 (or another
+                    -- neutral id). Only exclude creeps belonging to the caster.
+                    targetTeam = tonumber(target.TeamIdAssign) or 0
+                else
+                    -- Do not damage towers, buildings, props or other entities.
+                    continue
                 end
-                if targetTeam ~= 2 and targetTeam ~= 3 then continue end
                 if targetTeam == ply:Team() then continue end
-                if not target:IsPlayer() and not target.CreepClass then continue end
 
                 local damage = DamageInfo()
                 damage:SetDamage(25)
