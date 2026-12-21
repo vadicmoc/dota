@@ -944,8 +944,28 @@ function BOOK_DOTA:BuildFallbackSpawns(requestedLineCount)
         end
     end
 
+    -- The central route is also used as a geometric reference when the
+    -- selected layout has no lane named "mid" (for example, a 2-lane map).
     if not routes.mid then
-        print("[BookDota] Autogen: middle lane is mandatory; generation aborted")
+        local centerPath
+
+        if direInfo and radiantInfo then
+            local areaPath = FindNavPath(
+                direInfo.area,
+                radiantInfo.area,
+                direBase,
+                radiantBase,
+                0,
+                mapRadius
+            )
+            centerPath = DensifyAreaPath(navAreas, areaPath)
+        end
+
+        routes.mid = centerPath or BuildTraceRoute(navAreas, direBase, radiantBase, 0)
+    end
+
+    if not routes.mid or #routes.mid < 2 then
+        print("[BookDota] Autogen: central reference route is mandatory; generation aborted")
         return {}
     end
 
