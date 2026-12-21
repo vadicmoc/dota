@@ -320,6 +320,15 @@ EQUIPMENT.Definitions = {
         rarity = "legendary",
         crafted = true,
     },
+    ["black_king_bar"] = {
+        name = "Black King Bar",
+        slot = "offhand",
+        desc = "+15 HP, +15 armor, +3 damage. Active: gain 100% magical damage resistance and become empowered for 9s. 90s cooldown.",
+        buffs = { health = 15, armor = 15, damage = 3 },
+        active = { cooldown = 90, duration = 9, black_king_bar = true, sound = "dota/ui_magic_immune.ogg" },
+        rarity = "epic",
+    },
+
     ["arcane_blink"] = {
         name = "Arcane Blink",
         slot = "offhand",
@@ -1435,6 +1444,7 @@ EQUIPMENT.ShopPrices = {
 	    ["orb_of_blight"]  = 100,
 
 	    ["wind_lace"]      = 50,
+    ["black_king_bar"] = 350,
     ["octarine_core"] = 400,
     ["hand_of_midas"] = 250,
     ["ghost_scepter"] = 200,
