@@ -97,6 +97,163 @@ local EULS_DURATION = 2.5
 local EULS_MANA_COST = 6
 local EULS_DAMAGE = 15
 
+
+-- =========================================================
+-- LOTB EQUIPMENT STATS
+-- Apply equipped item bonuses on top of the selected role stats.
+-- =========================================================
+local function GetEquipmentRoleStats(ply)
+    if not IsValid(ply) or not BOOK_DOTA or not BOOK_DOTA.State then return nil end
+    local data = BOOK_DOTA.State.players and BOOK_DOTA.State.players[ply:SteamID64()]
+    if not data or not data.role or not BOOK_DOTA.GetRoleStats then return nil end
+    return BOOK_DOTA.GetRoleStats(data.role)
+end
+
+function EQUIPMENT.ReapplyAfterRoleSpawn(ply)
+    if not IsValid(ply) or not ply:IsPlayer() then return false end
+    if not EQUIPMENT.ComputeBuffs then return false end
+
+    local roleStats = GetEquipmentRoleStats(ply)
+    if not roleStats then return false end
+
+    ply.Equipped = ply.Equipped or {}
+    local buffs = EQUIPMENT.ComputeBuffs(ply.Equipped)
+    ply.EquipBuffs = buffs
+
+    local oldHealthBonus = ply._LOTBAppliedHealthBonus or 0
+    local oldArmorBonus = ply._LOTBAppliedArmorBonus or 0
+    local oldManaBonus = ply._LOTBAppliedManaBonus or 0
+
+    local healthBonus = tonumber(buffs.health) or 0
+    local armorBonus = tonumber(buffs.armor) or 0
+    local manaBonus = tonumber(buffs.mana) or 0
+    local targetMaxHealth = math.max(1, (roleStats.health or 100) + healthBonus)
+    local targetMaxArmor = math.max(0, (roleStats.maxArmor or roleStats.armor or 0) + armorBonus)
+
+    local currentHealth = ply:Health()
+    local currentArmor = ply:Armor()
+    local currentMana = ply:GetAmmoCount("book_mana")
+
+    ply:SetMaxHealth(targetMaxHealth)
+    ply:SetHealth(math.Clamp(currentHealth + healthBonus - oldHealthBonus, 0, targetMaxHealth))
+
+    if ply.SetMaxArmor then ply:SetMaxArmor(targetMaxArmor) end
+    ply:SetArmor(math.Clamp(currentArmor + armorBonus - oldArmorBonus, 0, targetMaxArmor))
+
+    local baseSpeed = 400 * (roleStats.speed or 1)
+    local speedMultiplier = 1 + ((tonumber(buffs.speed) or 0) / 100)
+    local finalSpeed = math.max(1, baseSpeed * speedMultiplier)
+    ply:SetWalkSpeed(finalSpeed)
+    ply:SetRunSpeed(finalSpeed)
+
+    local maxMana = math.max(0, (roleStats.manaAmmo or 0) + manaBonus)
+    ply:SetNWInt("BookDota_MaxMana", maxMana)
+    ply:SetAmmo(math.Clamp(currentMana + manaBonus - oldManaBonus, 0, maxMana), "book_mana")
+
+    ply._LOTBAppliedHealthBonus = healthBonus
+    ply._LOTBAppliedArmorBonus = armorBonus
+    ply._LOTBAppliedManaBonus = manaBonus
+    ply._LOTBBaseRoleStats = table.Copy(roleStats)
+
+    return true
+end
+
+-- Keep equipped bonuses active after every respawn. sv_main.lua calls this
+-- after role stats have been initialized; this hook also covers late loads.
+hook.Add("PlayerSpawn", "BookDota_EquipmentReapplyAfterSpawn", function(ply)
+    timer.Simple(0.4, function()
+        if IsValid(ply) then EQUIPMENT.ReapplyAfterRoleSpawn(ply) end
+    end)
+end)
+
+-- Passive regeneration from equipped items.
+timer.Create("BookDota_EquipmentPassiveRegen", 0.5, 0, function()
+    for _, ply in ipairs(player.GetAll()) do
+        if not IsValid(ply) or not ply:Alive() then continue end
+        local buffs = ply.EquipBuffs
+        if not istable(buffs) then continue end
+
+        local hpRegen = tonumber(buffs.regen_flat) or 0
+        if hpRegen > 0 and ply:Health() < ply:GetMaxHealth() then
+            ply:SetHealth(math.min(ply:GetMaxHealth(), ply:Health() + hpRegen * 0.5))
+        end
+
+        local armorRegen = tonumber(buffs.armor_regen) or 0
+        if armorRegen > 0 and ply:Armor() < (ply.GetMaxArmor and ply:GetMaxArmor() or 0) then
+            ply:SetArmor(math.min(ply:GetMaxArmor(), ply:Armor() + armorRegen * 0.5))
+        end
+
+        local manaRegen = tonumber(buffs.mana_regen) or 0
+        if manaRegen > 0 then
+            local maxMana = ply:GetNWInt("BookDota_MaxMana", 0)
+            if maxMana > 0 and ply:GetAmmoCount("book_mana") < maxMana then
+                ply:SetAmmo(math.min(maxMana, ply:GetAmmoCount("book_mana") + manaRegen * 0.5), "book_mana")
+            end
+        end
+    end
+end)
+
+-- Generic combat bonuses: flat damage, creep damage, crit, evasion,
+-- damage block and physical/spell lifesteal.
+hook.Add("EntityTakeDamage", "BookDota_EquipmentCombatStats", function(target, dmg)
+    if not IsValid(target) or not dmg then return end
+    local attacker = dmg:GetAttacker()
+    local attackerIsPlayer = IsValid(attacker) and attacker:IsPlayer()
+    local targetIsPlayer = target:IsPlayer()
+
+    if targetIsPlayer then
+        local defense = target.EquipBuffs or {}
+        local offense = attackerIsPlayer and attacker.EquipBuffs or {}
+        local trueStrike = tonumber(offense.true_strike) or 0
+        local evasion = tonumber(defense.evasion) or 0
+        if evasion > 0 and trueStrike < 1 and math.Rand(0, 100) < evasion then
+            dmg:SetDamage(0)
+            dmg:SetDamageForce(vector_origin)
+            return true
+        end
+
+        local blockChance = tonumber(defense.block_chance) or 0
+        local blockAmount = tonumber(defense.block_flat) or 0
+        if blockChance > 0 and blockAmount > 0 and math.Rand(0, 1) < blockChance then
+            dmg:SetDamage(math.max(0, dmg:GetDamage() - blockAmount))
+        end
+    end
+
+    if not attackerIsPlayer or attacker == target then return end
+    local offense = attacker.EquipBuffs or {}
+    local damage = dmg:GetDamage()
+    if damage <= 0 then return end
+
+    local flatDamage = (tonumber(offense.damage) or 0) - (tonumber(offense.damage_pen) or 0)
+    if target.CreepClass then
+        flatDamage = flatDamage + (tonumber(offense.creep_bonus) or 0)
+    end
+    local critChance = tonumber(offense.crit_chance) or 0
+    local critMulti = tonumber(offense.crit_multi) or 1
+    if critChance > 0 and math.Rand(0, 1) < critChance then
+        damage = damage * math.max(1, critMulti)
+    end
+    dmg:SetDamage(math.max(0, damage + flatDamage))
+end)
+
+hook.Add("PostEntityTakeDamage", "BookDota_EquipmentLifesteal", function(target, dmg, took)
+    if not took or not IsValid(target) or not IsValid(dmg:GetAttacker()) then return end
+    local attacker = dmg:GetAttacker()
+    if not attacker:IsPlayer() or attacker == target or not attacker:Alive() then return end
+
+    local buffs = attacker.EquipBuffs or {}
+    local life = tonumber(buffs.lifesteal) or 0
+    local spellLife = tonumber(buffs.spell_lifesteal) or 0
+    local total = math.max(life, spellLife) / 100
+    if total <= 0 then return end
+
+    local dealt = math.max(0, dmg:GetDamage())
+    local heal = dealt * total
+    if heal > 0 then
+        attacker:SetHealth(math.min(attacker:GetMaxHealth(), attacker:Health() + heal))
+    end
+end)
+
 local EULS_CYCLONED = EULS_CYCLONED or {}
 local function GetActiveEquipment(ply)
     if not IsValid(ply) then return nil end
