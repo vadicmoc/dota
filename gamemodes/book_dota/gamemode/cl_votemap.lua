@@ -91,17 +91,18 @@ local function BuildMenu()
     scroll:SetPos(margin,gridTop); scroll:SetSize(fw-margin*2,fh-gridTop-bottomSpace-12)
     local canvas = scroll:GetCanvas()
     for i, entry in ipairs(maps) do
+        local mapName = entry.name
         local col, row = (i-1)%cols, math.floor((i-1)/cols)
         local card = vgui.Create("DButton",canvas)
         card:SetPos(col*(cardW+gap),row*(cardH+gap))
         card:SetSize(cardW,cardH); card:SetText("")
-        local mat = GetMapMaterial(entry.name)
+        local mat = GetMapMaterial(mapName)
         card.Paint = function(self,w,h)
             local liveEntry = entry
             for _, current in ipairs(maps) do
-                if current.name == entry.name then liveEntry = current break end
+                if current.name == mapName then liveEntry = current break end
             end
-            local active = selected == entry.name
+            local active = selected == mapName
             draw.RoundedBox(2,0,0,w,h,active and Color(46,57,65) or C.panel2)
             surface.SetDrawColor(active and C.accent or C.edge); surface.DrawOutlinedRect(0,0,w,h,active and 2 or 1)
             local imageH = h-58
@@ -115,7 +116,7 @@ local function BuildMenu()
                 draw.SimpleText("NO PREVIEW","BookDota_MapVote_Info",w/2,imageH/2,C.muted,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
             end
             draw.RoundedBox(0,3,h-55,w-6,52,C.panel)
-            draw.SimpleText(entry.name,"BookDota_MapVote_Name",10,h-49,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_TOP)
+            draw.SimpleText(mapName,"BookDota_MapVote_Name",10,h-49,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_TOP)
             local nav = liveEntry.nav and "NAV ✓" or "NAV —"
             local normal = liveEntry.normal and "NORMAL ✓" or "NORMAL —"
             local defense = liveEntry.defense and "DEFENCE ✓" or "DEFENCE —"
@@ -127,13 +128,13 @@ local function BuildMenu()
         end
         card.DoClick = function()
             if isAdmin and input.IsKeyDown(KEY_LSHIFT) then
-                AdminAction(1,entry.name)
+                AdminAction(1,mapName)
             else
-                SendVote(entry.name)
+                SendVote(mapName)
             end
         end
         card.DoRightClick = function()
-            if isAdmin then AdminAction(1,entry.name) end
+            if isAdmin then AdminAction(1,mapName) end
         end
     end
 
