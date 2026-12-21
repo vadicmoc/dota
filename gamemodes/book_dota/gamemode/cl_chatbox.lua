@@ -1441,7 +1441,10 @@ hook.Add("HUDPaint", "BookDota_ChatBox_Draw", function()
     Chat.maxScrollOffset = math.max(0, totalAllH - availableH)
     Chat.scrollOffset    = math.Clamp(Chat.scrollOffset or 0, 0, Chat.maxScrollOffset)
 
-    local baseBottom = contentBottom - Chat.scrollOffset
+    -- scrollOffset растёт при прокрутке вверх (к старым сообщениям).
+    -- Поэтому весь список нужно сдвигать ВНИЗ, чтобы старые сообщения
+    -- входили в видимую область, а новые уходили ниже неё.
+    local baseBottom = contentBottom + Chat.scrollOffset
 
     local visible = {}
     local cursorY = baseBottom
