@@ -1090,9 +1090,11 @@ local function ApplyActiveEffect(ply, def, aimOverride)
 
         if ply._SabatonsActive then
             ply._SabatonsLastDrain = CurTime()
+            SetEquipmentStatus(ply, "sabatons", "Sabatons: Unholy Rage", nil, Color(210, 70, 70, 255))
             ply:EmitSound("dota/Items_armlet_activate.ogg", 100, 100)
         else
             ply._SabatonsLastDrain = 0
+            ClearEquipmentStatus(ply, "sabatons")
             ply:EmitSound("dota/Items_armlet_deactivate.ogg", 100, 100)
         end
 
@@ -1132,6 +1134,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
         ply:SetMaxHealth(newMax)
         ply:SetHealth(math.min(ply:Health() + bonusHp, newMax))
 
+        SetEquipmentStatus(ply, "essence_ring", "Essence Ring: Vitality", A.duration, Color(110, 220, 170, 255))
         local timerName = "Equip_EssenceRing_" .. ply:SteamID64()
         timer.Remove(timerName)
         timer.Create(timerName, A.duration, 1, function()
@@ -1185,6 +1188,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
             ply:SetRenderMode(RENDERMODE_TRANSALPHA)
             ply:SetColor(Color(255, 255, 255, 40))
             ply:SetNWBool("BookDota_ShadowBlade", true)
+            SetEquipmentStatus(ply, "shadow_blade", "Shadow Blade: Invisibility", A.duration, Color(120, 150, 210, 255))
             ply:EmitSound(A.sound or "weapons/glimmer.ogg", 100, 100)
 
             local sid = ply:SteamID64()
@@ -1199,6 +1203,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
                         ply:SetRenderMode(RENDERMODE_NORMAL)
                         ply:SetColor(Color(255, 255, 255, 255))
                         ply:SetNWBool("BookDota_ShadowBlade", false)
+                        ClearEquipmentStatus(ply, "shadow_blade")
                     end
                     timer.Remove(timerName)
                 end
@@ -1334,10 +1339,12 @@ local function ApplyActiveEffect(ply, def, aimOverride)
             local oldGod = ply:HasGodMode()
             ply:GodEnable()
             ply._MantaInvuln = true
+            SetEquipmentStatus(ply, "manta_invulnerability", "Manta: Invulnerability", A.invulnTime, Color(150, 190, 255, 255))
             timer.Simple(A.invulnTime, function()
                 if not IsValid(ply) then return end
                 if not ply._MantaInvuln then return end
                 ply._MantaInvuln = nil
+                ClearEquipmentStatus(ply, "manta_invulnerability")
                 if not oldGod then ply:GodDisable() end
             end)
         end
