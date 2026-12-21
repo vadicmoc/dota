@@ -84,6 +84,7 @@ AddCSLuaFile("sv_spawn_presets.lua")
 --AddCSLuaFile("sv_autogen_spawns.lua")
 
 include("sh_config.lua")
+include("sv_game_editor.lua")
 include("sh_roles.lua")
 include("sv_main.lua")        -- создаёт BOOK_DOTA.State
 include("sv_shop.lua")
@@ -131,7 +132,6 @@ include("sh_levels.lua")
 include("sv_levels.lua")
 include("sv_spawn_presets.lua")
 include("sv_autogen_spawns.lua")
-include("sv_game_editor.lua")
 
 
 
