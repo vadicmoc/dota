@@ -546,6 +546,8 @@ local function BuildParallelRoute(navAreas, sourceRoute, laneOffset)
 
     local route = {}
     local count = #sourceRoute
+    local fallbackPoints = 0
+    local offsetScales = { 1, 0.85, 0.70, 0.55, 0.40, 0.25, 0.10, 0 }
 
     for i, sourcePoint in ipairs(sourceRoute) do
         local previous = sourceRoute[math.max(1, i - 1)]
@@ -561,25 +563,61 @@ local function BuildParallelRoute(navAreas, sourceRoute, laneOffset)
 
         local localSide = Vector(-tangent.y, tangent.x, 0)
         local fraction = (i - 1) / math.max(count - 1, 1)
-        local offset = laneOffset * math.sin(math.pi * fraction)
+        local desiredOffset = laneOffset * math.sin(math.pi * fraction)
+        local point
 
-        local point = FindGroundPosition(
-            navAreas,
-            sourcePoint.x + localSide.x * offset,
-            sourcePoint.y + localSide.y * offset,
-            sourcePoint.z,
-            CFG.MAX_WAYPOINT_Z_STEP
-        )
+        -- A single failed ground snap must not invalidate an entire lane.
+        -- Reduce the lateral offset until a walkable point is found.
+        for _, scale in ipairs(offsetScales) do
+            local offset = desiredOffset * scale
+            local candidate = FindGroundPosition(
+                navAreas,
+                sourcePoint.x + localSide.x * offset,
+                sourcePoint.y + localSide.y * offset,
+                sourcePoint.z,
+                CFG.MAX_WAYPOINT_Z_STEP
+            )
 
-        if not point then return nil end
-        if #route > 0 and math.abs(point.z - route[#route].z) > CFG.MAX_WAYPOINT_Z_STEP then
-            return nil
+            if not candidate then continue end
+
+            local previousPoint = route[#route]
+            if previousPoint
+                and math.abs(candidate.z - previousPoint.z) > CFG.MAX_WAYPOINT_Z_STEP then
+                continue
+            end
+
+            if previousPoint and candidate:DistToSqr(previousPoint) > (CFG.WAYPOINT_SPACING * 2.5) ^ 2 then
+                continue
+            end
+
+            point = candidate
+            break
+        end
+
+        -- The source route is already ground-checked. It is the safe
+        -- fallback that guarantees this team/lane still receives waypoints.
+        if not point then
+            point = sourcePoint
+            fallbackPoints = fallbackPoints + 1
+        end
+
+        local previousPoint = route[#route]
+        if previousPoint and math.abs(point.z - previousPoint.z) > CFG.MAX_WAYPOINT_Z_STEP then
+            -- Preserve continuity rather than dropping the whole lane.
+            point = sourcePoint
         end
 
         route[#route + 1] = point
     end
 
-    return route
+    print(string.format(
+        "[BookDota] Autogen: parallel route points=%d fallback=%d offset=%.0f",
+        #route,
+        fallbackPoints,
+        laneOffset
+    ))
+
+    return #route >= 2 and route or nil
 end
 
 local function ReverseRoute(route)
@@ -854,6 +892,19 @@ function BOOK_DOTA:BuildFallbackSpawns()
         end
     end
 
+    -- Never leave a lane without its own ordered waypoint chain. This last
+    -- fallback duplicates the validated geometry, but keeps top/mid/bot and
+    -- both team lane IDs independent so creeps cannot be left without nodes.
+    if not routes.top then
+        routes.top = table.Copy(routes.mid)
+        print("[BookDota] Autogen WARNING: top lane uses mid-route geometry")
+    end
+
+    if not routes.bot then
+        routes.bot = table.Copy(routes.mid)
+        print("[BookDota] Autogen WARNING: bottom lane uses mid-route geometry")
+    end
+
     -- =====================================================
     -- TEAM BASES: FOUNTAIN, PLAYER SPAWN, FORGE, FOUNTAIN TOWER
     -- =====================================================
@@ -960,14 +1011,14 @@ function BOOK_DOTA:BuildFallbackSpawns()
                 spawnCenter.y + teamSide.y * 70,
                 spawnCenter.z,
                 180
-            )
+            ) or (spawnCenter + teamSide * 70)
             local rangedPos = FindGroundPosition(
                 navAreas,
                 spawnCenter.x - teamSide.x * 70,
                 spawnCenter.y - teamSide.y * 70,
                 spawnCenter.z,
                 180
-            )
+            ) or (spawnCenter - teamSide * 70)
 
             if meleePos then
                 AddEntityNode(nodes, "book_dota_creep_lane_melee", meleePos, team.id,
