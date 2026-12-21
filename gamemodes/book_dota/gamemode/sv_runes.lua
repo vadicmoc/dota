@@ -126,7 +126,7 @@ function BOOK_DOTA:ApplyRune(ply, runeId)
             local minutes = BOOK_DOTA.State.matchStart and
                 math.max(0, math.floor((CurTime() - BOOK_DOTA.State.matchStart) / 60)) or 0
             local gold = 20 + minutes * 5
-            data.gold = (data.gold or 0) + gold
+            BOOK_DOTA:AddPlayerGold(ply, gold)
             ply:ChatPrint("Bounty! +" .. gold .. " gold")
         end
 
