@@ -678,6 +678,7 @@ local function ApplyBuffs(ply)
     ply._SpeedExpected = { walk = 0, run = 0 }
     ply._SpeedExternal = { walk = 0, run = 0 }
     ply._BookExternalSpeedSources = {}
+    ply._BookExternalSpeedMultipliers = {}
 
     -- Кешируем базовые значения для возможных внешних проверок
     local roleSpeed = 1.0
@@ -3179,6 +3180,7 @@ hook.Add("PlayerSpawn", "Equip_SpawnApply", function(ply)
     ply.EquipManaBonusApplied = 0
     ply._SpeedExternal = { walk = 0, run = 0 }
     ply._BookExternalSpeedSources = {}
+    ply._BookExternalSpeedMultipliers = {}
     ply._SpeedExpected = { walk = 0, run = 0 }
     ply._NightSpeedBonus = 0
     timer.Simple(0.3, function()
@@ -3262,6 +3264,7 @@ ply:SetNWBool("BookDota_SabatonsActive", false)
     ply._SpeedExpected = { walk = 0, run = 0 }
     ply._SpeedExternal = { walk = 0, run = 0 }
     ply._BookExternalSpeedSources = {}
+    ply._BookExternalSpeedMultipliers = {}
     ply._NightSpeedBonus = 0
     for slot, classname in pairs(ply.Equipped) do
         ply.EquipSnapshot[slot] = classname
@@ -4033,7 +4036,13 @@ end
     for _, bonus in pairs(ply._BookExternalSpeedSources or {}) do
         namedExternalBonus = namedExternalBonus + (tonumber(bonus) or 0)
     end
-    local finalMoveSpeed = math.max(1, moveSpeed + externalMoveBonus + namedExternalBonus)
+
+    local namedExternalMultiplier = 1
+    for _, multiplier in pairs(ply._BookExternalSpeedMultipliers or {}) do
+        namedExternalMultiplier = namedExternalMultiplier * (tonumber(multiplier) or 1)
+    end
+
+    local finalMoveSpeed = math.max(1, (moveSpeed + externalMoveBonus + namedExternalBonus) * namedExternalMultiplier)
     if ply._WindWakerCyclone then finalMoveSpeed = 900 end
     if (ply._NullifierDebuffUntil or 0) > now then
         finalMoveSpeed = finalMoveSpeed * 0.8
@@ -4061,7 +4070,28 @@ function EQUIPMENT.SetExternalSpeedBonus(ply, sourceID, amount)
     if amount == nil or tonumber(amount) == nil or tonumber(amount) == 0 then
         ply._BookExternalSpeedSources[sourceID] = nil
     else
-        ply._BookExternalSpeedSources[sourceID] = tonumber(amount)
+        -- All flat speed bonuses from the standalone Book addon are 50% weaker in Dota.
+        ply._BookExternalSpeedSources[sourceID] = tonumber(amount) * 0.5
+    end
+
+    RecomputeSpeed(ply)
+end
+
+-- Percentage/multiplicative speed effects from standalone Book SWEPs.
+-- A 2.0x bonus becomes 1.5x; a 1.15x bonus becomes 1.075x.
+-- Slow effects (multipliers <= 1) are preserved at full strength.
+function EQUIPMENT.SetExternalSpeedMultiplier(ply, sourceID, multiplier)
+    if not IsValid(ply) or not sourceID then return end
+    ply._BookExternalSpeedMultipliers = ply._BookExternalSpeedMultipliers or {}
+
+    local value = tonumber(multiplier)
+    if value == nil or value <= 0 then
+        ply._BookExternalSpeedMultipliers[sourceID] = nil
+    elseif value == 1 then
+        ply._BookExternalSpeedMultipliers[sourceID] = nil
+    else
+        local reduced = value > 1 and (1 + (value - 1) * 0.5) or value
+        ply._BookExternalSpeedMultipliers[sourceID] = reduced
     end
 
     RecomputeSpeed(ply)
