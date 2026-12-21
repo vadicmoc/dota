@@ -77,6 +77,17 @@ local function CanTeleport(ply)
     if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
     if ply:Team() ~= 2 and ply:Team() ~= 3 then return false end
     if ply:GetNWBool("InLobby", false) then return false end
+
+    -- Не начинаем телепортацию, если другой эффект уже лишил игрока управления.
+    if (ply.IsFrozen and ply:IsFrozen())
+        or ply:GetMoveType() == MOVETYPE_NONE
+        or ply:GetNWBool("BookDota_ControlDisabled", false)
+        or ply:GetNWBool("BookDota_Stunned", false)
+        or ply:GetNWBool("BookDota_Frozen", false)
+    then
+        return false
+    end
+
     local data = GetData(ply)
     if not data or not data.team or not data.role then return false end
     if not BOOK_DOTA.State or BOOK_DOTA.State.phase == "ended" then return false end
