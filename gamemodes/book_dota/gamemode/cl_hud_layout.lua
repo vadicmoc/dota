@@ -8,7 +8,7 @@ local HUDLayout = BOOK_DOTA.HUDLayout
 HUDLayout.Elements = {
     { id = "health",       name = "Health Bar" },
     { id = "armor",        name = "Armor Bar" },
-    { id = "bloodarmor",   name = "Blood Armor Bar" },
+    { id = "bloodarmor",   name = "Book Blood Armor & Leech" },
     { id = "portrait",     name = "Character Portrait & Level" },
     { id = "teleport",     name = "Teleport & Keybind" },
     { id = "activeitem",   name = "Active Item & Switch Buttons" },
