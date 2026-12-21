@@ -34,7 +34,8 @@ local STATIC_CLASSES = {
     thaum_avanpost = MARKER.OUTPOST,
     thaum_portal = MARKER.PORTAL,
     thaum_altar = MARKER.ALTAR,
-    thaum_sanctum = MARKER.SANCTUM
+    thaum_sanctum = MARKER.SANCTUM,
+    thaum_throne = MARKER.TOWER
 }
 
 local BOUNDS_CLASSES = {
