@@ -48,6 +48,28 @@ ENT.HoverCheckInterval  = 0.05
 
 if SERVER then
     util.AddNetworkString("BookDota_CreepDeathFX")
+
+    -- Allied lane creeps must be able to pass through their own Ancient.
+    -- Enemy creeps still collide with it normally.
+    hook.Add("ShouldCollide", "BookDota_CreepIgnoreAlliedAncient", function(entA, entB)
+        if not IsValid(entA) or not IsValid(entB) then return end
+
+        local creep, ancient
+        if entA.CreepClass ~= nil and entB:GetClass() == "thaum_fountain" then
+            creep, ancient = entA, entB
+        elseif entB.CreepClass ~= nil and entA:GetClass() == "thaum_fountain" then
+            creep, ancient = entB, entA
+        else
+            return
+        end
+
+        local creepTeam = tonumber(creep.TeamIdAssign) or 0
+        local ancientTeam = ancient.GetTeamId and ancient:GetTeamId() or 0
+
+        if creepTeam ~= 0 and creepTeam == ancientTeam then
+            return false
+        end
+    end)
 end
 
 -- =========================================================
