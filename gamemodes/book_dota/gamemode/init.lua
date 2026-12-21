@@ -92,7 +92,6 @@ include("sv_shop.lua")
 include("sv_spawn_io.lua")
 include("sv_spawner_net.lua")
 include("sv_node_editor.lua")
-include("sv_game_editor.lua")
 include("sv_team.lua")        -- теперь безопасно
 include("sv_ping.lua")
 include("sv_killcredit.lua")
@@ -134,6 +133,7 @@ include("sh_levels.lua")
 include("sv_levels.lua")
 include("sv_spawn_presets.lua")
 include("sv_autogen_spawns.lua")
+include("sv_game_editor.lua")
 
 
 
