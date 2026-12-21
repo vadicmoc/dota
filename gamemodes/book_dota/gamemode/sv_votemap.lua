@@ -1,0 +1,176 @@
+BOOK_DOTA = BOOK_DOTA or {}
+if not SERVER then return end
+
+local VOTE = { active = false, endsAt = 0, maps = {}, votes = {}, timer = "BookDota_MapVote" }
+BOOK_DOTA.MapVote = VOTE
+
+util.AddNetworkString("BookDota_MapVote_Open")
+util.AddNetworkString("BookDota_MapVote_Update")
+util.AddNetworkString("BookDota_MapVote_Cast")
+util.AddNetworkString("BookDota_MapVote_Admin")
+
+local MAPS = {
+    "gm_construct",
+    "gm_flatgrass",
+    "cell_games_arena",
+    "zs_lunar_kingdom_v1c",
+    "gm_liminal_battleground_b_l",
+    "gm_dota_2_before_to_reborn"
+}
+
+local function IsAdmin(ply)
+    return IsValid(ply) and ply:IsPlayer() and ply:IsAdmin()
+end
+
+local function HasPreset(map, defense)
+    local suffix = defense and "_defense" or ""
+    return file.Exists("book_dota/spawn_presets/" .. map .. suffix .. ".lua", "LUA")
+end
+
+local function BuildMapList()
+    local out = {}
+    for _, map in ipairs(MAPS) do
+        if game.IsMapValid(map) then
+            out[#out + 1] = {
+                name = map,
+                nav = file.Exists("maps/" .. map .. ".nav", "GAME"),
+                normal = HasPreset(map, false),
+                defense = HasPreset(map, true)
+            }
+        end
+    end
+    return out
+end
+
+local function CountVotes()
+    local counts = {}
+    for _, map in ipairs(VOTE.maps) do counts[map.name] = 0 end
+    for sid, map in pairs(VOTE.votes) do
+        if counts[map] ~= nil then counts[map] = counts[map] + 1
+        else VOTE.votes[sid] = nil end
+    end
+    return counts
+end
+
+local function SendState(target)
+    if not VOTE.active then return end
+    local counts = CountVotes()
+    local payload = {}
+    for _, map in ipairs(VOTE.maps) do
+        payload[#payload + 1] = {
+            name = map.name, nav = map.nav, normal = map.normal,
+            defense = map.defense, votes = counts[map.name] or 0
+        }
+    end
+    net.Start("BookDota_MapVote_Update")
+        net.WriteTable(payload)
+        net.WriteFloat(math.max(0, VOTE.endsAt - CurTime()))
+        net.WriteBool(IsAdmin(target))
+    if IsValid(target) then net.Send(target) else net.Broadcast() end
+end
+
+local function ChangeMap(map)
+    if not game.IsMapValid(map) then return false end
+    VOTE.active = false
+    timer.Remove(VOTE.timer)
+    net.Start("BookDota_MapVote_Update")
+        net.WriteTable({})
+        net.WriteFloat(0)
+        net.WriteBool(false)
+    net.Broadcast()
+    print("[BookDota] Map vote selected: " .. map)
+    timer.Simple(2, function()
+        RunConsoleCommand("changelevel", map)
+    end)
+    return true
+end
+
+local function FinishVote()
+    if not VOTE.active then return end
+    local counts = CountVotes()
+    local highest, winners = -1, {}
+    for _, map in ipairs(VOTE.maps) do
+        local n = counts[map.name] or 0
+        if n > highest then highest, winners = n, { map.name }
+        elseif n == highest then winners[#winners + 1] = map.name end
+    end
+    if #winners == 0 then
+        local map = VOTE.maps[math.random(#VOTE.maps)]
+        if map then ChangeMap(map.name) end
+        return
+    end
+    ChangeMap(winners[math.random(#winners)])
+end
+
+function BOOK_DOTA.StartMapVote(force)
+    if VOTE.active then
+        if force then SendState() end
+        return false, "already_active"
+    end
+    VOTE.maps = BuildMapList()
+    if #VOTE.maps == 0 then
+        print("[BookDota] Map vote aborted: none of the allowed maps are installed.")
+        return false, "no_maps"
+    end
+    VOTE.active = true
+    VOTE.votes = {}
+    VOTE.endsAt = CurTime() + math.max(5, tonumber(BOOK_DOTA.CONFIG.MAP_VOTE_DURATION) or 30)
+    SendState()
+    timer.Create(VOTE.timer, math.max(5, tonumber(BOOK_DOTA.CONFIG.MAP_VOTE_DURATION) or 30), 1, FinishVote)
+    for _, ply in ipairs(player.GetAll()) do
+        ply:ChatPrint("[Dota] Map voting has started. Type /votemap is available while map voting is enabled.")
+    end
+    return true
+end
+
+net.Receive("BookDota_MapVote_Cast", function(_, ply)
+    if not VOTE.active or not IsValid(ply) then return end
+    local map = net.ReadString()
+    local allowed = false
+    for _, entry in ipairs(VOTE.maps) do
+        if entry.name == map then allowed = true break end
+    end
+    if not allowed then return end
+    VOTE.votes[ply:SteamID64()] = map
+    SendState()
+end)
+
+net.Receive("BookDota_MapVote_Admin", function(_, ply)
+    if not IsAdmin(ply) or not VOTE.active then return end
+    local action = net.ReadUInt(2)
+    if action == 1 then
+        local map = net.ReadString()
+        local allowed = false
+        for _, entry in ipairs(VOTE.maps) do if entry.name == map then allowed = true break end end
+        if allowed then ChangeMap(map) end
+    elseif action == 2 then
+        FinishVote()
+    end
+end)
+
+concommand.Add("bookdota_votemap", function(ply)
+    if IsValid(ply) and (BOOK_DOTA.CONFIG.END_ACTION or "next_round") ~= "vote" then
+        ply:ChatPrint("[Dota] Map voting is disabled by the server configuration.")
+        return
+    end
+    local ok, err = BOOK_DOTA.StartMapVote(false)
+    if not ok and IsValid(ply) then
+        ply:ChatPrint(err == "already_active" and "[Dota] Voting is already active." or "[Dota] No allowed maps are installed.")
+    end
+end)
+
+hook.Add("PlayerSay", "BookDota_MapVote_ChatCommand", function(ply, text)
+    if string.Trim(string.lower(text or "")) ~= "/votemap" then return end
+    if (BOOK_DOTA.CONFIG.END_ACTION or "next_round") ~= "vote" then
+        ply:ChatPrint("[Dota] Map voting is disabled by the server configuration.")
+        return ""
+    end
+    BOOK_DOTA.StartMapVote(false)
+    return ""
+end)
+
+hook.Add("PlayerInitialSpawn", "BookDota_MapVote_JoinSync", function(ply)
+    timer.Simple(2, function()
+        if IsValid(ply) and VOTE.active then SendState(ply) end
+    end)
+end)
