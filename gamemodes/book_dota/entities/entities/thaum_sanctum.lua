@@ -95,13 +95,14 @@ if SERVER then
         local data = BOOK_DOTA.State and BOOK_DOTA.State.players[ply:SteamID64()]
         if not data then return end
 
-        if (data.gold or 0) < 100 then
+        if BOOK_DOTA:GetPlayerGold(ply) < 100 then
             ply:ChatPrint("Not enough gold!")
             ply:EmitSound("dota/ui_deny_cooldown.ogg", 75, 100)
             return
         end
 
-        data.gold = data.gold - 100
+        local spent = BOOK_DOTA:SpendPlayerGold(ply, 100)
+        if not spent then return end
         ent:SetCooldownEnd(CurTime() + 125) -- УСТАНОВКА
 
         ply:EmitSound("dota/ui_buy.ogg", 75, 100)
@@ -139,7 +140,7 @@ if SERVER then
                     local d = BOOK_DOTA.State and BOOK_DOTA.State.players[ply:SteamID64()]
                     if d then
                         local reward = 175
-                        d.gold = (d.gold or 0) + reward
+                        BOOK_DOTA:AddPlayerGold(ply, reward)
                         ply:ChatPrint("Your investment has matured! +" .. reward .. " gold.")
                         ply:EmitSound("dota/ui_coins.ogg", 75, 100)
 
