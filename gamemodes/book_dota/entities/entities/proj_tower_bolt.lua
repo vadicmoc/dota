@@ -93,6 +93,7 @@ if SERVER then
         dmg:SetAttacker(IsValid(owner) and owner or self)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_SHOCK)
+        BOOK_DOTA.SetDamageType(dmg, BOOK_DOTA.DAMAGE_TYPES.PHYSICAL)
         dmg:SetDamagePosition(target:WorldSpaceCenter())
         target:TakeDamageInfo(dmg)
 
