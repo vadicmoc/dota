@@ -286,6 +286,7 @@ EQUIPMENT.Definitions = {
         active = {
             cooldown = 12,
             blink_dagger = true,
+            sound = "dota/custom_blink_dagger.ogg", -- replace with your sound path
         },
         rarity = "rare",
     },
@@ -334,7 +335,10 @@ EQUIPMENT.Definitions = {
         slot = "offhand",
         desc = "+8 mana. Blink range 1500, cooldown 9s. Teleport restores 4 mana and 15 HP.",
         buffs = { mana = 8 },
-        active = { cooldown = 9, range = 1500, blink_dagger = true, arcane_blink = true },
+        active = {
+            cooldown = 9, range = 1500, blink_dagger = true, arcane_blink = true,
+            sound = "dota/custom_arcane_blink.ogg", -- replace with your sound path
+        },
         rarity = "epic",
         crafted = true,
     },
@@ -343,7 +347,10 @@ EQUIPMENT.Definitions = {
         slot = "offhand",
         desc = "+8 damage. Blink grants +10 damage and +10% movement speed for 6s.",
         buffs = { damage = 8 },
-        active = { cooldown = 12, range = 1200, blink_dagger = true, swift_blink = true },
+        active = {
+            cooldown = 12, range = 1200, blink_dagger = true, swift_blink = true,
+            sound = "dota/custom_swift_blink.ogg", -- replace with your sound path
+        },
         rarity = "epic",
         crafted = true,
     },
@@ -352,7 +359,10 @@ EQUIPMENT.Definitions = {
         slot = "offhand",
         desc = "+25 HP. Blink deals 25 damage and slows enemies by 10% in a 350 radius for 5s.",
         buffs = { health = 25 },
-        active = { cooldown = 12, range = 1200, blink_dagger = true, overwhelming_blink = true },
+        active = {
+            cooldown = 12, range = 1200, blink_dagger = true, overwhelming_blink = true,
+            sound = "dota/custom_overwhelming_blink.ogg", -- replace with your sound path
+        },
         rarity = "epic",
         crafted = true,
     },
