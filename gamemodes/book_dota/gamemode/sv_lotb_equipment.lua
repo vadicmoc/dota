@@ -553,7 +553,7 @@ local function SyncPlayer(ply)
         equipped    = ply.Equipped,
         buffs       = ply.EquipBuffs,
         activeSlot  = ply.EquipActiveSlot or "",
-        activeCdEnd = ply.EquipActiveCdEnd or 0,
+        activeCdEnd = ply._BookDotaWTF and 0 or (ply.EquipActiveCdEnd or 0),
         gold        = gold,
     })
     net.Send(ply)
