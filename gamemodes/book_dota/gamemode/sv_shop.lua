@@ -1,6 +1,8 @@
 BOOK_DOTA = BOOK_DOTA or {}
 
 util.AddNetworkString("BookDota_OpenShop")
+util.AddNetworkString("BookDota_ShopGold_Request")
+util.AddNetworkString("BookDota_ShopGold_Sync")
 util.AddNetworkString("BookDota_BuyWeapon")
 util.AddNetworkString("BookDota_BuyGemTool")
 util.AddNetworkString("BookDota_ShopSync")
@@ -338,6 +340,15 @@ function BOOK_DOTA:CloseShop(ply)
         net.WriteBool(false)
     net.Send(ply)
 end
+
+net.Receive("BookDota_ShopGold_Request", function(_, ply)
+    if not IsValid(ply) then return end
+
+    local gold = math.Clamp(math.floor(tonumber(BOOK_DOTA:GetPlayerGold(ply)) or 0), 0, 65535)
+    net.Start("BookDota_ShopGold_Sync")
+        net.WriteUInt(gold, 16)
+    net.Send(ply)
+end)
 
 util.AddNetworkString("BookDota_RequestShop")
 
