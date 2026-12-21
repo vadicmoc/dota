@@ -309,6 +309,17 @@ end
 function ENT:CheckAntiBug()
     if not IsValid(self) or self._dying then return end
 
+    -- Neutral creeps and Roshan are intentionally stationary at times.
+    -- They must never be removed by the anti-bug watchdog.
+    if self:GetClass() == "book_dota_creep_roshan"
+        or (tonumber(self.TeamIdAssign) or 0) == 0 then
+        self._antiBugStuckSince = nil
+        self._antiBugGroundBadSince = nil
+        self._antiBugLastPos = self:GetPos()
+        self._antiBugLastCheck = CurTime()
+        return
+    end
+
     local now = CurTime()
     local pos = self:GetPos()
 
