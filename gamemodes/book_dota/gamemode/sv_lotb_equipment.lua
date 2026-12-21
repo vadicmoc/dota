@@ -251,7 +251,7 @@ end
 -- =========================================================
 -- СТАН: полный (freeze + блок атаки + блок свапа)
 -- =========================================================
-local function StunPlayer(ply, duration)
+local function StunPlayer(ply, duration, stunSound)
     if not IsValid(ply) or not ply:Alive() then return end
     if ply:HasGodMode() then return end  -- godmode = иммунитет к стану
 
@@ -268,7 +268,7 @@ local function StunPlayer(ply, duration)
     ply:SetNWBool("BookDota_Stunned", true)
 
     -- Звук стана
-    ply:EmitSound("dota/Items_skull_basher.ogg", 100, 100)
+    ply:EmitSound(stunSound or "dota/Items_skull_basher.ogg", 100, 100)
 
     -- Визуал
     local eff = EffectData()
@@ -323,16 +323,7 @@ local function SpawnRootProjectile(owner, target, duration, rootSound)
         -- Linken Sphere also blocks the spell on impact.
         if TryLinkenBlock(victim, owner) then return end
 
-        StunPlayer(victim, duration)
-        if rootSound and rootSound ~= "" then
-            victim:EmitSound(rootSound, 100, 100)
-        end
-
-        local effect = EffectData()
-        effect:SetOrigin(victim:WorldSpaceCenter())
-        effect:SetScale(2)
-        effect:SetColor(150)
-        util.Effect("cball_explode", effect, true, true)
+        StunPlayer(victim, duration, rootSound or "dota/Items_rod_of_atos.ogg")
     end
 
     projectile:Spawn()
