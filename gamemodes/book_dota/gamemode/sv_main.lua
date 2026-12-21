@@ -907,10 +907,13 @@ function BOOK_DOTA:NextRoundOrMap()
         BOOK_DOTA:ChangeToRandomMap()
 
     elseif action == "vote" then
-        if BOOK_DOTA.StartMapVote then
-            BOOK_DOTA:StartMapVote()
+        if S.roundNumber < maxRounds then
+            S.roundNumber = S.roundNumber + 1
+            BOOK_DOTA:RestartRound()
+        elseif BOOK_DOTA.StartMapVote then
+            BOOK_DOTA.StartMapVote(false)
         else
-            print("[Dota] END_ACTION = 'vote', но BOOK_DOTA:StartMapVote не определён.")
+            print("[Dota] END_ACTION = 'vote', но BOOK_DOTA.StartMapVote не определён.")
         end
     end
 end
