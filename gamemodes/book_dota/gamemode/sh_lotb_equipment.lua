@@ -1439,6 +1439,7 @@ EQUIPMENT.RARITY_COLORS = {
 -- МАГАЗИН: цены предметов
 -- =========================================================
 EQUIPMENT.ShopPrices = {
+    ["gleipnir"] = 450,
 	["arcane_boots"] = 100,
 	 ["arcane_ring"]       = 50,
     ["mekansm"]           = 150,
