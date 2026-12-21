@@ -226,6 +226,26 @@ EQUIPMENT.CraftRecipes = {
         },
         gold = 200,
     },
+    ["wind_waker"] = {
+        result = "wind_waker",
+        ingredients = { { class = "euls_scepter_of_divinity", count = 1 } },
+        gold = 200,
+    },
+    ["arcane_blink"] = {
+        result = "arcane_blink",
+        ingredients = { { class = "blink_dagger", count = 1 } },
+        gold = 250,
+    },
+    ["swift_blink"] = {
+        result = "swift_blink",
+        ingredients = { { class = "blink_dagger", count = 1 } },
+        gold = 250,
+    },
+    ["overwhelming_blink"] = {
+        result = "overwhelming_blink",
+        ingredients = { { class = "blink_dagger", count = 1 } },
+        gold = 250,
+    },
     -- Сюда добавляй свои рецепты
 }
 -- =========================================================
@@ -283,6 +303,47 @@ EQUIPMENT.Definitions = {
             range = 900,
             euls_cyclone = true,
         },
+        rarity = "epic",
+        crafted = true,
+    },
+
+    ["wind_waker"] = {
+        name = "Wind Waker",
+        slot = "offhand",
+        desc = "+8% movement speed, +18 mana, +4 mana every 10 seconds. Active: cyclone yourself, an ally or an enemy for 2.5s. Self-cast allows movement at 300 speed while airborne. 20s cooldown.",
+        buffs = { speed = 8, mana = 18 },
+        mana_regen_per_sec = 0.4,
+        active = {
+            cooldown = 20, mana_cost = 6, duration = 2.5, range = 900,
+            euls_cyclone = true, wind_waker = true,
+        },
+        rarity = "legendary",
+        crafted = true,
+    },
+    ["arcane_blink"] = {
+        name = "Arcane Blink",
+        slot = "offhand",
+        desc = "+8 mana. Blink range 1500, cooldown 9s. Teleport restores 4 mana and 15 HP.",
+        buffs = { mana = 8 },
+        active = { cooldown = 9, range = 1500, blink_dagger = true, arcane_blink = true },
+        rarity = "epic",
+        crafted = true,
+    },
+    ["swift_blink"] = {
+        name = "Swift Blink",
+        slot = "offhand",
+        desc = "+8 damage. Blink grants +10 damage and +10% movement speed for 6s.",
+        buffs = { damage = 8 },
+        active = { cooldown = 12, range = 1200, blink_dagger = true, swift_blink = true },
+        rarity = "epic",
+        crafted = true,
+    },
+    ["overwhelming_blink"] = {
+        name = "Overwhelming Blink",
+        slot = "offhand",
+        desc = "+25 HP. Blink deals 25 damage and slows enemies by 10% in a 350 radius for 5s.",
+        buffs = { health = 25 },
+        active = { cooldown = 12, range = 1200, blink_dagger = true, overwhelming_blink = true },
         rarity = "epic",
         crafted = true,
     },
@@ -1346,7 +1407,11 @@ EQUIPMENT.ShopPrices = {
 
 	    ["wind_lace"]      = 50,
     ["blink_dagger"]   = 250,
-    ["euls_scepter_of_divinity"] = 250,
+    ["euls_scepter_of_divinity"] = 200,
+    ["wind_waker"] = 200,
+    ["arcane_blink"] = 250,
+    ["swift_blink"] = 250,
+    ["overwhelming_blink"] = 250,
     ["orb_of_frost"]   = 100,
     ["orb_of_venom"]   = 100,
 	    ["blade_mail"] = 200,
