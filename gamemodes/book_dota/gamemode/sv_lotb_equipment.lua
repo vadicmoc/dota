@@ -2683,8 +2683,9 @@ net.Receive("Equip_ActivateActive", function(_, ply)
             mask = MASK_SHOT
         })
         local target = tr.Entity
+        local isProjectileCast = IsValid(target) and target:IsPlayer() and target:Alive()
         local success
-        if IsValid(target) and target:IsPlayer() and target:Alive() then
+        if isProjectileCast then
             success = SpawnEtherealProjectile(ply, target, duration, def.active.launch_sound, def.active.hit_sound)
         else
             success = ActivateGhostScepter(ply, duration)
@@ -2699,7 +2700,9 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         end
         ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 20)
             * (1 - GetEquipmentCooldownReduction(ply))
-        ply:EmitSound(def.active.sound or "dota/custom_ghost_scepter.ogg", 75, 100)
+        if not isProjectileCast then
+            ply:EmitSound(def.active.sound or "dota/custom_ghost_scepter.ogg", 75, 100)
+        end
         SyncPlayer(ply)
         return
     end
