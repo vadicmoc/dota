@@ -1667,7 +1667,7 @@ do
                     local p1 = BeamPoint(t1)
                     local p2 = BeamPoint(t2)
 
-                    local outerWidth = math.Rand and (12 + rayIndex * 0.4) or 13
+                    local outerWidth = 12 + rayIndex * 0.4
                     render.DrawBeam(p1, p2, outerWidth, 0, 1, Color(220, 35, 10, 165 * fade))
                     render.DrawBeam(p1, p2, 7, 0, 1, Color(255, 115, 15, 230 * fade))
                     render.DrawBeam(p1, p2, 2.8, 0, 1, Color(255, 235, 95, 255 * fade))
