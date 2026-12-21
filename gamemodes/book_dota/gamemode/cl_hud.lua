@@ -238,13 +238,13 @@ end
 -- =========================================================
 -- УТИЛИТЫ РИСОВАНИЯ
 -- =========================================================
-local function DrawBarFrame(theme, x, y, w, h)
+local function DrawBarFrame(theme, x, y, w, h, edgeColor)
     draw.RoundedBox(3, x - 3, y - 3, w + 6, h + 6, theme.shadow)
-    draw.RoundedBox(2, x - 1, y - 1, w + 2, h + 2, theme.frameOuter)
+    draw.RoundedBox(2, x - 1, y - 1, w + 2, h + 2, edgeColor or theme.frameOuter)
     draw.RoundedBox(1, x + 2, y + 2, w - 4, h - 4, theme.frameInner)
 end
 
-local function DrawBarFill(x, y, w, h, frac, baseCol, topCol, bottomCol)
+local function DrawBarFill(x, y, w, h, frac, baseCol, topCol, bottomCol, edgeCol, patternSeed)
     if frac <= 0 then return end
 
     local fillW = (w - 4) * math.Clamp(frac, 0, 1)
@@ -254,10 +254,23 @@ local function DrawBarFill(x, y, w, h, frac, baseCol, topCol, bottomCol)
 
     if fillW > 2 then
         draw.RoundedBox(1, x + 3, y + 3, math.max(fillW - 2, 0), 3, topCol)
+        draw.RoundedBox(0, x + 3, y + h - 6, math.max(fillW - 2, 0), 2, bottomCol)
     end
 
-    if fillW > 2 then
-        draw.RoundedBox(0, x + 3, y + h - 6, math.max(fillW - 2, 0), 2, bottomCol)
+    -- Хаотичные прожилки/пузырьковые полосы: фиксированный рисунок с лёгкой анимацией.
+    local t = CurTime()
+    local seed = patternSeed or 1
+    for i = 1, 8 do
+        local phase = seed * 9.17 + i * 13.71
+        local span = math.max(fillW - 8, 1)
+        local streakX = x + 5 + ((i * 31 + math.sin(t * 0.55 + phase) * 5) % span)
+        local streakY = y + 4 + math.abs(math.sin(t * 0.38 + phase)) * math.max(h - 11, 1)
+        local streakH = 2 + math.abs(math.cos(t * 0.7 + phase)) * 5
+        surface.SetDrawColor(edgeCol or Color(0, 0, 0, 55))
+        surface.DrawRect(streakX, streakY, 1 + (i % 2), streakH)
+        if i % 3 == 0 then
+            surface.DrawRect(streakX + 3, streakY + 2, 2, 1)
+        end
     end
 end
 
@@ -404,7 +417,8 @@ hook.Add("HUDPaint", "BookDota_CustomHUD", function()
     local armorX, armorY = GetHUDPosition("armor", X, defaultHealthY - BAR_H - BAR_GAP)
 
     -- HEALTH
-    DrawBarFrame(THEME, healthX, healthY, BAR_W, BAR_H)
+    local hpEdge = Color(12, 48, 15, 255)
+    DrawBarFrame(THEME, healthX, healthY, BAR_W, BAR_H, hpEdge)
 
     local hpBase = Color(40, 110, 40, 245)
     local hpTop  = Color(90, 200, 90, 180)
@@ -418,18 +432,21 @@ hook.Add("HUDPaint", "BookDota_CustomHUD", function()
         hpLabelCol = Color(220, 55, 55, 255)
     end
 
-    DrawBarFill(healthX, healthY, BAR_W, BAR_H, hpFrac, hpBase, hpTop, hpBot)
+    DrawBarFill(healthX, healthY, BAR_W, BAR_H, hpFrac, hpBase, hpTop, hpBot, Color(5, 35, 8, 90), 1)
     DrawBarCorners(THEME, healthX, healthY, BAR_W, BAR_H)
     DrawBarLabel(hpLabelCol, "HEALTH", healthX, healthY)
     DrawBarValue(THEME, healthX, healthY, BAR_W, BAR_H, math.ceil(hp) .. " / " .. maxHp)
 
     -- ARMOR
     if maxArmor > 0 then
-        DrawBarFrame(THEME, armorX, armorY, BAR_W, BAR_H)
+        local armorEdge = Color(18, 30, 52, 255)
+        DrawBarFrame(THEME, armorX, armorY, BAR_W, BAR_H, armorEdge)
         DrawBarFill(armorX, armorY, BAR_W, BAR_H, armorFrac,
             Color(50, 70, 100, 245),
             Color(110, 160, 220, 180),
-            Color(20, 30, 50, 170)
+            Color(20, 30, 50, 170),
+            Color(8, 18, 38, 100),
+            2
         )
         DrawBarCorners(THEME, armorX, armorY, BAR_W, BAR_H)
         DrawBarLabel(Color(110, 160, 220, 255), "ARMOR", armorX, armorY)
