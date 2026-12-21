@@ -277,7 +277,14 @@ function SWEP:Reload()
     local ply = self:GetOwner()
     if not IsValid(ply) then return end
 
+    if not SERVER then return end
+    if not BOOK_DOTA or not BOOK_DOTA.SaveSpawns then
+        ply:ChatPrint("[Dota] Spawn save system is not available on the server.")
+        return
+    end
+
     local n = BOOK_DOTA:SaveSpawns()
+    n = tonumber(n) or 0
 
     ply:ChatPrint("[Dota] Saved " .. n .. " nodes.")
     ply:EmitSound("buttons/button14.wav")
