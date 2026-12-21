@@ -417,6 +417,8 @@ self:SetHealth(self:Health() - dmg)
         -- =========================================================
         if killerTeam then
             local data = BOOK_DOTA and BOOK_DOTA.State and BOOK_DOTA.State.players
+            local teamGoldReward = 50
+            local lastHitGoldReward = 50
             if BOOK_DOTA and BOOK_DOTA.IsSharedGoldMode and BOOK_DOTA:IsSharedGoldMode() then
                 -- Сохраняем прежнюю суммарную награду: по 50g за каждого игрока команды.
                 local teamMembers = 0
@@ -428,7 +430,8 @@ self:SetHealth(self:Health() - dmg)
                         end
                     end
                 end
-                BOOK_DOTA:AddTeamGold(killerTeam, 50 * teamMembers)
+                teamGoldReward = 50 * teamMembers
+                BOOK_DOTA:AddTeamGold(killerTeam, teamGoldReward)
             elseif data then
                 for _, p in ipairs(player.GetAll()) do
                     if not IsValid(p) then continue end
@@ -464,8 +467,8 @@ self:SetHealth(self:Health() - dmg)
                 net.WriteUInt(killerTeam, 8)          -- команда-победитель
                 net.WriteUInt(myTeam or 0, 8)         -- чья башня была
                 net.WriteString(killer:Nick())
-                net.WriteUInt(50, 16)                 -- gold team
-                net.WriteUInt(50, 16)                 -- gold last hit
+                net.WriteUInt(math.min(teamGoldReward, 65535), 16) -- gold team
+                net.WriteUInt(lastHitGoldReward, 16) -- gold last hit
             net.Broadcast()
         else
             -- Никто не нанёс last hit (или команда не определилась) —
