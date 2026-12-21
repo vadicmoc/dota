@@ -183,93 +183,143 @@ local function IsValidUnitTarget(ply, target, targetMode)
     return false
 end
 
-local function ResolveGroundPosition(ply, pos)
-    if not isvector(pos) then return nil end
+local function IsValidBuildingTarget(ply, target)
+    if not IsValid(target) then return false end
+    local class = string.lower(target:GetClass() or "")
+    local isTower = class == "thaum_tower"
+    local isThrone = string.find(class, "throne", 1, true) ~= nil
+        or string.find(class, "ancient", 1, true) ~= nil
+    if not isTower and not isThrone then return false end
 
-    -- Координаты мини-карты передают только X/Y (Z = 0).
-    -- Ищем поверхность вертикальным TraceLine по геометрии мира:
-    -- высокий старт 16384 мог находиться за пределами допустимой
-    -- области трассировки и давать пустой результат на обычных картах.
-    local tr = util.TraceLine({
-        start = Vector(pos.x, pos.y, 8192),
-        endpos = Vector(pos.x, pos.y, -8192),
-        mask = MASK_SOLID_BRUSHONLY
-    })
+    local team = target.GetTeamId and (tonumber(target:GetTeamId()) or 0) or 0
+    if team ~= 2 and team ~= 3 then
+        team = tonumber(target.TeamIdAssign) or team
+    end
+    return team == ply:Team()
+end
 
-    if not tr.Hit or tr.HitSky then return nil end
+local PLAYER_HULL_MINS = Vector(-16, -16, 0)
+local PLAYER_HULL_MAXS = Vector(16, 16, 72)
 
-    -- Ставим игрока чуть выше поверхности и отдельно проверяем,
-    -- помещается ли его полный игровой hull в точке назначения.
-    local finalPos = tr.HitPos + Vector(0, 0, 2)
+local function IsSafeTeleportSpot(ply, pos)
+    if not isvector(pos) then return false end
+
     local check = util.TraceHull({
-        start = finalPos,
-        endpos = finalPos,
-        mins = Vector(-16, -16, 0),
-        maxs = Vector(16, 16, 72),
+        start = pos + Vector(0, 0, 1),
+        endpos = pos + Vector(0, 0, 1),
+        mins = PLAYER_HULL_MINS,
+        maxs = PLAYER_HULL_MAXS,
         mask = MASK_PLAYERSOLID,
         filter = ply
     })
-    if check.StartSolid or check.AllSolid then return nil end
 
-    return finalPos
+    return not check.StartSolid and not check.AllSolid
 end
 
-local function FindSafePositionNear(ply, target)
-    if not IsValid(target) then return nil, nil end
-
-    local center = target:GetPos()
-    local radius = 32
-    if target.OBBMaxs and target.OBBMins then
-        local maxs = target:OBBMaxs()
-        local mins = target:OBBMins()
-        radius = math.max(math.abs(maxs.x), math.abs(mins.x),
-            math.abs(maxs.y), math.abs(mins.y), 32)
+local function TraceTeleportGround(ply, candidate, avoidEnt)
+    local filter = { ply }
+    if IsValid(avoidEnt) then
+        filter[#filter + 1] = avoidEnt
     end
 
-    local offset = radius + 16 + 24
+    local tr = util.TraceHull({
+        start = candidate + Vector(0, 0, 256),
+        endpos = candidate - Vector(0, 0, 2048),
+        mins = PLAYER_HULL_MINS,
+        maxs = PLAYER_HULL_MAXS,
+        mask = MASK_PLAYERSOLID,
+        filter = filter
+    })
+
+    if not tr.Hit or tr.HitSky or tr.StartSolid or tr.AllSolid then return nil end
+    if tr.HitNormal and tr.HitNormal.z < 0.65 then return nil end
+
+    local spot = tr.HitPos + Vector(0, 0, 2)
+    if not IsSafeTeleportSpot(ply, spot) then return nil end
+
+    return spot
+end
+
+local function GetEntityTeleportRadius(target)
+    if not IsValid(target) or not target.OBBMaxs or not target.OBBMins then
+        return 48
+    end
+
+    local maxs = target:OBBMaxs()
+    local mins = target:OBBMins()
+    local radius = math.max(
+        math.abs(maxs.x), math.abs(mins.x),
+        math.abs(maxs.y), math.abs(mins.y)
+    )
+
+    -- Добавляем радиус игрока и небольшой зазор, чтобы не появляться
+    -- вплотную к коллизии башни, фонтана или крипа.
+    return math.max(radius, 24) + 16 + 24
+end
+
+local function FindSafePositionNearPoint(ply, center, avoidEnt, baseRadius, allowCenter)
+    if not IsValid(ply) or not isvector(center) then return nil, nil end
+
+    local candidates = {}
     local toPlayer = ply:GetPos() - center
     toPlayer.z = 0
-    if toPlayer:LengthSqr() < 1 then
-        toPlayer = Vector(1, 0, 0)
-    end
-    toPlayer:Normalize()
 
-    local candidates = { toPlayer }
-    for i = 0, 7 do
-        local a = (i / 8) * math.pi * 2
-        candidates[#candidates + 1] = Vector(math.cos(a), math.sin(a), 0)
+    if toPlayer:LengthSqr() > 1 then
+        toPlayer:Normalize()
+        candidates[#candidates + 1] = toPlayer
     end
 
-    for _, dir in ipairs(candidates) do
-        local candidate = center + dir * offset
-        local startPos = candidate + Vector(0, 0, 64)
-        local tr = util.TraceHull({
-            start = startPos,
-            endpos = startPos + Vector(0, 0, -512),
-            mins = Vector(-16, -16, 0),
-            maxs = Vector(16, 16, 72),
-            mask = MASK_PLAYERSOLID,
-            filter = { ply, target }
-        })
+    for i = 0, 15 do
+        local angle = (i / 16) * math.pi * 2
+        candidates[#candidates + 1] = Vector(math.cos(angle), math.sin(angle), 0)
+    end
 
-        if tr.Hit and not tr.HitSky then
-            local spot = tr.HitPos + Vector(0, 0, 1)
-            local check = util.TraceHull({
-                start = spot,
-                endpos = spot,
-                mins = Vector(-16, -16, 0),
-                maxs = Vector(16, 16, 72),
-                mask = MASK_PLAYERSOLID,
-                filter = { ply, target }
-            })
+    if allowCenter then
+        local exactSpot = TraceTeleportGround(ply, center, avoidEnt)
+        if exactSpot then
+            return exactSpot, Angle(0, ply:EyeAngles().y, 0)
+        end
+    end
 
-            if not check.StartSolid then
+    local firstRadius = math.max(tonumber(baseRadius) or 0, 48)
+    local rings = { firstRadius, firstRadius + 40, firstRadius + 80, firstRadius + 120 }
+
+    for _, radius in ipairs(rings) do
+        for _, dir in ipairs(candidates) do
+            local candidate = center + dir * radius
+            local spot = TraceTeleportGround(ply, candidate, avoidEnt)
+
+            if spot then
                 return spot, Angle(0, dir:Angle().y + 180, 0)
             end
         end
     end
 
-    return center + Vector(0, 0, 64), target:GetAngles()
+    return nil, nil
+end
+
+local function ResolveGroundPosition(ply, pos)
+    if not isvector(pos) then return nil end
+
+    -- Мини-карта передаёт X/Y; сначала проверяем выбранную точку,
+    -- а если там постройка/существо/проп — ищем свободное место рядом.
+    local centerTrace = util.TraceLine({
+        start = Vector(pos.x, pos.y, 8192),
+        endpos = Vector(pos.x, pos.y, -8192),
+        mask = MASK_SOLID_BRUSHONLY
+    })
+
+    if not centerTrace.Hit or centerTrace.HitSky then return nil end
+
+    local center = Vector(pos.x, pos.y, centerTrace.HitPos.z)
+    return FindSafePositionNearPoint(ply, center, nil, 0, true)
+end
+
+local function FindSafePositionNear(ply, target)
+    if not IsValid(target) then return nil, nil end
+
+    local radius = GetEntityTeleportRadius(target)
+    return FindSafePositionNearPoint(ply, target:GetPos(), target, radius, false)
 end
 
 local function FindOwnFountain(ply)
@@ -296,8 +346,7 @@ local function FinishTeleport(ply, tp, now)
         else
             local spawnEnt = BOOK_DOTA:FindPlayerSpawn(ply)
             if IsValid(spawnEnt) then
-                finalPos = spawnEnt:GetPos()
-                finalAng = spawnEnt:GetAngles()
+                finalPos, finalAng = FindSafePositionNear(ply, spawnEnt)
             end
         end
     elseif IsValid(tp.target) then
@@ -425,6 +474,12 @@ net.Receive("BookDota_Teleport_Select", function(_, ply)
             return
         end
         StartTeleportCast(ply, "player", target)
+    elseif mode == 3 then
+        if not IsValidBuildingTarget(ply, target) then
+            ply:ChatPrint("You can only teleport to allied towers or the throne.")
+            return
+        end
+        StartTeleportCast(ply, "building", target)
     end
 end)
 
@@ -457,13 +512,13 @@ function BOOK_DOTA:StartTeleportTo(ply, targetEnt)
     if not IsValid(ply) or not IsValid(targetEnt) then return false end
     if not CanTeleport(ply) then return false end
 
-    local class = targetEnt:GetClass()
-    if class ~= "thaum_tower" and class ~= "thaum_fountain"
-        and class ~= "thaum_avanpost" then
+    if not IsValidBuildingTarget(ply, targetEnt)
+        and targetEnt:GetClass() ~= "thaum_fountain" then
         return false
     end
 
-    if not targetEnt.GetTeamId or targetEnt:GetTeamId() ~= ply:Team() then
+    if targetEnt:GetClass() == "thaum_fountain"
+        and (not targetEnt.GetTeamId or targetEnt:GetTeamId() ~= ply:Team()) then
         return false
     end
 

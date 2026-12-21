@@ -501,7 +501,8 @@ local function GetMarkerAtCursor(mx, my)
         local selectable = marker.team == g.ownTeam
             and marker.entityIndex and marker.entityIndex > 0
             and ((marker.type == MARKER.CREEP and teleportSelectionTier >= 1)
-                or (marker.type == MARKER.PLAYER and teleportSelectionTier >= 2 and not marker.isSelf))
+                or (marker.type == MARKER.PLAYER and teleportSelectionTier >= 2 and not marker.isSelf)
+                or marker.type == MARKER.TOWER)
         if not selectable then continue end
 
         local wx = (marker.pos.x - g.bounds.minX) / math.max(g.bounds.maxX - g.bounds.minX, 1)
@@ -544,6 +545,9 @@ hook.Add("GUIMousePressed", "BookDota_MinimapTeleportMouse", function(mouseCode)
             targetIndex = marker.entityIndex
         elseif marker.type == MARKER.PLAYER and teleportSelectionTier >= 2 and not marker.isSelf then
             targetMode = 2
+            targetIndex = marker.entityIndex
+        elseif marker.type == MARKER.TOWER then
+            targetMode = 3
             targetIndex = marker.entityIndex
         end
     end
