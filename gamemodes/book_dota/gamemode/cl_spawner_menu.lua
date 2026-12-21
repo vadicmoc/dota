@@ -811,6 +811,7 @@ hook.Add("PlayerButtonDown", "DotaSpawner_OpenMenu", function(ply, button)
     helpLabel:SetText(
         "LMB: place node\n" ..
         "RMB: remove node under crosshair\n" ..
+        "E: edit node / inspect creep route data\n" ..
         "R: save all nodes to data\n\n" ..
 
         "Waypoint mode:\n" ..
