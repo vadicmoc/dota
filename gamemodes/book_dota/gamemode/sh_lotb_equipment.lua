@@ -353,6 +353,16 @@ EQUIPMENT.Definitions = {
     --   Пассивный амулет: раз в 6с атака >8 урона замедляет
     --   цель на 12% на 3 секунды.
     -- =========================================================
+    ["octarine_core"] = {
+        name = "Octarine Core",
+        slot = "amulet",
+        desc = "+25 HP, +10 armor, +10 mana. Unique passive: reduces active equipment and teleport cooldowns by 25%.",
+        buffs = { health = 25, armor = 10, mana = 10 },
+        cooldown_reduction = 0.25,
+        teleport_cooldown_reduction_percent = 0.25,
+        rarity = "epic",
+    },
+
     ["orb_of_frost"] = {
         name  = "Orb of Frost",
         slot  = "amulet",
@@ -717,17 +727,19 @@ regen_flat = 3,
 	    ["quelling_blade"] = {
         name = "Quelling Blade",
         slot = "offhand",
-        desc = "+1 damage. +5 bonus damage to creeps.",
+        desc = "+1 damage, +5 bonus damage to creeps. Active: Chop — instantly destroys a tree within 150 units. 4s cooldown.",
         buffs = { damage = 1 },
-        creep_bonus = 5,     -- доп. урон по book_dota_creep_base
+        creep_bonus = 5,
+        active = { chop_tree = true, range = 150, cooldown = 4 },
         rarity = "common",
     },
     ["battle_fury"] = {
         name = "Battle Fury",
         slot = "weapon",
-        desc = "+6 damage, +2 mana. +6 bonus damage to creeps. Attacks splash 30% damage to nearby enemies.",
+        desc = "+6 damage, +2 mana. +6 bonus damage to creeps. Attacks splash 30% damage to nearby enemies. Active: Chop — instantly destroys a tree within 150 units. 3s cooldown.",
         buffs = { damage = 6, mana = 2 },
         creep_bonus = 6,
+        active = { chop_tree = true, range = 150, cooldown = 3 },
         cleave = {
             radius = 125,        -- радиус AoE
             percent = 0.30,      -- 30% урона основной атаки
@@ -737,7 +749,24 @@ regen_flat = 3,
 				crafted = true,
 
     },
-	    ["imp_claw"] = {
+	    ["hand_of_midas"] = {
+        name = "Hand of Midas",
+        slot = "gloves",
+        desc = "+4% movement speed. Active: instantly kills an enemy or neutral creep within 550 units, granting triple creep XP and its normal bounty plus 15 gold. Cannot target bosses, mini-bosses or Roshan. 70s cooldown.",
+        buffs = { speed = 4 },
+        active = { hand_of_midas = true, range = 550, cooldown = 70 },
+        rarity = "epic",
+    },
+    ["ghost_scepter"] = {
+        name = "Ghost Scepter",
+        slot = "weapon",
+        desc = "+15 HP, +5 mana. Active: enter a bright green ghost form for 4s. Only equipment damage and eligible spell-book damage can hurt you, but those sources deal 30% extra damage. 22s cooldown.",
+        buffs = { health = 15, mana = 5 },
+        active = { ghost_scepter = true, duration = 4, cooldown = 22 },
+        rarity = "rare",
+    },
+
+    ["imp_claw"] = {
         name = "Imp Claw",
         slot = "offhand",
         desc = "-6 damage. 15% chance to crit for 250% damage.",
@@ -1406,6 +1435,9 @@ EQUIPMENT.ShopPrices = {
 	    ["orb_of_blight"]  = 100,
 
 	    ["wind_lace"]      = 50,
+    ["octarine_core"] = 400,
+    ["hand_of_midas"] = 250,
+    ["ghost_scepter"] = 200,
     ["blink_dagger"]   = 250,
     ["euls_scepter_of_divinity"] = 250,
     ["wind_waker"] = 450,
