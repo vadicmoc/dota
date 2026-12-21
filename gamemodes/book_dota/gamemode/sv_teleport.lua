@@ -73,13 +73,17 @@ local function SendStatus(ply)
     net.Send(ply)
 end
 
-local function CanTeleport(ply)
+local function CanTeleport(ply, allowTeleportFreeze)
     if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return false end
     if ply:Team() ~= 2 and ply:Team() ~= 3 then return false end
     if ply:GetNWBool("InLobby", false) then return false end
 
-    -- Не начинаем телепортацию, если другой эффект уже лишил игрока управления.
-    if (ply.IsFrozen and ply:IsFrozen())
+    -- Freeze(true) используется самим телепортом на время каста.
+    -- Игнорируем только эту собственную блокировку, но не сторонние
+    -- состояния контроля, которые имеют отдельные NW-флаги.
+    local ownTeleportFreeze = allowTeleportFreeze
+        and ply:GetNWBool("BookDota_CastingTeleport", false)
+    if ((ply.IsFrozen and ply:IsFrozen()) and not ownTeleportFreeze)
         or ply:GetMoveType() == MOVETYPE_NONE
         or ply:GetNWBool("BookDota_ControlDisabled", false)
         or ply:GetNWBool("BookDota_Stunned", false)
@@ -182,19 +186,21 @@ end
 local function ResolveGroundPosition(ply, pos)
     if not isvector(pos) then return nil end
 
-    local startPos = Vector(pos.x, pos.y, 16384)
-    local tr = util.TraceHull({
-        start = startPos,
-        endpos = Vector(pos.x, pos.y, -16384),
-        mins = Vector(-16, -16, 0),
-        maxs = Vector(16, 16, 72),
-        mask = MASK_PLAYERSOLID,
-        filter = ply
+    -- Координаты мини-карты передают только X/Y (Z = 0).
+    -- Ищем поверхность вертикальным TraceLine по геометрии мира:
+    -- высокий старт 16384 мог находиться за пределами допустимой
+    -- области трассировки и давать пустой результат на обычных картах.
+    local tr = util.TraceLine({
+        start = Vector(pos.x, pos.y, 8192),
+        endpos = Vector(pos.x, pos.y, -8192),
+        mask = MASK_SOLID_BRUSHONLY
     })
 
     if not tr.Hit or tr.HitSky then return nil end
 
-    local finalPos = tr.HitPos + Vector(0, 0, 1)
+    -- Ставим игрока чуть выше поверхности и отдельно проверяем,
+    -- помещается ли его полный игровой hull в точке назначения.
+    local finalPos = tr.HitPos + Vector(0, 0, 2)
     local check = util.TraceHull({
         start = finalPos,
         endpos = finalPos,
@@ -203,7 +209,7 @@ local function ResolveGroundPosition(ply, pos)
         mask = MASK_PLAYERSOLID,
         filter = ply
     })
-    if check.StartSolid then return nil end
+    if check.StartSolid or check.AllSolid then return nil end
 
     return finalPos
 end
@@ -366,7 +372,7 @@ hook.Add("Think", "BookDota_Teleport_Think", function()
         if not tp then continue end
 
         if tp.state == "casting" then
-            if not CanTeleport(ply) then
+            if not CanTeleport(ply, true) then
                 CancelCast(ply, "conditions changed")
                 continue
             end
