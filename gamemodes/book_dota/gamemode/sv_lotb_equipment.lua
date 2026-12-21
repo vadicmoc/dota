@@ -3119,9 +3119,14 @@ end
     elseif procHit then
         SendDamageTag(target, "PIERCE!")
     end
-    -- 10) LIFESTEAL (Morbid Mask / Satanic)
-    local inflictor = dmg:GetInflictor()
-    if CanLifestealFrom(target, attacker) and IsArtifactWeapon(inflictor) then
+    -- 10) PHYSICAL LIFESTEAL (Morbid Mask / Satanic)
+    -- Ordinary lifesteal is determined by the actual damage type,
+    -- not by whether the inflictor happens to be an Artifact weapon.
+    local damageType = BOOK_DOTA.GetDamageType(dmg)
+    local isPhysicalDamage = damageType == BOOK_DOTA.DAMAGE_TYPES.PHYSICAL
+    local isMagicalDamage = damageType == BOOK_DOTA.DAMAGE_TYPES.MAGICAL
+
+    if isPhysicalDamage and CanLifestealFrom(target, attacker) then
         local ls = GetLifestealStats(attacker)
         local gemPercent = (attacker.EquipBuffs and attacker.EquipBuffs.gemLifesteal) or 0
         if (ls or gemPercent > 0) and finalDamage > 1 then
@@ -3147,17 +3152,19 @@ end
                 end
             end
         end
-    end
-    -- 10a) SANCTUM VAMPIRISM
-    if CanLifestealFrom(target, attacker) and attacker:GetNWFloat("Sanctum_VampirismEnd", 0) > CurTime() then
-        local heal = math.floor(finalDamage * 0.25)
-        if heal > 0 then
-            local maxHp = math.max(attacker:GetMaxHealth(), 1)
-            attacker:SetHealth(math.min(attacker:Health() + heal, maxHp))
+
+        -- Sanctum's temporary vampirism follows ordinary physical lifesteal.
+        if attacker:GetNWFloat("Sanctum_VampirismEnd", 0) > CurTime() then
+            local heal = math.floor(finalDamage * 0.25)
+            if heal > 0 then
+                local maxHp = math.max(attacker:GetMaxHealth(), 1)
+                attacker:SetHealth(math.min(attacker:Health() + heal, maxHp))
+            end
         end
     end
-    -- 10b) SPELL LIFESTEAL (Voodoo Mask / Bloodstone)
-    if CanLifestealFrom(target, attacker) and not IsArtifactWeapon(inflictor) then
+
+    -- 10b) MAGICAL LIFESTEAL (Voodoo Mask / Bloodstone)
+    if isMagicalDamage and CanLifestealFrom(target, attacker) then
         local sls = GetSpellLifestealStats(attacker)
         local gemPercent = (attacker.EquipBuffs and attacker.EquipBuffs.gemSpellLifesteal) or 0
         if (sls or gemPercent > 0) and finalDamage > 1 then
