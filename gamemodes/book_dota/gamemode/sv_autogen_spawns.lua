@@ -10,7 +10,8 @@ local CFG = {
     NODE_Z_OFFSET = 20,
 
     -- Lane geometry
-    LANE_COUNT = 3,
+    DEFAULT_LANE_COUNT_NORMAL = 3,
+    DEFAULT_LANE_COUNT_DEFENSE = 4,
     LANE_OFFSET_FACTOR = 0.18,
     LANE_OFFSET_MIN = 350,
     LANE_OFFSET_MAX = 900,
@@ -738,7 +739,70 @@ end
 -- =========================================================
 -- MAIN GENERATOR
 -- =========================================================
-function BOOK_DOTA:BuildFallbackSpawns()
+local function BuildLaneDefinitions(isDefense, lineCount, laneOffset)
+    local layouts
+
+    if isDefense then
+        layouts = {
+            [1] = {
+                { id = "mid", offset = 0 },
+            },
+            [2] = {
+                { id = "easy", offset = 0.5 },
+                { id = "hard", offset = -0.5 },
+            },
+            [3] = {
+                { id = "easy", offset = 1 },
+                { id = "mid", offset = 0 },
+                { id = "hard", offset = -1 },
+            },
+            [4] = {
+                { id = "easy", offset = 1.5 },
+                { id = "mid", offset = 0.5 },
+                { id = "hard", offset = -0.5 },
+                { id = "fountain", offset = -1.5 },
+            },
+        }
+    else
+        layouts = {
+            [1] = {
+                { id = "mid", offset = 0 },
+            },
+            [2] = {
+                { id = "top", offset = 0.5 },
+                { id = "bot", offset = -0.5 },
+            },
+            [3] = {
+                { id = "top", offset = 1 },
+                { id = "mid", offset = 0 },
+                { id = "bot", offset = -1 },
+            },
+        }
+    end
+
+    local source = layouts[lineCount]
+    if not source then return nil end
+
+    local result = {}
+    for _, lane in ipairs(source) do
+        result[#result + 1] = {
+            id = lane.id,
+            offset = lane.offset * laneOffset,
+        }
+    end
+
+    return result
+end
+
+function BOOK_DOTA:BuildFallbackSpawns(requestedLineCount)
+    local isDefense = BOOK_DOTA.GAME_MODE == 4
+    local maxLineCount = isDefense and 4 or 3
+    local defaultLineCount = isDefense
+        and CFG.DEFAULT_LANE_COUNT_DEFENSE
+        or CFG.DEFAULT_LANE_COUNT_NORMAL
+    local lineCount = math.floor(tonumber(requestedLineCount) or defaultLineCount)
+    lineCount = Clamp(lineCount, 1, maxLineCount)
+
     local nodes = {}
     local navAreas = GetNavAreas()
     local center, mapRadius = GetMapGeometry(navAreas)
@@ -829,13 +893,21 @@ function BOOK_DOTA:BuildFallbackSpawns()
     }
 
     -- =====================================================
-    -- BUILD THREE CONNECTED LANES BETWEEN THE TWO BASES
+    -- BUILD THE REQUESTED NUMBER OF CONNECTED LANES
+    -- Normal: top / mid / bot.
+    -- Defense: easy / mid / hard / fountain.
     -- =====================================================
-    local laneDefs = {
-        { id = "top", offset = laneOffset },
-        { id = "mid", offset = 0 },
-        { id = "bot", offset = -laneOffset },
-    }
+    local laneDefs = BuildLaneDefinitions(isDefense, lineCount, laneOffset)
+    if not laneDefs or #laneDefs ~= lineCount then
+        print("[BookDota] Autogen: invalid lane layout")
+        return nodes
+    end
+
+    print(string.format(
+        "[BookDota] Autogen: generating %d lane(s), mode=%s",
+        lineCount,
+        isDefense and "defense" or "normal"
+    ))
 
     local routes = {}
 
@@ -877,32 +949,24 @@ function BOOK_DOTA:BuildFallbackSpawns()
         return {}
     end
 
-    -- Guarantee three lane corridors whenever the terrain allows it.
-    if not routes.top then
-        routes.top = BuildParallelRoute(navAreas, routes.mid, laneOffset)
-        if routes.top then
-            print("[BookDota] Autogen: top lane derived from mid route")
+    -- If a requested lane could not be traced, derive it from the central
+    -- route using its own lateral offset. As a final safety net, keep an
+    -- independent waypoint chain for every selected lane.
+    for _, laneDef in ipairs(laneDefs) do
+        if routes[laneDef.id] then continue end
+
+        local derivedRoute
+        if math.abs(laneDef.offset) > 1 then
+            derivedRoute = BuildParallelRoute(navAreas, routes.mid, laneDef.offset)
         end
-    end
 
-    if not routes.bot then
-        routes.bot = BuildParallelRoute(navAreas, routes.mid, -laneOffset)
-        if routes.bot then
-            print("[BookDota] Autogen: bottom lane derived from mid route")
+        if derivedRoute then
+            routes[laneDef.id] = derivedRoute
+            print("[BookDota] Autogen: " .. laneDef.id .. " lane derived from mid route")
+        else
+            routes[laneDef.id] = table.Copy(routes.mid)
+            print("[BookDota] Autogen WARNING: " .. laneDef.id .. " uses mid-route geometry")
         end
-    end
-
-    -- Never leave a lane without its own ordered waypoint chain. This last
-    -- fallback duplicates the validated geometry, but keeps top/mid/bot and
-    -- both team lane IDs independent so creeps cannot be left without nodes.
-    if not routes.top then
-        routes.top = table.Copy(routes.mid)
-        print("[BookDota] Autogen WARNING: top lane uses mid-route geometry")
-    end
-
-    if not routes.bot then
-        routes.bot = table.Copy(routes.mid)
-        print("[BookDota] Autogen WARNING: bottom lane uses mid-route geometry")
     end
 
     -- =====================================================
@@ -1435,18 +1499,68 @@ concommand.Add("bookdota_regen_spawns", function(ply, cmd, args)
         return
     end
 
+    local isDefense = BOOK_DOTA.GAME_MODE == 4
+    local maxLineCount = isDefense and 4 or 3
+    local defaultLineCount = isDefense
+        and CFG.DEFAULT_LANE_COUNT_DEFENSE
+        or CFG.DEFAULT_LANE_COUNT_NORMAL
+    local requestedLineCount
+    local force = false
+
+    -- Syntax accepts both:
+    -- bookdota_regen_spawns force 2
+    -- bookdota_regen_spawns 2 force
+    for _, argument in ipairs(args or {}) do
+        local value = string.lower(tostring(argument))
+        if value == "force" then
+            force = true
+        elseif tonumber(value) then
+            if requestedLineCount then
+                local message = "[Dota] Specify only one lane count (1-" .. maxLineCount .. ")."
+                if IsValid(ply) then ply:ChatPrint(message) else print(message) end
+                return
+            end
+
+            requestedLineCount = tonumber(value)
+        else
+            local message = string.format(
+                "[Dota] Usage: bookdota_regen_spawns [force] [1-%d]",
+                maxLineCount
+            )
+            if IsValid(ply) then ply:ChatPrint(message) else print(message) end
+            return
+        end
+    end
+
+    if requestedLineCount then
+        if requestedLineCount ~= math.floor(requestedLineCount)
+            or requestedLineCount < 1
+            or requestedLineCount > maxLineCount then
+            local message = string.format(
+                "[Dota] Invalid lane count. Current mode allows 1-%d lane(s).",
+                maxLineCount
+            )
+            if IsValid(ply) then ply:ChatPrint(message) else print(message) end
+            return
+        end
+    else
+        requestedLineCount = defaultLineCount
+    end
+
     EnsureDir()
 
     local path = GetMapFile()
-    local force = (args[1] or ""):lower() == "force"
 
     if file.Exists(path, "DATA") and not force then
-        local message = "[Dota] Spawn file already exists. Use 'bookdota_regen_spawns force' to overwrite."
+        local message = string.format(
+            "[Dota] Spawn file already exists. Use 'bookdota_regen_spawns force %d' to overwrite it.",
+            requestedLineCount
+        )
         if IsValid(ply) then ply:ChatPrint(message) else print(message) end
         return
     end
 
-    local nodes = BOOK_DOTA:BuildFallbackSpawns()
+    local nodes = BOOK_DOTA:BuildFallbackSpawns(requestedLineCount)
     if #nodes == 0 then
         local message = "[Dota] Autogen failed: no valid route or ground found."
         if IsValid(ply) then ply:ChatPrint(message) else print(message) end
@@ -1502,11 +1616,12 @@ concommand.Add("bookdota_regen_spawns", function(ply, cmd, args)
     end)
 
     local message = string.format(
-        "[Dota] Generated %d nodes for '%s' (%d loaded, preset=%s)",
+        "[Dota] Generated %d nodes for '%s' (%d loaded, preset=%s, lanes=%d)",
         #nodes,
         game.GetMap(),
         loaded,
-        BOOK_DOTA.GAME_MODE == 4 and "defense" or "normal"
+        BOOK_DOTA.GAME_MODE == 4 and "defense" or "normal",
+        requestedLineCount
     )
     if IsValid(ply) then ply:ChatPrint(message) else print(message) end
 end)
