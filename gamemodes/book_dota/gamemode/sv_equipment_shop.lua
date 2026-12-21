@@ -1,6 +1,21 @@
 EQUIPMENT = EQUIPMENT or {}
 
 util.AddNetworkString("BookDota_BuyEquipment")
+util.AddNetworkString("Equip_RequestGold")
+util.AddNetworkString("Equip_SyncGold")
+
+-- Клиент периодически запрашивает актуальное золото для окна экипировки.
+net.Receive("Equip_RequestGold", function(_, ply)
+    if not IsValid(ply) then return end
+
+    local state = BOOK_DOTA and BOOK_DOTA.State
+    local data = state and state.players and state.players[ply:SteamID64()]
+    local gold = math.Clamp(math.floor(tonumber(data and data.gold) or 0), 0, 65535)
+
+    net.Start("Equip_SyncGold")
+        net.WriteUInt(gold, 16)
+    net.Send(ply)
+end)
 
 -- =========================================================
 -- ХЕЛПЕР: покупка предметов экипировки
