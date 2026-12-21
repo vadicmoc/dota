@@ -85,6 +85,7 @@ local function CanTeleport(ply)
         or ply:GetNWBool("BookDota_Stunned", false)
         or ply:GetNWBool("BookDota_Frozen", false)
         or ply:GetNWBool("BookDota_EulCycloned", false)
+        or ply:InVehicle()
     then
         return false
     end
