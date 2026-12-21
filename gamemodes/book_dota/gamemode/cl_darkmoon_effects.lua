@@ -51,11 +51,11 @@ hook.Add("Think", "BookDota_DarkMoon_FearTextSchedule", function()
     -- irregular tremor instead of a smooth oscillation.
     if now >= nextCameraShakeAt then
         nextCameraShakeAt = now + 0.035
-        cameraShake.pitch = math.Rand(-0.75, 0.75)
-        cameraShake.yaw = math.Rand(-0.85, 0.85)
-        cameraShake.roll = math.Rand(-0.55, 0.55)
-        cameraShake.x = math.Rand(-0.65, 0.65)
-        cameraShake.y = math.Rand(-0.55, 0.55)
+        cameraShake.pitch = math.Rand(-1.75, 1.75)
+        cameraShake.yaw = math.Rand(-1.85, 1.85)
+        cameraShake.roll = math.Rand(-1.55, 1.55)
+        cameraShake.x = math.Rand(-1.65, 1.65)
+        cameraShake.y = math.Rand(-1.55, 1.55)
     end
 end)
 
@@ -64,7 +64,7 @@ hook.Add("RenderScreenspaceEffects", "BookDota_DarkMoon_BloodTint", function()
     if not IsDarkMoonActive() then return end
 
     DrawColorModify({
-        ["$pp_colour_addr"] = 0.035,
+        ["$pp_colour_addr"] = 0.235,
         ["$pp_colour_addg"] = 0,
         ["$pp_colour_addb"] = 0,
         ["$pp_colour_brightness"] = -0.015,
