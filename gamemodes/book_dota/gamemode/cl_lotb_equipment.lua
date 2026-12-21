@@ -1581,6 +1581,7 @@ do
         dagonBeams[#dagonBeams + 1] = {
             startPos = net.ReadVector(),
             endPos = net.ReadVector(),
+            level = math.Clamp(net.ReadUInt(3), 1, 5),
             dieTime = CurTime() + 0.18,
         }
     end)
@@ -1610,24 +1611,32 @@ do
             local up = direction:Cross(side):GetNormalized()
             local segments = 18
             local fade = math.Clamp((beam.dieTime - now) / 0.18, 0, 1)
+            local rayCount = math.Clamp(beam.level or 1, 1, 5)
 
-            local function BeamPoint(t)
-                local wave = math.sin(t * math.pi * 5) * 9
-                    + math.sin(t * math.pi * 11 + 0.7) * 3
-                local offset = side * wave
-                    + up * (math.sin(t * math.pi * 7 + 0.4) * 5)
-                return beam.startPos + delta * t + offset
-            end
+            -- Каждая ступень Dagon добавляет ещё один самостоятельный луч.
+            for ray = 1, rayCount do
+                local spread = (ray - (rayCount + 1) / 2) * 4
+                local phase = ray * 1.37
 
-            for segment = 0, segments - 1 do
-                local t1 = segment / segments
-                local t2 = (segment + 1) / segments
-                local p1 = BeamPoint(t1)
-                local p2 = BeamPoint(t2)
+                local function BeamPoint(t)
+                    local wave = math.sin(t * math.pi * 5 + phase) * 9
+                        + math.sin(t * math.pi * 11 + 0.7 + phase) * 3
+                    local offset = side * (wave + spread)
+                        + up * (math.sin(t * math.pi * 7 + 0.4 + phase) * 5
+                            + spread * 0.35)
+                    return beam.startPos + delta * t + offset
+                end
 
-                render.DrawBeam(p1, p2, 14, 0, 1, Color(220, 35, 10, 170 * fade))
-                render.DrawBeam(p1, p2, 8, 0, 1, Color(255, 115, 15, 235 * fade))
-                render.DrawBeam(p1, p2, 3, 0, 1, Color(255, 235, 95, 255 * fade))
+                for segment = 0, segments - 1 do
+                    local t1 = segment / segments
+                    local t2 = (segment + 1) / segments
+                    local p1 = BeamPoint(t1)
+                    local p2 = BeamPoint(t2)
+
+                    render.DrawBeam(p1, p2, 14, 0, 1, Color(220, 35, 10, 170 * fade))
+                    render.DrawBeam(p1, p2, 8, 0, 1, Color(255, 115, 15, 235 * fade))
+                    render.DrawBeam(p1, p2, 3, 0, 1, Color(255, 235, 95, 255 * fade))
+                end
             end
         end
     end)
