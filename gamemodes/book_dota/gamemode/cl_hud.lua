@@ -402,7 +402,6 @@ hook.Add("HUDPaint", "BookDota_CustomHUD", function()
     local defaultHealthY = ScrH() - BOTTOM_PAD - BAR_H
     local healthX, healthY = GetHUDPosition("health", defaultHealthX, defaultHealthY)
     local armorX, armorY = GetHUDPosition("armor", X, defaultHealthY - BAR_H - BAR_GAP)
-    local bloodArmorX, bloodArmorY = GetHUDPosition("bloodarmor", X, defaultHealthY - (BAR_H + BAR_GAP) * 2)
 
     -- HEALTH
     DrawBarFrame(THEME, healthX, healthY, BAR_W, BAR_H)
@@ -437,21 +436,7 @@ hook.Add("HUDPaint", "BookDota_CustomHUD", function()
         DrawBarValue(THEME, armorX, armorY, BAR_W, BAR_H, math.ceil(armor) .. " / " .. maxArmor)
     end
 
-    -- BLOOD ARMOR: value is provided by the Book addon through NWFloat.
-    local bloodArmor = math.max(0, ply:GetNWFloat("BloodArmor", 0))
-    local maxBloodArmor = BLOOD_ARMOR_MAX or 100
-    local bloodFrac = math.Clamp(bloodArmor / math.max(maxBloodArmor, 1), 0, 1)
-    DrawBarFrame(THEME, bloodArmorX, bloodArmorY, BAR_W, BAR_H)
-    DrawBarFill(bloodArmorX, bloodArmorY, BAR_W, BAR_H, bloodFrac,
-        Color(115, 15, 35, 245),
-        Color(230, 55, 85, 190),
-        Color(55, 0, 15, 180)
-    )
-    DrawBarCorners(THEME, bloodArmorX, bloodArmorY, BAR_W, BAR_H)
-    DrawBarLabel(Color(235, 80, 110, 255), "BLOOD ARMOR", bloodArmorX, bloodArmorY)
-    DrawBarValue(THEME, bloodArmorX, bloodArmorY, BAR_W, BAR_H,
-        math.ceil(bloodArmor) .. " / " .. maxBloodArmor)
-
+    -- Blood Armor HUD is drawn by the Book addon, including its Leech meter.
     -- =========================================================
     -- РАМКА ПОРТРЕТА (поверх VGUI)
     -- =========================================================
