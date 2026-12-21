@@ -1858,6 +1858,230 @@ end
 -- =========================================================
 -- Активация активного предмета
 -- =========================================================
+-- =========================================================
+-- BLINK DAGGER / EUL'S SCEPTER
+-- Реализация встроена в штатный Equip_ActivateActive.
+-- =========================================================
+local function IsEquipmentControlLocked(ply)
+    if not IsValid(ply) or not ply:IsPlayer() then return true end
+    return (ply.IsFrozen and ply:IsFrozen())
+        or ply:GetMoveType() == MOVETYPE_NONE
+        or ply:GetNWBool("BookDota_ControlDisabled", false)
+        or ply:GetNWBool("BookDota_Stunned", false)
+        or ply:GetNWBool("BookDota_Frozen", false)
+        or ply:GetNWBool("BookDota_EulCycloned", false)
+        or ply:GetNWBool("BookDota_CastingTeleport", false)
+        or ply:InVehicle()
+end
+
+local function GetEquipmentCooldownReduction(ply)
+    local reduction = LOTB_GEMS and LOTB_GEMS.GetCooldownReduction
+        and LOTB_GEMS.GetCooldownReduction(ply) or 0
+    return math.Clamp(tonumber(reduction) or 0, 0, 0.75)
+end
+
+local function HasEquippedBlinkDagger(ply)
+    for _, classname in pairs(ply.Equipped or {}) do
+        if classname == "blink_dagger" then return true end
+    end
+    return false
+end
+
+local function GetBlinkDestination(ply)
+    local eyePos = ply:EyePos()
+    local aim = ply:GetAimVector()
+    if not isvector(aim) or aim:LengthSqr() < 0.001 then return nil end
+    aim:Normalize()
+
+    local lookTrace = util.TraceLine({
+        start = eyePos,
+        endpos = eyePos + aim * 1200,
+        filter = ply,
+        mask = MASK_SHOT
+    })
+
+    local candidate = lookTrace.HitPos
+    if not lookTrace.Hit then
+        candidate = eyePos + aim * 1200
+    else
+        candidate = candidate - aim * 18
+    end
+
+    local groundTrace = util.TraceHull({
+        start = candidate + Vector(0, 0, 256),
+        endpos = candidate - Vector(0, 0, 768),
+        mins = Vector(-16, -16, 0),
+        maxs = Vector(16, 16, 72),
+        filter = ply,
+        mask = MASK_PLAYERSOLID
+    })
+
+    if not groundTrace.Hit or groundTrace.HitSky
+        or not groundTrace.HitNormal or groundTrace.HitNormal.z < 0.65 then
+        return nil
+    end
+
+    local destination = groundTrace.HitPos + Vector(0, 0, 2)
+    if ply:GetPos():DistToSqr(destination) > (1200 * 1200) then return nil end
+
+    local clearTrace = util.TraceHull({
+        start = destination,
+        endpos = destination + Vector(0, 0, 1),
+        mins = Vector(-16, -16, 0),
+        maxs = Vector(16, 16, 72),
+        filter = ply,
+        mask = MASK_PLAYERSOLID
+    })
+    if clearTrace.StartSolid or clearTrace.AllSolid then return nil end
+
+    return destination
+end
+
+local ActiveEulsCyclones = {}
+
+local function EndEulsCyclone(target, applyLandingDamage)
+    local state = ActiveEulsCyclones[target]
+    if not state then return end
+    ActiveEulsCyclones[target] = nil
+
+    if not IsValid(target) then return end
+    target:SetNWBool("BookDota_EulCycloned", false)
+    target:SetNWFloat("BookDota_EulCycloneEnd", 0)
+
+    if target:Alive() then
+        target:SetPos(state.basePos)
+        target:SetAngles(state.baseAngles)
+        target:SetEyeAngles(state.baseAngles)
+    end
+
+    local stillControlled = target:GetNWBool("BookDota_Stunned", false)
+        or target:GetNWBool("BookDota_ControlDisabled", false)
+        or target:GetNWBool("BookDota_Frozen", false)
+        or target:GetNWBool("BookDota_CastingTeleport", false)
+
+    if not state.wasFrozen and not stillControlled then
+        target:Freeze(false)
+    end
+
+    if applyLandingDamage and state.isEnemy and target:Alive() then
+        local attacker = IsValid(state.caster) and state.caster or game.GetWorld()
+        local damage = DamageInfo()
+        damage:SetDamage(15)
+        damage:SetDamageType(DMG_GENERIC)
+        damage:SetAttacker(attacker)
+        damage:SetInflictor(IsValid(state.caster) and state.caster or game.GetWorld())
+        target:TakeDamageInfo(damage)
+    end
+end
+
+local function StartEulsCyclone(caster, target)
+    if not IsValid(caster) or not IsValid(target) or not target:IsPlayer()
+        or not target:Alive() or ActiveEulsCyclones[target] then
+        return false
+    end
+
+    if target ~= caster and IsEquipmentControlLocked(target) then
+        caster:ChatPrint("That target cannot be cycloned right now.")
+        return false
+    end
+
+    local now = CurTime()
+    local duration = 2.5
+    ActiveEulsCyclones[target] = {
+        caster = caster,
+        endTime = now + duration,
+        startTime = now,
+        basePos = target:GetPos(),
+        baseAngles = target:EyeAngles(),
+        wasFrozen = target.IsFrozen and target:IsFrozen() or false,
+        isEnemy = target ~= caster
+    }
+
+    target:SetNWBool("BookDota_EulCycloned", true)
+    target:SetNWFloat("BookDota_EulCycloneEnd", now + duration)
+    target:Freeze(true)
+    target:EmitSound("dota/Items_rod_of_atos.ogg", 75, 110)
+
+    local effect = EffectData()
+    effect:SetOrigin(target:WorldSpaceCenter())
+    effect:SetScale(1.25)
+    effect:SetColor(160)
+    util.Effect("cball_explode", effect, true, true)
+
+    return true
+end
+
+hook.Add("Think", "BookDota_EulsCycloneMotion", function()
+    local now = CurTime()
+    for target, state in pairs(ActiveEulsCyclones) do
+        if not IsValid(target) or not target:Alive() then
+            EndEulsCyclone(target, false)
+            continue
+        end
+
+        if now >= state.endTime then
+            EndEulsCyclone(target, true)
+            continue
+        end
+
+        local elapsed = now - state.startTime
+        local yaw = state.baseAngles.y + elapsed * 720
+        local hover = 16 + math.sin(elapsed * 8) * 9
+        target:SetPos(state.basePos + Vector(0, 0, hover))
+        target:SetAngles(Angle(0, yaw, 0))
+        target:SetEyeAngles(Angle(0, yaw, 0))
+    end
+end)
+
+hook.Add("StartCommand", "BookDota_EulsCycloneControl", function(ply, cmd)
+    if not ply:GetNWBool("BookDota_EulCycloned", false) then return end
+    cmd:ClearButtons()
+    cmd:ClearMovement()
+end)
+
+hook.Add("PlayerBindPress", "BookDota_EulsCycloneBindBlock", function(ply, bind, pressed)
+    if IsValid(ply) and ply:GetNWBool("BookDota_EulCycloned", false) then
+        return true
+    end
+end)
+
+hook.Add("PlayerSwitchWeapon", "BookDota_EulsCycloneWeaponBlock", function(ply)
+    if IsValid(ply) and ply:GetNWBool("BookDota_EulCycloned", false) then
+        return true
+    end
+end)
+
+hook.Add("PlayerShouldTakeDamage", "BookDota_BlinkEulsInvulnerability", function(ply)
+    if not IsValid(ply) then return end
+    local now = CurTime()
+    if now < (ply:GetNWFloat("BookDota_BlinkInvulnerableUntil", 0) or 0)
+        or ply:GetNWBool("BookDota_EulCycloned", false) then
+        return false
+    end
+end)
+
+hook.Add("EntityTakeDamage", "BookDota_BlinkDamageInterrupt", function(target, dmg)
+    if not IsValid(target) or not target:IsPlayer() or not HasEquippedBlinkDagger(target) then return end
+    local attacker = dmg:GetAttacker()
+    if not IsValid(attacker) or not attacker:IsPlayer() or attacker == target then return end
+    if dmg:GetDamage() <= 2 then return end
+
+    target:SetNWBool("BookDota_BlinkSelecting", false)
+    local minimumCooldown = CurTime() + 3
+    target.EquipActiveCdEnd = math.max(target.EquipActiveCdEnd or 0, minimumCooldown)
+    target:ChatPrint("Blink Dagger interrupted by damage.")
+    SyncPlayer(target)
+end)
+
+hook.Add("PlayerDeath", "BookDota_EulsCycloneDeath", function(ply)
+    if ActiveEulsCyclones[ply] then EndEulsCyclone(ply, false) end
+    ply:SetNWBool("BookDota_BlinkSelecting", false)
+end)
+
+hook.Add("PlayerDisconnected", "BookDota_EulsCycloneDisconnect", function(ply)
+    if ActiveEulsCyclones[ply] then EndEulsCyclone(ply, false) end
+end)
+
 net.Receive("Equip_ActivateActive", function(_, ply)
     if not IsValid(ply) then return end
     if not ply:Alive() then return end
@@ -1871,8 +2095,82 @@ net.Receive("Equip_ActivateActive", function(_, ply)
     if not classname then return end
     local def = EQUIPMENT.Definitions[classname]
     if not def or not def.active then return end
+    if IsEquipmentControlLocked(ply) then return end
 
     local now = CurTime()
+
+    -- BLINK DAGGER: first press enters selection mode; second press teleports.
+    if def.active.blink_dagger then
+        if now < (ply.EquipActiveCdEnd or 0) then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+
+        if not ply:GetNWBool("BookDota_BlinkSelecting", false) then
+            ply:SetNWBool("BookDota_BlinkSelecting", true)
+            ply:ChatPrint("Blink Dagger: aim at a landing point and press the active-item key again.")
+            ply:EmitSound("dota/Ui_buttonrollover.ogg", 75, 100)
+            return
+        end
+
+        local destination = GetBlinkDestination(ply)
+        if not destination then
+            ply:ChatPrint("Blink Dagger: no safe landing point in range.")
+            return
+        end
+
+        ply:SetNWBool("BookDota_BlinkSelecting", false)
+        ply:SetPos(destination)
+        ply:SetNWFloat("BookDota_BlinkInvulnerableUntil", now + 0.2)
+        ply.EquipActiveCdEnd = now + 12 * (1 - GetEquipmentCooldownReduction(ply))
+        ply:EmitSound("dota/Items_blink_dagger.ogg", 75, 100)
+        SyncPlayer(ply)
+        return
+    end
+
+    -- EUL'S SCEPTER: cyclone an enemy under the crosshair, otherwise self-cast.
+    if def.active.euls_cyclone then
+        if now < (ply.EquipActiveCdEnd or 0) then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+
+        local manaCost = tonumber(def.active.mana_cost) or 6
+        if ply:GetAmmoCount("book_mana") < manaCost then
+            ply:ChatPrint("Not enough mana for Eul's Scepter.")
+            ply:EmitSound("dota/Ui_deny_mana.ogg", 75, 100)
+            return
+        end
+
+        local eyePos = ply:GetShootPos()
+        local trace = util.TraceLine({
+            start = eyePos,
+            endpos = eyePos + ply:GetAimVector() * (def.active.range or 900),
+            filter = ply,
+            mask = MASK_SHOT
+        })
+        local target = trace.Entity
+        local isEnemy = IsValid(target) and target:IsPlayer() and target ~= ply
+            and target:Alive() and (target:Team() == 2 or target:Team() == 3)
+            and target:Team() ~= ply:Team()
+
+        if not isEnemy then target = ply end
+
+        local success = false
+        if isEnemy and TryLinkenBlock(target, ply) then
+            success = true
+        else
+            success = StartEulsCyclone(ply, target)
+        end
+
+        if not success then return end
+
+        ply:SetAmmo(math.max(0, ply:GetAmmoCount("book_mana") - manaCost), "book_mana")
+        ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 20)
+            * (1 - GetEquipmentCooldownReduction(ply))
+        SyncPlayer(ply)
+        return
+    end
 
     -- 1) Проверка КД
     if now < (ply.EquipActiveCdEnd or 0) then
