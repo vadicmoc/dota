@@ -459,6 +459,12 @@ EQUIPMENT.ApplyBuffs = ApplyBuffs
 local function SyncPlayer(ply)
     EnsureData(ply)
 
+    -- Если активный слот больше не Blink Dagger, отменяем режим выбора точки.
+    local selectedClass = ply.EquipActiveSlot and ply.Equipped[ply.EquipActiveSlot]
+    if ply:GetNWBool("BookDota_BlinkSelecting", false) and selectedClass ~= "blink_dagger" then
+        ply:SetNWBool("BookDota_BlinkSelecting", false)
+    end
+
     -- подтягиваем актуальное золото из BOOK_DOTA.State
     local S = BOOK_DOTA and BOOK_DOTA.State and BOOK_DOTA.State.players
     local gold = 0
@@ -668,6 +674,12 @@ local SLOT_NAV_ORDER = {
 net.Receive("Equip_CycleActive", function(_, ply)
     if not IsValid(ply) then return end
     if not ply:Alive() then return end
+    if (ply.IsFrozen and ply:IsFrozen())
+        or ply:GetMoveType() == MOVETYPE_NONE
+        or ply:GetNWBool("BookDota_Stunned", false)
+        or ply:GetNWBool("BookDota_ControlDisabled", false)
+        or ply:GetNWBool("BookDota_Frozen", false)
+        or ply:GetNWBool("BookDota_EulCycloned", false) then return end
     EnsureData(ply)
 
     local dir = net.ReadInt(8)
