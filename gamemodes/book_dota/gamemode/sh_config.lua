@@ -515,7 +515,16 @@ TEAM_COLORS = {
     MAP_POOL = {
         "gm_construct",
         "gm_flatgrass",
-		
+    },
+    -- Настройки голосования за следующую карту
+    MAP_VOTE_DURATION = 30,
+    MAP_VOTE_POOL = {
+        "gm_construct",
+        "gm_flatgrass",
+        "cell_games_arena",
+        "zs_lunar_kingdom_v1c",
+        "gm_liminal_battleground_b_l",
+        "gm_dota_2_before_to_reborn",
     },
     -- Кол-во раундов на одной карте (для next_round)
     ROUNDS_PER_MAP     = 2,
