@@ -170,7 +170,7 @@ function BOOK_DOTA:CanBuy(ply, wep)
         end
     end
 
-    if (data.gold or 0) < wep.price then
+    if BOOK_DOTA:GetPlayerGold(ply) < wep.price then
         return false, "Not enough gold."
     end
 
@@ -209,7 +209,7 @@ function BOOK_DOTA:OpenShop(ply)
 
     net.Start("BookDota_OpenShop")
     net.WriteTable({
-        gold = data.gold or 0,
+        gold = BOOK_DOTA:GetPlayerGold(ply),
         role = data.role,
         team = data.team,
         phase = phase,
@@ -244,13 +244,14 @@ net.Receive("BookDota_BuyGemTool", function(_, ply)
         ply:ChatPrint("Gem tools can only be purchased at your fountain.")
         return
     end
-    if (data.gold or 0) < price then
+    if BOOK_DOTA:GetPlayerGold(ply) < price then
         ply:ChatPrint("Not enough gold.")
         return
     end
     if not LOTB_GEMS or not LOTB_GEMS.AddTool or not LOTB_GEMS.AddTool(ply, toolID, 1) then return end
 
-    data.gold = data.gold - price
+    local spent = BOOK_DOTA:SpendPlayerGold(ply, price)
+    if not spent then return end
     ply:ChatPrint("Bought " .. (toolID == "extractor" and "Gem Extractor" or (toolID == "copier" and "Echo Prism" or "Gem Socket Cell")) .. " for " .. price .. "g")
     ply:EmitSound("dota/ui_buy.ogg", 75, 100)
     BOOK_DOTA:OpenShop(ply)
@@ -288,7 +289,11 @@ end
     end
 
     -- Списываем золото
-    data.gold = data.gold - wep.price
+    local spent = BOOK_DOTA:SpendPlayerGold(ply, wep.price)
+    if not spent then
+        ply:ChatPrint("Not enough gold.")
+        return
+    end
 
     -- Выдаём оружие
 	-- Если оружие уже есть — добавляем патроны
