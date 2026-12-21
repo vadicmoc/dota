@@ -116,11 +116,30 @@ local function LoadOverrides()
     if not istable(decoded) then return end
 
     for id, raw in pairs(decoded) do
-        if isstring(id) and istable(raw)
-            and isstring(raw.root) and isstring(raw.path) and isstring(raw.value) then
-            if ApplyOverride(raw.root, raw.path, raw.value) then
-                OVERRIDES[id] = raw
-            end
+        if not isstring(id) or not istable(raw)
+            or not isstring(raw.root) or not isstring(raw.path) or not isstring(raw.value) then
+            continue
+        end
+
+        -- The autogen table is created by sv_autogen_spawns.lua later.
+        -- Keep those records pending until that module publishes the table.
+        if raw.root == "AUTOGEN" and not BOOK_DOTA.AUTOGEN_CONFIG then
+            OVERRIDES[id] = raw
+            continue
+        end
+
+        if ApplyOverride(raw.root, raw.path, raw.value) then
+            OVERRIDES[id] = raw
+        end
+    end
+end
+
+function BOOK_DOTA.ApplyAutogenEditorOverrides()
+    if not istable(BOOK_DOTA.AUTOGEN_CONFIG) then return end
+
+    for id, raw in pairs(OVERRIDES) do
+        if raw.root == "AUTOGEN" then
+            ApplyOverride("AUTOGEN", raw.path, raw.value)
         end
     end
 end
