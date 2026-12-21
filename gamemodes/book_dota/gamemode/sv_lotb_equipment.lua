@@ -2430,6 +2430,7 @@ local function ApplyNullifierDebuff(target, duration, hitSound)
     local token = {}
     target._NullifierDebuffToken = token
     target._NullifierDebuffUntil = now + duration
+    target:SetNWBool("BookDota_NullifierVisual", true)
     SetEquipmentStatus(target, "nullifier", "Nullifier: Strong Debuff", duration, Color(180, 90, 255, 255))
 
     if hitSound and hitSound ~= "" then
@@ -2441,6 +2442,7 @@ local function ApplyNullifierDebuff(target, duration, hitSound)
         if not IsValid(target) or target._NullifierDebuffToken ~= token then return end
         target._NullifierDebuffToken = nil
         target._NullifierDebuffUntil = nil
+        target:SetNWBool("BookDota_NullifierVisual", false)
         ClearEquipmentStatus(target, "nullifier")
         if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
     end)
@@ -2599,6 +2601,7 @@ hook.Add("PlayerDeath", "BookDota_NullifierClearOnDeath", function(ply)
     if not IsValid(ply) then return end
     ply._NullifierDebuffToken = nil
     ply._NullifierDebuffUntil = nil
+    ply:SetNWBool("BookDota_NullifierVisual", false)
     ClearEquipmentStatus(ply, "nullifier")
 end)
 
