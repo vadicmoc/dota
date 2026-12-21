@@ -4023,7 +4023,14 @@ end
     -- Legacy speed effects may have stored separate walk/run deltas.
     -- Collapse them into one shared delta so Shift can never change speed.
     local externalMoveBonus = ((ext.walk or 0) + (ext.run or 0)) * 0.5
-    local finalMoveSpeed = math.max(1, moveSpeed + externalMoveBonus)
+    -- Named external bonuses are supplied by standalone Book SWEPs. Keep
+    -- them separate from _SpeedExternal so the main tick never double-counts
+    -- them or erases them when equipment speed is recalculated.
+    local namedExternalBonus = 0
+    for _, bonus in pairs(ply._BookExternalSpeedSources or {}) do
+        namedExternalBonus = namedExternalBonus + (tonumber(bonus) or 0)
+    end
+    local finalMoveSpeed = math.max(1, moveSpeed + externalMoveBonus + namedExternalBonus)
     if ply._WindWakerCyclone then finalMoveSpeed = 900 end
     if (ply._NullifierDebuffUntil or 0) > now then
         finalMoveSpeed = finalMoveSpeed * 0.8
@@ -4041,6 +4048,21 @@ end
 	
 end
 EQUIPMENT.RecomputeSpeed = RecomputeSpeed
+
+-- Public bridge for standalone Book SWEPs that grant temporary flat speed.
+-- Each ability owns a separate key, so effects can overlap and expire safely.
+function EQUIPMENT.SetExternalSpeedBonus(ply, sourceID, amount)
+    if not IsValid(ply) or not sourceID then return end
+    ply._BookExternalSpeedSources = ply._BookExternalSpeedSources or {}
+
+    if amount == nil or tonumber(amount) == nil or tonumber(amount) == 0 then
+        ply._BookExternalSpeedSources[sourceID] = nil
+    else
+        ply._BookExternalSpeedSources[sourceID] = tonumber(amount)
+    end
+
+    RecomputeSpeed(ply)
+end
 
 -- =========================================================
 -- Тикер: только пересчитывает скорость. НЕ детектит "внешнее
