@@ -1756,18 +1756,23 @@ local function IsArtifactWeapon(ent)
     return false
 end
 -- =========================================================
--- GHOST FORM: block melee attack input for Artifacts and Ranged weapons.
+-- GHOST FORM: block primary attacks for EVERY weapon.
 -- =========================================================
 hook.Add("PlayerBindPress", "BookDota_GhostFormBlockArtifactMelee", function(ply, bind, pressed)
     if not pressed or bind ~= "+attack" then return end
     if not IsValid(ply) or not ply:GetNWBool("BookDota_GhostScepterActive", false) then return end
 
-    local weapon = ply:GetActiveWeapon()
-    if not IsValid(weapon) then return end
-    local stored = weapons.GetStored(weapon:GetClass())
-    local category = stored and stored.SubCategory
-    if category == "Artifacts" or category == "Ranged" then
-        return true
+    return true
+end)
+
+-- Server-side input guard: prevents primary attacks even if a SWEP
+-- handles its attack before PlayerBindPress can consume the bind.
+hook.Add("SetupMove", "BookDota_GhostFormBlockAllPrimaryAttacks", function(ply, mv, cmd)
+    if not IsValid(ply) or not ply:GetNWBool("BookDota_GhostScepterActive", false) then return end
+
+    local buttons = mv:GetButtons()
+    if bit.band(buttons, IN_ATTACK) ~= 0 then
+        mv:SetButtons(bit.band(buttons, bit.bnot(IN_ATTACK)))
     end
 end)
 -- =========================================================
