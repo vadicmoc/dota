@@ -64,6 +64,29 @@ local function ApplyMagicalProcDamage(target, sourceDmg, amount, customFlag)
     target:TakeDamageInfo(procDmg)
 end
 
+-- Bridge to the Book addon status HUD; the base implementation is untouched.
+local function SetEquipmentStatus(ply, id, name, duration, color)
+    if not IsValid(ply) or not isfunction(ApplyBookEffect) then return end
+    ply._BookDotaStatusTokens = ply._BookDotaStatusTokens or {}
+    local token = {}
+    ply._BookDotaStatusTokens[id] = token
+    ApplyBookEffect(ply, "dota_" .. id, name, math.max(tonumber(duration) or 0.1, 0.1),
+        color or Color(100, 170, 255, 255))
+    if duration and duration > 0 then
+        timer.Simple(duration + 0.2, function()
+            if not IsValid(ply) or not ply._BookDotaStatusTokens
+                or ply._BookDotaStatusTokens[id] ~= token then return end
+            ply._BookDotaStatusTokens[id] = nil
+            if isfunction(RemoveBookEffect) then RemoveBookEffect(ply, "dota_" .. id) end
+        end)
+    end
+end
+
+local function ClearEquipmentStatus(ply, id)
+    if not IsValid(ply) then return end
+    if ply._BookDotaStatusTokens then ply._BookDotaStatusTokens[id] = nil end
+    if isfunction(RemoveBookEffect) then RemoveBookEffect(ply, "dota_" .. id) end
+end
 local function RestoreGhostScepter(ply)
     if not IsValid(ply) then return end
     local appearance = ply._GhostScepterOriginalAppearance
@@ -251,29 +274,6 @@ local function EnsureTimedBuffs(ply)
     if not ply._EquipTimedBuffs then ply._EquipTimedBuffs = {} end
 end
 
--- Bridge to the Book addon status HUD; the base implementation is untouched.
-local function SetEquipmentStatus(ply, id, name, duration, color)
-    if not IsValid(ply) or not isfunction(ApplyBookEffect) then return end
-    ply._BookDotaStatusTokens = ply._BookDotaStatusTokens or {}
-    local token = {}
-    ply._BookDotaStatusTokens[id] = token
-    ApplyBookEffect(ply, "dota_" .. id, name, math.max(tonumber(duration) or 0.1, 0.1),
-        color or Color(100, 170, 255, 255))
-    if duration and duration > 0 then
-        timer.Simple(duration + 0.2, function()
-            if not IsValid(ply) or not ply._BookDotaStatusTokens
-                or ply._BookDotaStatusTokens[id] ~= token then return end
-            ply._BookDotaStatusTokens[id] = nil
-            if isfunction(RemoveBookEffect) then RemoveBookEffect(ply, "dota_" .. id) end
-        end)
-    end
-end
-
-local function ClearEquipmentStatus(ply, id)
-    if not IsValid(ply) then return end
-    if ply._BookDotaStatusTokens then ply._BookDotaStatusTokens[id] = nil end
-    if isfunction(RemoveBookEffect) then RemoveBookEffect(ply, "dota_" .. id) end
-end
 -- =========================================================
 -- DEBUFF SYSTEM
 -- Strong: cannot be dispelled and ignores BKB.
