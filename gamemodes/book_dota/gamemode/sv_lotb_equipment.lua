@@ -18,6 +18,7 @@ util.AddNetworkString("Equip_CycleActive")
 local DMG_CUSTOM_SOULBURN = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.SOULBURN
 local DMG_CUSTOM_REFLECT = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.REFLECT
 local DMG_CUSTOM_CLEAVE = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.CLEAVE
+local DMG_CUSTOM_MAGIC_PROC = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.MAGIC_PROC
 
 -- =========================================================
 -- Тег на флоутер урона (CRIT! / PIERCE! / SOULBURN!)
@@ -29,6 +30,27 @@ local function SendDamageTag(target, tag)
         net.WriteEntity(target)
         net.WriteString(tag)
     net.Broadcast()
+end
+
+-- Наносит отдельную часть магического урона без повторного применения
+-- атакующих бонусов, критов, проков и Cleave.
+local function ApplyMagicalProcDamage(target, sourceDmg, amount, customFlag)
+    if not IsValid(target) or not sourceDmg then return end
+
+    amount = tonumber(amount) or 0
+    if amount <= 0 then return end
+
+    local procDmg = DamageInfo()
+    procDmg:SetDamage(amount)
+    procDmg:SetAttacker(sourceDmg:GetAttacker())
+    procDmg:SetInflictor(sourceDmg:GetInflictor())
+    procDmg:SetDamageType(DMG_GENERIC)
+    procDmg:SetDamagePosition(sourceDmg:GetDamagePosition())
+
+    BOOK_DOTA.SetDamageType(procDmg, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
+    BOOK_DOTA.AddDamageFlag(procDmg, customFlag)
+
+    target:TakeDamageInfo(procDmg)
 end
 
 local function RestoreGhostScepter(ply)
@@ -2692,9 +2714,10 @@ hook.Add("EntityTakeDamage", "Equip_SoulBurnProc", function(target, dmg)
     if raw <= (target._SoulBurnThreshold or 8) then return end
 
     local bonus = target._SoulBurnDamage or 4
-    dmg:SetDamage(raw + bonus)
-    BOOK_DOTA.SetDamageType(dmg, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
-    BOOK_DOTA.AddDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
+
+    -- Soulburn не меняет тип и величину исходного попадания.
+    -- Его бонус наносится отдельным магическим уроном.
+    ApplyMagicalProcDamage(target, dmg, bonus, DMG_CUSTOM_SOULBURN)
 
     -- Тег на флоутер
     SendDamageTag(target, "SOULBURN!")
@@ -2717,7 +2740,8 @@ hook.Add("EntityTakeDamage", "Equip_TranquilLastHit", function(target, dmg)
     -- Не считаем наш собственный Soul Burn/Reflect/Cleave, чтобы не ломать пассивку
     if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
         or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_REFLECT)
-        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE) then return end
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_MAGIC_PROC) then return end
     target._LastDamageTaken = CurTime()
 end)
 -- =========================================================
@@ -2746,7 +2770,8 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
     -- Не обрабатываем наш собственный Soul Burn
     if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
         or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_REFLECT)
-        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE) then
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_MAGIC_PROC) then
         return
     end
 
@@ -2895,24 +2920,30 @@ end
     end
 
     -- 6) Javelin / Bloodthorn Proc
+    -- Их бонус накапливается отдельно и не добавляется к основному удару.
+    local magicalProcDamage = 0
     if attacker.Equipped then
         for _, classname in pairs(attacker.Equipped) do
             local def = EQUIPMENT.Definitions[classname]
             if def and def.proc_chance and finalDamage > (def.proc_min_damage or 10) then
                 if math.Rand(0, 1) < def.proc_chance then
-                    finalDamage = finalDamage + (def.proc_damage or 0)
+                    local procDamage = math.max(tonumber(def.proc_damage) or 0, 0)
+
+                    if def.name == "Javelin" or def.name == "Bloodthorn" then
+                        magicalProcDamage = magicalProcDamage + procDamage
+                    else
+                        -- Остальные предметы с proc_chance сохраняют прежнее поведение.
+                        finalDamage = finalDamage + procDamage
+                    end
+
                     procHit = true
 
-                    -- Javelin / Bloodthorn proc damage is classified as magical.
-                    if def.name == "Javelin" or def.name == "Bloodthorn" then
-                        BOOK_DOTA.SetDamageType(dmg, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
-                    end
                --     attacker:EmitSound("dota/ui_last_hit.ogg", 75, 100)
               --      attacker:ChatPrint(string.format("[%s] Proc! +%d damage.", def.name, def.proc_damage))
 
                     -- Звук крита для жертвы при проках Javelin / MKB / Bloodthorn
                     target:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 100, 100)
-attacker:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 75, 100)
+                    attacker:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 75, 100)
                 end
             end
         end
@@ -2937,6 +2968,13 @@ attacker:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 75, 100)
     -- ЗАПИСЫВАЕМ ИТОГОВЫЙ УРОН В dmg (ФИНАЛ)
     -- ЗАПИСЫВАЕМ ИТОГОВЫЙ УРОН В dmg (ФИНАЛ)
     dmg:SetDamage(finalDamage)
+
+    -- Отдельный магический прок. MAGIC_PROC защищает его от повторного
+    -- применения критов, бонусов атаки, вампиризма и Cleave.
+    if magicalProcDamage > 0 then
+        ApplyMagicalProcDamage(target, dmg, magicalProcDamage, DMG_CUSTOM_MAGIC_PROC)
+    end
+
     -- =========================================================
     -- АЧИВКА: Overpowered (150+ урона от Artifacts)
     -- =========================================================
@@ -4088,7 +4126,8 @@ hook.Add("EntityTakeDamage", "BookDota_NotifyHit", function(target, dmg)
     -- Эхо-урон не показываем
     if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
         or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_REFLECT)
-        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE) then return end
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_MAGIC_PROC) then return end
 
     local rawDmg = dmg:GetDamage()
     if rawDmg <= 0 then return end
@@ -4143,6 +4182,7 @@ end)
 -- =========================================================
 hook.Add("EntityTakeDamage", "Equip_OrbOfFrost", function(target, dmg)
     if not IsValid(target) or not target:IsPlayer() then return end
+    if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_MAGIC_PROC) then return end
     local attacker = dmg:GetAttacker()
     if not IsValid(attacker) or not attacker:IsPlayer() then return end
     if attacker == target then return end
@@ -4203,6 +4243,7 @@ end)
 -- =========================================================
 hook.Add("EntityTakeDamage", "Equip_OrbOfVenom", function(target, dmg)
     if not IsValid(target) or not target:IsPlayer() then return end
+    if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_MAGIC_PROC) then return end
     local attacker = dmg:GetAttacker()
     if not IsValid(attacker) or not attacker:IsPlayer() then return end
     if attacker == target then return end
