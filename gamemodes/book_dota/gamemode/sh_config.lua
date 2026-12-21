@@ -17,7 +17,6 @@ BOOK_DOTA.DAMAGE_CUSTOM_FLAGS = {
     SOULBURN         = 256,
     REFLECT          = 512,
     CLEAVE           = 1024,
-    GHOST_EQUIPMENT  = 2048,
 }
 
 local DAMAGE_TYPE_MASK = 3
