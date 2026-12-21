@@ -95,7 +95,7 @@ function BOOK_DOTA:SpendPlayerGold(ply, amount)
     return true, self:GetPlayerGold(ply)
 end
 
-local function CountPlayersInGoldTeam(team)
+function BOOK_DOTA:GetTeamPlayerCount(team)
     local count = 0
     for _, data in pairs(S.players or {}) do
         if data and data.team == team and data.role then
@@ -103,6 +103,10 @@ local function CountPlayersInGoldTeam(team)
         end
     end
     return count
+end
+
+local function CountPlayersInGoldTeam(team)
+    return BOOK_DOTA:GetTeamPlayerCount(team)
 end
 
 -- =========================================================
@@ -2792,7 +2796,7 @@ concommand.Add("dota_gold_all", function(ply, cmd, args)
         local balance
         if BOOK_DOTA:IsSharedGoldMode() and data.team then
             if not processedTeams[data.team] then
-                balance = BOOK_DOTA:AddTeamGold(data.team, amount)
+                balance = BOOK_DOTA:AddTeamGold(data.team, amount * BOOK_DOTA:GetTeamPlayerCount(data.team))
                 processedTeams[data.team] = true
             else
                 balance = BOOK_DOTA:GetTeamGold(data.team)
