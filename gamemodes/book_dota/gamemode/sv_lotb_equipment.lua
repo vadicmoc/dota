@@ -2136,7 +2136,7 @@ local function EndEulsCyclone(target, applyLandingDamage)
     end
 end
 
-local function StartEulsCyclone(caster, target, duration, canMove)
+local function StartEulsCyclone(caster, target, duration, canMove, soundPath)
     if not IsValid(caster) or not IsValid(target) or not target:IsPlayer()
         or not target:Alive() or ActiveEulsCyclones[target] then
         return false
@@ -2175,7 +2175,7 @@ local function StartEulsCyclone(caster, target, duration, canMove)
     else
         target:Freeze(true)
     end
-    target:EmitSound("dota/Items_rod_of_atos.ogg", 75, 110)
+    target:EmitSound(soundPath or "dota/Items_rod_of_atos.ogg", 75, 110)
 
     local effect = EffectData()
     effect:SetOrigin(target:WorldSpaceCenter())
@@ -2364,7 +2364,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
             return
         end
 
-        tree:EmitSound("physics/wood/wood_plank_impact_hard1.wav", 75, 100)
+        tree:EmitSound(def.active.sound or "physics/wood/wood_plank_impact_hard1.wav", 75, 100)
         tree:_Destruct()
         ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 4)
             * (1 - GetEquipmentCooldownReduction(ply))
@@ -2431,7 +2431,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
         ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 70)
             * (1 - GetEquipmentCooldownReduction(ply))
-        ply:EmitSound("dota/ui_coins.ogg", 75, 100)
+        ply:EmitSound(def.active.sound or "dota/ui_coins.ogg", 75, 100)
         SyncPlayer(ply)
         return
     end
@@ -2446,7 +2446,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         if not ActivateGhostScepter(ply, duration) then return end
         ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 22)
             * (1 - GetEquipmentCooldownReduction(ply))
-        ply:EmitSound("dota/Items_ghost_scepter.ogg", 75, 100)
+        ply:EmitSound(def.active.sound or "dota/Items_ghost_scepter.ogg", 75, 100)
         SyncPlayer(ply)
         return
     end
@@ -2497,8 +2497,12 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
         ply:SetNWBool("BookDota_BlinkSelecting", false)
         ply:SetNWInt("BookDota_BlinkRange", 0)
+        local departurePosition = ply:GetPos()
         ply:SetVelocity(-ply:GetVelocity())
         ply:SetPos(destination)
+        if def.active.departure_sound and def.active.departure_sound ~= "" then
+            sound.Play(def.active.departure_sound, departurePosition, 75, 100, 1)
+        end
         ply:SetNWFloat("BookDota_BlinkInvulnerableUntil", now + 0.2)
         ply.EquipActiveCdEnd = now + blinkCooldown * (1 - GetEquipmentCooldownReduction(ply))
 
@@ -2565,7 +2569,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
             end
         end
 
-        ply:EmitSound("dota/Ui_buttonclick.ogg", 75, 100)
+        sound.Play(def.active.sound or "dota/Ui_buttonclick.ogg", destination, 75, 100, 1)
         SyncPlayer(ply)
         return
     end
@@ -2610,7 +2614,8 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         else
             success = StartEulsCyclone(
                 ply, target, def.active.duration,
-                target == ply and def.active.wind_waker == true
+                target == ply and def.active.wind_waker == true,
+                def.active.sound
             )
         end
 
