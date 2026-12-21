@@ -7,7 +7,7 @@ local SPAWN_DIR = "book_dota_spawns/"
 -- =========================================================
 local CFG = {
     Z_TRACE = 8192,
-    NODE_Z_OFFSET = 6,
+    NODE_Z_OFFSET = 20,
 
     -- Lane geometry
     LANE_COUNT = 3,
@@ -667,7 +667,7 @@ local function FindPlacement(navAreas, center, angle, radius, occupied, minDista
     return nil
 end
 
-local function PlaceRandomNodes(nodes, navAreas, center, mapRadius, occupied, class, count, minRadius, maxRadius, minDistance)
+local function PlaceRandomNodes(nodes, navAreas, center, mapRadius, occupied, class, count, minRadius, maxRadius, minDistance, zCompensation)
     local placed = 0
     local attempts = 0
     local maxAttempts = count * 30
@@ -684,8 +684,9 @@ local function PlaceRandomNodes(nodes, navAreas, center, mapRadius, occupied, cl
         local pos = FindGroundPosition(navAreas, x, y, nil, nil)
         if not pos or not IsFarEnough(pos, occupied, minDistance) then continue end
 
-        occupied[#occupied + 1] = pos
-        AddEntityNode(nodes, class, pos, 0, class, 0, 0, "")
+        local nodePos = pos + Vector(0, 0, zCompensation or 0)
+        occupied[#occupied + 1] = nodePos
+        AddEntityNode(nodes, class, nodePos, 0, class, 0, 0, "")
         placed = placed + 1
     end
 
@@ -1059,9 +1060,12 @@ function BOOK_DOTA:BuildFallbackSpawns()
                 )
 
                 if pos then
-                    AddEntityNode(nodes, "ent_book_dota_rune", pos, 0,
+                    -- Keep the rune's elevated spawn origin used by the
+                    -- entity spawner's additional +35 unit placement offset.
+                    local runeNodePos = pos + Vector(0, 0, 35)
+                    AddEntityNode(nodes, "ent_book_dota_rune", runeNodePos, 0,
                         "ent_book_dota_rune", 120, 60, "")
-                    Reserve(pos)
+                    Reserve(runeNodePos)
                 end
             end
         end
@@ -1172,7 +1176,8 @@ function BOOK_DOTA:BuildFallbackSpawns()
         CFG.TREE_COUNT,
         mapRadius * 0.16,
         mapRadius * 0.82,
-        CFG.TREE_MIN_DISTANCE
+        CFG.TREE_MIN_DISTANCE,
+        35
     )
 
     PlaceRandomNodes(
@@ -1181,7 +1186,8 @@ function BOOK_DOTA:BuildFallbackSpawns()
         CFG.ROCK_COUNT,
         mapRadius * 0.24,
         mapRadius * 0.86,
-        CFG.ROCK_MIN_DISTANCE
+        CFG.ROCK_MIN_DISTANCE,
+        10
     )
 
     print(string.format(
