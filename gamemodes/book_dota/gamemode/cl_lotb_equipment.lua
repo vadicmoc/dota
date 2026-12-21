@@ -1435,3 +1435,60 @@ hook.Add("PreDrawHalos", "BookDota_BlackKingBarGlow", function()
         halo.Add(affected, Color(255, 220, 65), 3, 3, 2, true, true)
     end
 end)
+
+-- =========================================================
+-- NULLIFIER: purple particles around debuffed players.
+-- The server replicates BookDota_NullifierVisual; particles
+-- are created clientside to avoid networking every particle.
+-- =========================================================
+do
+    local nextNullifierParticle = {}
+
+    hook.Add("Think", "BookDota_NullifierPurpleParticles", function()
+        local now = CurTime()
+
+        for _, ply in ipairs(player.GetAll()) do
+            if IsValid(ply) and ply:Alive()
+                and ply:GetNWBool("BookDota_NullifierVisual", false) then
+
+                if (nextNullifierParticle[ply] or 0) <= now then
+                    nextNullifierParticle[ply] = now + 0.08
+
+                    local center = ply:WorldSpaceCenter()
+                    local emitter = ParticleEmitter(center)
+                    if emitter then
+                        for i = 1, 2 do
+                            local pos = center + Vector(
+                                math.Rand(-15, 15),
+                                math.Rand(-15, 15),
+                                math.Rand(-28, 28)
+                            )
+                            local particle = emitter:Add("sprites/light_glow02_add", pos)
+                            if particle then
+                                particle:SetVelocity(Vector(
+                                    math.Rand(-22, 22),
+                                    math.Rand(-22, 22),
+                                    math.Rand(25, 65)
+                                ))
+                                particle:SetDieTime(math.Rand(0.35, 0.65))
+                                particle:SetStartAlpha(210)
+                                particle:SetEndAlpha(0)
+                                particle:SetStartSize(math.Rand(3, 6))
+                                particle:SetEndSize(0)
+                                particle:SetColor(175, 65, 255)
+                                particle:SetRoll(math.Rand(0, 360))
+                                particle:SetRollDelta(math.Rand(-2, 2))
+                                particle:SetAirResistance(25)
+                                particle:SetGravity(Vector(0, 0, 12))
+                            end
+                        end
+                        emitter:Finish()
+                    end
+                end
+            else
+                nextNullifierParticle[ply] = nil
+            end
+        end
+    end)
+end
+
