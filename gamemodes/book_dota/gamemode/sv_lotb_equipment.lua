@@ -2779,9 +2779,14 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
         local beamStart = ply:GetShootPos()
         local beamEnd = target:WorldSpaceCenter()
+        local dagonLevel = math.Clamp(
+            math.floor(((tonumber(active.damage) or 50) - 50) / 15 + 1.5),
+            1, 5
+        )
         net.Start("BookDota_DagonBeam")
             net.WriteVector(beamStart)
             net.WriteVector(beamEnd)
+            net.WriteUInt(dagonLevel, 3)
         net.Broadcast()
 
         local damageAmount = tonumber(active.damage) or 50
