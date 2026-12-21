@@ -31,7 +31,10 @@ local CFG = {
     ROCK_MIN_DISTANCE = 260,
 
     -- Route towers, measured from each team's own base.
-    TOWER_FRACTIONS = { 0.22, 0.50, 0.78 },
+    -- Three lane towers stay on their owner's half of the route.
+    -- The opposing team's route is reversed, so its towers occupy the other half.
+    TOWER_FRACTIONS = { 0.16, 0.31, 0.46 },
+    TOWER_MIN_DISTANCE = 180,
 }
 
 local function GetMapFile()
@@ -1119,18 +1122,23 @@ function BOOK_DOTA:BuildFallbackSpawns(requestedLineCount)
                 Reserve(rangedPos)
             end
 
-            -- Tier 1 is closest to the team's base; tier 3 is closest to
-            -- the enemy base. Opposing towers are offset to opposite sides.
+            -- Place three towers from this team's base toward the
+            -- middle of the map. Fractions never cross the center line:
+            -- Dire uses 0.16/0.31/0.46, Radiant's reversed route uses
+            -- the mirrored half of the same lane.
             for tier, fraction in ipairs(CFG.TOWER_FRACTIONS) do
                 local centerPoint = GetRoutePoint(directedRoute, fraction)
-                if not centerPoint then continue end
+                if not centerPoint then
+                    print(string.format(
+                        "[BookDota] Autogen ERROR: missing route point for %s tier %d",
+                        laneId,
+                        tier
+                    ))
+                    continue
+                end
 
-                -- Use the local lane direction, not the global map axis.
-                -- Since each team's route runs in the opposite direction,
-                -- the same positive local-side offset places their towers
-                -- on opposite sides of the lane.
-                local beforePoint = GetRoutePoint(directedRoute, math.max(0, fraction - 0.015))
-                local afterPoint = GetRoutePoint(directedRoute, math.min(1, fraction + 0.015))
+                local beforePoint = GetRoutePoint(directedRoute, math.max(0, fraction - 0.01))
+                local afterPoint = GetRoutePoint(directedRoute, math.min(1, fraction + 0.01))
                 local tangent = (afterPoint or centerPoint) - (beforePoint or centerPoint)
                 tangent.z = 0
 
@@ -1142,33 +1150,61 @@ function BOOK_DOTA:BuildFallbackSpawns(requestedLineCount)
 
                 local laneSide = Vector(-tangent.y, tangent.x, 0)
                 local towerPos
-                local towerOffsets = { 260, 340, 420, 500 }
 
-                -- Ground snapping can return the same nav-area point for
-                -- two nearby requests. Reject positions that would stack
-                -- this tower on any previously generated tower.
-                for _, offset in ipairs(towerOffsets) do
+                -- Try the route point first, then small lateral/longitudinal
+                -- offsets. Unlike the old 260-500 unit offsets, these keep
+                -- towers close to their lane and on the correct side.
+                local candidates = {
+                    { 0, 0 },
+                    { 120, 0 }, { -120, 0 },
+                    { 0, 120 }, { 0, -120 },
+                    { 200, 0 }, { -200, 0 },
+                    { 0, 200 }, { 0, -200 },
+                    { 280, 0 }, { -280, 0 },
+                    { 0, 280 }, { 0, -280 },
+                }
+
+                for _, offset in ipairs(candidates) do
+                    local x = centerPoint.x + laneSide.x * offset[1] + tangent.x * offset[2]
+                    local y = centerPoint.y + laneSide.y * offset[1] + tangent.y * offset[2]
                     local candidate = FindGroundPosition(
                         navAreas,
-                        centerPoint.x + laneSide.x * offset,
-                        centerPoint.y + laneSide.y * offset,
+                        x,
+                        y,
                         centerPoint.z,
                         180
                     )
 
-                    if candidate then
-                        local separated = true
-                        for _, existing in ipairs(towerPositions) do
-                            if candidate:DistToSqr(existing) < 360 * 360 then
-                                separated = false
-                                break
-                            end
-                        end
+                    if not candidate then continue end
 
-                        if separated then
-                            towerPos = candidate
+                    local separated = true
+                    for _, existing in ipairs(towerPositions) do
+                        if candidate:DistToSqr(existing) < CFG.TOWER_MIN_DISTANCE ^ 2 then
+                            separated = false
                             break
                         end
+                    end
+
+                    if separated then
+                        towerPos = candidate
+                        break
+                    end
+                end
+
+                -- Route points themselves were ground-checked during route
+                -- construction. Use one as the final fallback so a lane
+                -- never silently loses one of its three required towers.
+                if not towerPos then
+                    local separated = true
+                    for _, existing in ipairs(towerPositions) do
+                        if centerPoint:DistToSqr(existing) < CFG.TOWER_MIN_DISTANCE ^ 2 then
+                            separated = false
+                            break
+                        end
+                    end
+
+                    if separated then
+                        towerPos = centerPoint
                     end
                 end
 
@@ -1185,6 +1221,13 @@ function BOOK_DOTA:BuildFallbackSpawns(requestedLineCount)
                     )
                     Reserve(towerPos)
                     towerPositions[#towerPositions + 1] = towerPos
+
+                    print(string.format(
+                        "[BookDota] Autogen: placed tower %s tier=%d at %s",
+                        laneId,
+                        tier,
+                        tostring(towerPos)
+                    ))
 
                     -- Defense mode uses guard spawn nodes to place allied
                     -- defenders around the Radiant side's outer lane towers.
@@ -1214,7 +1257,7 @@ function BOOK_DOTA:BuildFallbackSpawns(requestedLineCount)
                     end
                 else
                     print(string.format(
-                        "[BookDota] Autogen: no safe position for %s tier %d",
+                        "[BookDota] Autogen ERROR: unable to place required tower %s tier %d without overlap",
                         laneId,
                         tier
                     ))
