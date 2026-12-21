@@ -102,6 +102,8 @@ net.Receive("BookDota_OpenShop", function()
     local data = net.ReadTable()
     if not data then return end
 
+    local currentGold = math.max(0, math.floor(tonumber(data.gold) or 0))
+
     if IsValid(shopFrame) then shopFrame:Remove() end
 
     local frame = vgui.Create("DFrame")
@@ -114,21 +116,20 @@ net.Receive("BookDota_OpenShop", function()
     frame:ShowCloseButton(false)
     frame:MakePopup()
 
-    local refreshTimer = "BookDota_ShopRefresh_" .. tostring(frame:GetName() or "shop")
-    timer.Create(refreshTimer, 0.5, 0, function()
+    local goldRefreshTimer = "BookDota_ShopGoldRefresh_" .. tostring(frame:GetName() or "shop")
+    local backpackTimer = "BookDota_ShopBackpack_" .. tostring(frame:GetName() or "shop")
+
+    timer.Create(goldRefreshTimer, 0.5, 0, function()
         if not IsValid(frame) then
-            timer.Remove(refreshTimer)
+            timer.Remove(goldRefreshTimer)
             return
         end
-        -- Keep fountain-only categories synchronized in every game phase.
-        net.Start("BookDota_RequestShop")
+        net.Start("BookDota_ShopGold_Request")
         net.SendToServer()
     end)
 
-    local backpackTimer = "BookDota_ShopBackpack_" .. tostring(frame:GetName() or "shop")
-
     frame.OnRemove = function()
-        timer.Remove(refreshTimer)
+        timer.Remove(goldRefreshTimer)
         timer.Remove(backpackTimer)
     end
 
@@ -202,9 +203,11 @@ net.Receive("BookDota_OpenShop", function()
     local goldLabel = vgui.Create("DLabel", frame)
     goldLabel:SetPos(48, 76)
     goldLabel:SetSize(300, 24)
-    goldLabel:SetText("Gold: " .. (data.gold or 0))
+    goldLabel:SetText("Gold: " .. currentGold)
     goldLabel:SetFont("Equip_Label")
     goldLabel:SetTextColor(THEME.gold)
+    frame._BookDotaGoldLabel = goldLabel
+    frame._BookDotaCurrentGold = currentGold
 
     -- Рюкзак
 local function GetBackpackCount(ply)
@@ -532,7 +535,8 @@ end
             buyBtn:SetSize(200, 32)
             buyBtn:SetText("")
             buyBtn.Paint = function(self2, w, h)
-                local canAfford = (data.gold or 0) >= (item.price or 0)
+                local liveGold = IsValid(frame) and (frame._BookDotaCurrentGold or currentGold) or currentGold
+                local canAfford = liveGold >= (item.price or 0)
                 local bg = canAfford
                     and (self2:IsHovered() and THEME.btnHover or THEME.btn)
                     or THEME.btnDeny
@@ -707,6 +711,19 @@ end
         empty:SetPos(20, 20)
         empty:SetSize(400, 30)
     end
+end)
+
+net.Receive("BookDota_ShopGold_Sync", function()
+    local gold = net.ReadUInt(16)
+    if not IsValid(shopFrame) then return end
+
+    -- Обновляем только сумму и доступность покупки, не пересоздавая магазин.
+    local value = math.max(0, math.floor(tonumber(gold) or 0))
+    local label = shopFrame._BookDotaGoldLabel
+    if IsValid(label) then
+        label:SetText("Gold: " .. value)
+    end
+    shopFrame._BookDotaCurrentGold = value
 end)
 
 net.Receive("BookDota_ShopSync", function()
