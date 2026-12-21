@@ -3,6 +3,7 @@ AddCSLuaFile()
 ENT.Type = "anim"
 ENT.Base        = "ent_book_sck_base"
 ENT.PrintName = "Sanctum"
+ENT.IsBuilding = true
 ENT.Author = "Vadicmoc"
 ENT.Category = "Library of the Banished"
 ENT.SubCategory = "Thaumaturgy"
