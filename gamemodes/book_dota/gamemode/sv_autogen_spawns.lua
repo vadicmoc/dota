@@ -976,6 +976,8 @@ function BOOK_DOTA:BuildFallbackSpawns()
     -- LANE WAYPOINTS, CREEP SPAWNS AND THREE TOWER TIERS
     -- Each team's path is ordered from its own throne to enemy throne.
     -- =====================================================
+    local laneWaypointCounts = {}
+
     for _, laneDef in ipairs(laneDefs) do
         local route = routes[laneDef.id]
         if not route then continue end
@@ -997,6 +999,7 @@ function BOOK_DOTA:BuildFallbackSpawns()
                 if point then
                     if not lastWaypoint or lastWaypoint:DistToSqr(point) > 110 * 110 then
                         AddWaypoint(nodes, laneId, order, point)
+                        laneWaypointCounts[laneId] = (laneWaypointCounts[laneId] or 0) + 1
                         Reserve(point)
                         lastWaypoint = point
                     end
@@ -1133,6 +1136,20 @@ function BOOK_DOTA:BuildFallbackSpawns()
                     ))
                 end
             end
+        end
+    end
+
+    -- Verify all six independent team/lane waypoint chains.
+    for _, laneDef in ipairs(laneDefs) do
+        for _, team in ipairs(teams) do
+            local laneId = laneDef.id .. "_" .. team.suffix
+            local count = laneWaypointCounts[laneId] or 0
+            print(string.format(
+                "[BookDota] Autogen: waypoint chain %-14s team=%d points=%d",
+                laneId,
+                team.id,
+                count
+            ))
         end
     end
 
