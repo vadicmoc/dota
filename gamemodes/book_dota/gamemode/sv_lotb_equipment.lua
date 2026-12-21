@@ -2190,6 +2190,23 @@ local function IsEquipmentControlLocked(ply, allowNormalRoot)
         or ply:InVehicle()
 end
 
+local function HasNullifierDebuff(ply)
+    return IsValid(ply) and (ply._NullifierDebuffUntil or 0) > CurTime()
+end
+
+-- A blocked positive buff still spends its mana and starts its normal cooldown.
+local function ConsumeNullifiedActive(ply, def, now)
+    local active = def and def.active or {}
+    local manaCost = tonumber(active.mana_cost) or 0
+    if manaCost > 0 then
+        ply:SetAmmo(math.max(0, ply:GetAmmoCount("book_mana") - manaCost), "book_mana")
+    end
+    ply.EquipActiveCdEnd = now + (tonumber(active.cooldown) or 10)
+        * (1 - GetEquipmentCooldownReduction(ply))
+    ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+    SyncPlayer(ply)
+end
+
 local function GetEquipmentCooldownReduction(ply)
     local reduction = LOTB_GEMS and LOTB_GEMS.GetCooldownReduction
         and LOTB_GEMS.GetCooldownReduction(ply) or 0
@@ -2389,6 +2406,65 @@ local function StartEulsCyclone(caster, target, duration, canMove, soundPath)
     effect:SetColor(160)
     util.Effect("cball_explode", effect, true, true)
 
+    return true
+end
+
+-- =========================================================
+-- NULLIFIER: strong anti-buff debuff and homing projectile.
+-- It is intentionally not registered as a normal dispellable debuff.
+-- =========================================================
+local function ApplyNullifierDebuff(target, duration, hitSound)
+    if not IsValid(target) or not target:IsPlayer() or not target:Alive() then return false end
+
+    duration = math.max(tonumber(duration) or 4, 0.1)
+    local now = CurTime()
+
+    -- Remove the two positive effects that Nullifier can purge.
+    if ActiveEulsCyclones[target] then
+        EndEulsCyclone(target, false)
+    end
+    if (target._GhostScepterUntil or 0) > now then
+        RestoreGhostScepter(target)
+    end
+
+    local token = {}
+    target._NullifierDebuffToken = token
+    target._NullifierDebuffUntil = now + duration
+    SetEquipmentStatus(target, "nullifier", "Nullifier: Strong Debuff", duration, Color(180, 90, 255, 255))
+
+    if hitSound and hitSound ~= "" then
+        target:EmitSound(hitSound, 80, 100)
+    end
+    if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
+
+    timer.Simple(duration + 0.05, function()
+        if not IsValid(target) or target._NullifierDebuffToken ~= token then return end
+        target._NullifierDebuffToken = nil
+        target._NullifierDebuffUntil = nil
+        ClearEquipmentStatus(target, "nullifier")
+        if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
+    end)
+    return true
+end
+
+local function SpawnNullifierProjectile(owner, target, duration, speed, hitSound)
+    if not IsValid(owner) or not IsValid(target) or not target:IsPlayer() then return false end
+
+    local projectile = ents.Create("book_dota_nullifier_projectile")
+    if not IsValid(projectile) then return false end
+
+    projectile:SetPos(owner:WorldSpaceCenter() + owner:GetAimVector() * 18)
+    projectile.NullifierOwner = owner
+    projectile.NullifierTarget = target
+    projectile.NullifierSpeed = tonumber(speed) or 1450
+    projectile.NullifierOnHit = function(proj, victim)
+        if not IsValid(victim) or not victim:IsPlayer() or not victim:Alive() then return end
+        -- Nullifier cannot affect a target protected by Black King Bar.
+        if IsBlackKingBarActive(victim) then return end
+        ApplyNullifierDebuff(victim, duration, hitSound)
+    end
+    projectile:Spawn()
+    projectile:Activate()
     return true
 end
 
@@ -2648,6 +2724,41 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         return
     end
 
+    -- NULLIFIER: launch a homing projectile at the selected enemy hero.
+    if def.active.nullifier then
+        if not ply._BookDotaWTF and now < (ply.EquipActiveCdEnd or 0) then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+
+        local castRange = tonumber(def.active.range) or 900
+        local tr = util.TraceLine({
+            start = ply:GetShootPos(),
+            endpos = ply:GetShootPos() + ply:GetAimVector() * castRange,
+            filter = ply,
+            mask = MASK_SHOT
+        })
+        local target = tr.Entity
+        if not IsValid(target) or not target:IsPlayer() or not target:Alive()
+            or target == ply or target:Team() == ply:Team() then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+
+        if not SpawnNullifierProjectile(
+            ply, target, def.active.duration, def.active.projectile_speed,
+            def.active.hit_sound
+        ) then
+            return
+        end
+
+        ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 10)
+            * (1 - GetEquipmentCooldownReduction(ply))
+        if def.active.sound then ply:EmitSound(def.active.sound, 75, 100) end
+        SyncPlayer(ply)
+        return
+    end
+
     -- ETHEREAL BLADE: self-cast or launch a homing projectile at an ally/enemy.
     if def.active.ethereal_blade then
         if not ply._BookDotaWTF and now < (ply.EquipActiveCdEnd or 0) then
@@ -2669,6 +2780,10 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         })
         local target = tr.Entity
         local isProjectileCast = IsValid(target) and target:IsPlayer() and target:Alive()
+        if not isProjectileCast and HasNullifierDebuff(ply) then
+            ConsumeNullifiedActive(ply, def, now)
+            return
+        end
         local success
         if isProjectileCast then
             success = SpawnEtherealProjectile(ply, target, duration, def.active.launch_sound, def.active.hit_sound)
@@ -2696,6 +2811,10 @@ net.Receive("Equip_ActivateActive", function(_, ply)
     if def.active.ghost_scepter then
         if not ply._BookDotaWTF and now < (ply.EquipActiveCdEnd or 0) then
             ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+        if HasNullifierDebuff(ply) then
+            ConsumeNullifiedActive(ply, def, now)
             return
         end
         local duration = tonumber(def.active.duration) or 4
@@ -2878,6 +2997,13 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
         if not isEnemy and not isAlly then target = ply end
 
+        -- Eul/Wind Waker's positive self/ally cyclone is suppressed by Nullifier.
+        -- Enemy-targeted cyclone remains a hostile spell and is not blocked.
+        if not isEnemy and HasNullifierDebuff(target) then
+            ConsumeNullifiedActive(ply, def, now)
+            return
+        end
+
         local success = false
         if isEnemy and IsBlackKingBarActive(target) then
             RejectBlackKingBarTarget(ply, target)
@@ -2920,6 +3046,14 @@ net.Receive("Equip_ActivateActive", function(_, ply)
             ply:EmitSound("dota/Ui_deny_mana.ogg", 100, 100)
             return
         end
+    end
+
+    -- Force Staff and Hurricane Pike provide positive self-movement effects.
+    -- Nullifier consumes their normal mana/cooldown but suppresses the effect.
+    if HasNullifierDebuff(ply)
+        and (classname == "force_staff" or classname == "hurricane_pike") then
+        ConsumeNullifiedActive(ply, def, now)
+        return
     end
 
     -- 3) Применяем эффект. Функция сама сообщит hit / miss.
@@ -3802,6 +3936,9 @@ end
     local externalMoveBonus = ((ext.walk or 0) + (ext.run or 0)) * 0.5
     local finalMoveSpeed = math.max(1, moveSpeed + externalMoveBonus)
     if ply._WindWakerCyclone then finalMoveSpeed = 900 end
+    if (ply._NullifierDebuffUntil or 0) > now then
+        finalMoveSpeed = finalMoveSpeed * 0.8
+    end
 
     ply:SetWalkSpeed(finalMoveSpeed)
     ply:SetRunSpeed(finalMoveSpeed)
