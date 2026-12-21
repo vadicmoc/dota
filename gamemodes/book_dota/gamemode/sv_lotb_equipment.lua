@@ -2227,8 +2227,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
                 end
                 if targetTeam ~= 2 and targetTeam ~= 3 then continue end
                 if targetTeam == ply:Team() then continue end
-                if not target:IsPlayer() and not target.CreepClass
-                    and not target.TeamIdAssign and not target.GetTeamId then continue end
+                if not target:IsPlayer() and not target.CreepClass then continue end
 
                 local damage = DamageInfo()
                 damage:SetDamage(25)
