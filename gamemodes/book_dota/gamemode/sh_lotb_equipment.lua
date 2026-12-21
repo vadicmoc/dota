@@ -27,6 +27,13 @@ EQUIPMENT.RightSlots = { "weapon", "offhand", "ring1", "ring2" }
 --   gold        = сколько золота списывается при крафте
 -- =========================================================
 EQUIPMENT.CraftRecipes = {
+    ["euls_scepter_of_divinity"] = {
+        result = "euls_scepter_of_divinity",
+        ingredients = {
+            { class = "wind_lace", count = 1 },
+        },
+        gold = 0,
+    },
     ["gleipnir"] = {
         result = "gleipnir",
         ingredients = {
@@ -243,6 +250,32 @@ EQUIPMENT.Definitions = {
     -- =========================================================
     -- WIND LACE
     -- =========================================================
+    ["blink_dagger"] = {
+        name = "Blink Dagger",
+        slot = "offhand",
+        desc = "Active: Select a point up to 1200 units away, then activate again to blink there. 12s cooldown. Taking more than 2 damage from an enemy hero puts it on a 3s cooldown.",
+        buffs = {},
+        active = {
+            cooldown = 12,
+            blink_dagger = true,
+        },
+        rarity = "rare",
+    },
+    ["euls_scepter_of_divinity"] = {
+        name = "Eul's Scepter of Divinity",
+        slot = "offhand",
+        desc = "+8% movement speed, +12 max mana, regenerates 1 mana every 10 seconds. Active: Cyclones yourself or an enemy hero for 2.5s, making the target invulnerable and unable to act. Enemies take 15 damage when they land. Costs 6 mana. 20s cooldown.",
+        buffs = { speed = 8, mana = 12 },
+        mana_regen_per_sec = 0.1,
+        active = {
+            cooldown = 20,
+            mana_cost = 6,
+            duration = 2.5,
+            euls_cyclone = true,
+        },
+        rarity = "epic",
+        crafted = true,
+    },
     ["wind_lace"] = {
         name  = "Wind Lace",
         slot  = "accessory",
@@ -1308,7 +1341,8 @@ EQUIPMENT.ShopPrices = {
     ["silver_edge"]  = 325,
 	    ["orb_of_blight"]  = 100,
 
-	    ["wind_lace"]      = 50,
+	    ["blink_dagger"] = 250,
+    ["wind_lace"]      = 50,
     ["orb_of_frost"]   = 100,
     ["orb_of_venom"]   = 100,
 	    ["blade_mail"] = 200,
