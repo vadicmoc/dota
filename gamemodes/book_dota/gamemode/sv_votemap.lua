@@ -13,6 +13,14 @@ local function GetAllowedMaps()
     return (BOOK_DOTA.CONFIG and BOOK_DOTA.CONFIG.MAP_VOTE_POOL) or {}
 end
 
+-- game.IsMapValid is not available in all Garry's Mod Lua environments.
+-- Checking the BSP file directly works for installed maps on the server.
+local function IsInstalledMap(map)
+    if not isstring(map) or map == "" then return false end
+    if string.find(map, "[^%w_%-]") then return false end
+    return file.Exists("maps/" .. map .. ".bsp", "GAME")
+end
+
 local function IsAdmin(ply)
     return IsValid(ply) and ply:IsPlayer() and ply:IsAdmin()
 end
@@ -25,7 +33,7 @@ end
 local function BuildMapList()
     local out = {}
     for _, map in ipairs(GetAllowedMaps()) do
-        if game.IsMapValid(map) then
+        if IsInstalledMap(map) then
             out[#out + 1] = {
                 name = map,
                 nav = file.Exists("maps/" .. map .. ".nav", "GAME"),
@@ -74,7 +82,7 @@ local function SendState(target)
 end
 
 local function ChangeMap(map)
-    if not game.IsMapValid(map) then return false end
+    if not IsInstalledMap(map) then return false end
     VOTE.active = false
     timer.Remove(VOTE.timer)
     net.Start("BookDota_MapVote_Update")
