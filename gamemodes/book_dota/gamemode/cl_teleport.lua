@@ -422,6 +422,109 @@ hook.Add("PlayerBindPress", "BookDota_Teleport_BlockWeaponKeys", function(ply, b
         return true
     end
 end)
+
+-- =========================================================
+-- TELEPORT DESTINATION HOLOGRAMS
+-- Blue translucent copy of the channeling player, visible to everyone.
+-- =========================================================
+local teleportGhosts = {}
+local ghostMaterial = Material("models/debug/debugwhite")
+
+local function RemoveTeleportGhost(casterIndex)
+    local ghost = teleportGhosts[casterIndex]
+    if not ghost then return end
+    if IsValid(ghost.model) then ghost.model:Remove() end
+    teleportGhosts[casterIndex] = nil
+end
+
+net.Receive("BookDota_Teleport_Ghost", function()
+    local enabled = net.ReadBool()
+    local casterIndex = net.ReadUInt(16)
+
+    if not enabled then
+        RemoveTeleportGhost(casterIndex)
+        return
+    end
+
+    local targetIndex = net.ReadUInt(16)
+    local targetPos = net.ReadVector()
+    local caster = Entity(casterIndex)
+    if not IsValid(caster) then return end
+
+    RemoveTeleportGhost(casterIndex)
+
+    local modelPath = caster:GetModel()
+    if not modelPath or modelPath == "" then return end
+
+    local ghostModel = ClientsideModel(modelPath, RENDERGROUP_TRANSLUCENT)
+    if not IsValid(ghostModel) then return end
+
+    ghostModel:SetNoDraw(true)
+    ghostModel:SetSkin(caster:GetSkin() or 0)
+    for _, bodygroup in ipairs(caster:GetBodyGroups() or {}) do
+        ghostModel:SetBodygroup(bodygroup.id, caster:GetBodygroup(bodygroup.id))
+    end
+
+    teleportGhosts[casterIndex] = {
+        caster = caster,
+        targetIndex = targetIndex,
+        targetPos = targetPos,
+        model = ghostModel
+    }
+end)
+
+hook.Add("PostDrawTranslucentRenderables", "BookDota_Teleport_GhostRender", function()
+    for casterIndex, ghost in pairs(teleportGhosts) do
+        local caster = ghost.caster
+        local model = ghost.model
+
+        if not IsValid(caster) or not IsValid(model) then
+            RemoveTeleportGhost(casterIndex)
+            continue
+        end
+
+        local target = ghost.targetIndex > 0 and Entity(ghost.targetIndex) or nil
+        local basePos = IsValid(target) and target:GetPos() or ghost.targetPos
+        local topZ = 48
+
+        if IsValid(target) and target.OBBMaxs then
+            topZ = math.max(target:OBBMaxs().z, 24) + 10
+        end
+
+        local pos = basePos + Vector(0, 0, topZ)
+        model:SetPos(pos)
+        model:SetAngles(Angle(0, caster:EyeAngles().y, 0))
+        model:SetupBones()
+
+        render.SuppressEngineLighting(true)
+        render.MaterialOverride(ghostMaterial)
+        render.SetColorModulation(0.12, 0.72, 1)
+        render.SetBlend(0.34)
+        model:DrawModel()
+        render.SetBlend(1)
+        render.SetColorModulation(1, 1, 1)
+        render.MaterialOverride(nil)
+        render.SuppressEngineLighting(false)
+    end
+end)
+
+hook.Add("EntityRemoved", "BookDota_Teleport_GhostCleanup", function(ent)
+    local index = ent:EntIndex()
+    RemoveTeleportGhost(index)
+
+    for casterIndex, ghost in pairs(teleportGhosts) do
+        if ghost.targetIndex == index then
+            RemoveTeleportGhost(casterIndex)
+        end
+    end
+end)
+
+hook.Add("ShutDown", "BookDota_Teleport_GhostShutdown", function()
+    for casterIndex in pairs(teleportGhosts) do
+        RemoveTeleportGhost(casterIndex)
+    end
+end)
+
 -- =========================================================
 -- СБРОС ПРИ ЗАХОДЕ
 -- =========================================================
