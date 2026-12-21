@@ -2905,6 +2905,11 @@ end
                 if math.Rand(0, 1) < def.proc_chance then
                     finalDamage = finalDamage + (def.proc_damage or 0)
                     procHit = true
+
+                    -- Javelin / Bloodthorn proc damage is classified as magical.
+                    if def.name == "Javelin" or def.name == "Bloodthorn" then
+                        BOOK_DOTA.SetDamageType(dmg, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
+                    end
                --     attacker:EmitSound("dota/ui_last_hit.ogg", 75, 100)
               --      attacker:ChatPrint(string.format("[%s] Proc! +%d damage.", def.name, def.proc_damage))
 
@@ -4570,11 +4575,10 @@ end)
 -- but deal 30% additional damage during the ghost form.
 -- =========================================================
 local function IsGhostScepterDamageAllowed(dmg)
-    local custom = dmg:GetDamageCustom()
-    if custom == DMG_CUSTOM_SOULBURN
-        or custom == DMG_CUSTOM_REFLECT
-        or custom == DMG_CUSTOM_CLEAVE
-        or custom == DMG_CUSTOM_GHOST_EQUIPMENT then
+    if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_REFLECT)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_GHOST_EQUIPMENT) then
         return true
     end
 
