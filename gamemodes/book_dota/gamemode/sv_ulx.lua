@@ -707,11 +707,12 @@ local function TryRegisterULX()
     })
 
     -- Open the in-game configuration and autogen editor.
-    AddCommand("editor", function(calling_ply)
+    local gameEditorCommand = AddCommand("editor", function(calling_ply)
         if not IsValid(calling_ply) then return end
         net.Start("BookDota_OpenGameEditor")
         net.Send(calling_ply)
     end, "Opens the game configuration and map autogeneration editor.")
+    gameEditorCommand:defaultAccess(ULib.ACCESS_ADMIN)
 
     -- Toggle the global Dark Moon environment.
     local darkMoonCommand = ulx.command(CATEGORY, "ulx darkmoon", function(calling_ply)
