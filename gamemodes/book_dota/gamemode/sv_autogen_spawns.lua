@@ -1149,6 +1149,9 @@ function BOOK_DOTA:BuildFallbackSpawns()
         "book_dota_creep_melee",
     }
 
+    local neutralCampPositions = {}
+    local neutralCampPositionSet = {}
+
     for index, angle in ipairs(neutralAngles) do
         local pos = FindPlacement(
             navAreas,
@@ -1163,6 +1166,8 @@ function BOOK_DOTA:BuildFallbackSpawns()
         if pos then
             local class = neutralClasses[index]
             AddEntityNode(nodes, class, pos, 0, class, 60, 60, "")
+            neutralCampPositions[#neutralCampPositions + 1] = pos
+            neutralCampPositionSet[pos] = true
         end
     end
 
@@ -1205,8 +1210,84 @@ function BOOK_DOTA:BuildFallbackSpawns()
         PlaceStructure("thaum_observer", angle, mapRadius * 0.30, 300)
     end
 
-    for _, angle in ipairs({ 0, 120, 240 }) do
-        PlaceStructure("thaum_avanpost", angle, mapRadius * 0.53, 420)
+    -- Outposts belong in the two jungle sectors opposite the team bases.
+    -- The base-to-base axis separates the lanes; its perpendicular points
+    -- toward the two opposite corners (e.g. top-left and bottom-right).
+    -- Prefer valid ground close to a neutral camp, but do not place the
+    -- outpost directly on the camp or on another gameplay structure.
+    local outpostRadius = mapRadius * 0.52
+    local outpostTargets = {
+        center + side * outpostRadius,
+        center - side * outpostRadius,
+    }
+
+    local function FindOutpostPosition(target)
+        local bestPos
+        local bestScore
+
+        local occupiedWithoutCamps = {}
+        for _, other in ipairs(occupied) do
+            if not neutralCampPositionSet[other] then
+                occupiedWithoutCamps[#occupiedWithoutCamps + 1] = other
+            end
+        end
+
+        local rings = { 0, 220, 420, 620, 820 }
+        local angles = { 0, 45, 90, 135, 180, 225, 270, 315 }
+
+        for _, ring in ipairs(rings) do
+            for _, angle in ipairs(angles) do
+                local radians = math.rad(angle)
+                local x = target.x + math.cos(radians) * ring
+                local y = target.y + math.sin(radians) * ring
+                local candidate = FindGroundPosition(navAreas, x, y, target.z, 320)
+
+                if not candidate then continue end
+                if not IsFarEnough(candidate, occupiedWithoutCamps, 300) then continue end
+
+                local nearestCampDistance
+                for _, campPos in ipairs(neutralCampPositions) do
+                    local distance = candidate:Distance(campPos)
+                    if not nearestCampDistance or distance < nearestCampDistance then
+                        nearestCampDistance = distance
+                    end
+                end
+
+                -- A nearby neutral camp is a strong signal that this is a
+                -- jungle location. Keep enough room for both entities.
+                if not nearestCampDistance or nearestCampDistance < 280 or nearestCampDistance > 1150 then
+                    continue
+                end
+
+                local score = candidate:Distance(target)
+                    + math.abs(nearestCampDistance - 650) * 0.55
+
+                if not bestScore or score < bestScore then
+                    bestScore = score
+                    bestPos = candidate
+                end
+            end
+        end
+
+        if bestPos then
+            occupied[#occupied + 1] = bestPos
+        end
+
+        return bestPos
+    end
+
+    for _, target in ipairs(outpostTargets) do
+        local pos = FindOutpostPosition(target)
+
+        if pos then
+            AddEntityNode(nodes, "thaum_avanpost", pos, 0, "thaum_avanpost", 0, 32, "")
+            print(string.format(
+                "[BookDota] Autogen: outpost placed at %s near neutral camp",
+                tostring(pos)
+            ))
+        else
+            print("[BookDota] Autogen: no valid jungle position for outpost near " .. tostring(target))
+        end
     end
 
     -- =====================================================
