@@ -409,7 +409,12 @@ local function ApplyTimedSlow(target, duration, multiplier)
 end
 
 local function ApplyTimedRoot(target, duration)
-    if not IsValid(target) or not target:IsPlayer() or IsPlayerControlLocked(target) then return end
+    if not IsValid(target) or not target:IsPlayer()
+        or target:GetNWBool("BookDota_ControlDisabled", false)
+        or target:GetNWBool("BookDota_Stunned", false)
+        or target:GetNWBool("BookDota_Frozen", false)
+        or target:GetNWBool("BookDota_EulCycloned", false)
+        or target:InVehicle() then return end
     target._LOTBRootToken = (target._LOTBRootToken or 0) + 1
     local token = target._LOTBRootToken
     target:Freeze(true)
