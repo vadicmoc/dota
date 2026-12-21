@@ -286,7 +286,8 @@ EQUIPMENT.Definitions = {
         active = {
             cooldown = 12,
             blink_dagger = true,
-            sound = "dota/custom_blink_dagger.ogg", -- replace with your sound path
+            sound = "dota/custom_blink_dagger.ogg", -- arrival sound
+            departure_sound = "dota/custom_blink_dagger_departure.ogg",
         },
         rarity = "rare",
     },
@@ -337,7 +338,8 @@ EQUIPMENT.Definitions = {
         buffs = { mana = 8 },
         active = {
             cooldown = 9, range = 1500, blink_dagger = true, arcane_blink = true,
-            sound = "dota/custom_arcane_blink.ogg", -- replace with your sound path
+            sound = "dota/custom_arcane_blink.ogg", -- arrival sound
+            departure_sound = "dota/custom_arcane_blink_departure.ogg",
         },
         rarity = "epic",
         crafted = true,
@@ -349,7 +351,8 @@ EQUIPMENT.Definitions = {
         buffs = { damage = 8 },
         active = {
             cooldown = 12, range = 1200, blink_dagger = true, swift_blink = true,
-            sound = "dota/custom_swift_blink.ogg", -- replace with your sound path
+            sound = "dota/custom_swift_blink.ogg", -- arrival sound
+            departure_sound = "dota/custom_swift_blink_departure.ogg",
         },
         rarity = "epic",
         crafted = true,
@@ -361,7 +364,8 @@ EQUIPMENT.Definitions = {
         buffs = { health = 25 },
         active = {
             cooldown = 12, range = 1200, blink_dagger = true, overwhelming_blink = true,
-            sound = "dota/custom_overwhelming_blink.ogg", -- replace with your sound path
+            sound = "dota/custom_overwhelming_blink.ogg", -- arrival sound
+            departure_sound = "dota/custom_overwhelming_blink_departure.ogg",
         },
         rarity = "epic",
         crafted = true,
@@ -749,7 +753,7 @@ regen_flat = 3,
         desc = "+1 damage, +5 bonus damage to creeps. Active: Chop — instantly destroys a tree within 150 units. 4s cooldown.",
         buffs = { damage = 1 },
         creep_bonus = 5,
-        active = { chop_tree = true, range = 150, cooldown = 4 },
+        active = { chop_tree = true, range = 150, cooldown = 4, sound = "dota/custom_tree_chop.ogg" },
         rarity = "common",
     },
     ["battle_fury"] = {
@@ -758,7 +762,7 @@ regen_flat = 3,
         desc = "+6 damage, +2 mana. +6 bonus damage to creeps. Attacks splash 30% damage to nearby enemies. Active: Chop — instantly destroys a tree within 150 units. 3s cooldown.",
         buffs = { damage = 6, mana = 2 },
         creep_bonus = 6,
-        active = { chop_tree = true, range = 150, cooldown = 3 },
+        active = { chop_tree = true, range = 150, cooldown = 3, sound = "dota/custom_tree_chop.ogg" },
         cleave = {
             radius = 125,        -- радиус AoE
             percent = 0.30,      -- 30% урона основной атаки
