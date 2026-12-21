@@ -2431,7 +2431,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
         ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 70)
             * (1 - GetEquipmentCooldownReduction(ply))
-        ply:EmitSound("dota/ui_coins.ogg", 75, 100)
+        ply:EmitSound(def.active.sound or "dota/ui_coins.ogg", 75, 100)
         SyncPlayer(ply)
         return
     end
