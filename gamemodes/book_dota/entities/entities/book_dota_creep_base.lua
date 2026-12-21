@@ -176,6 +176,12 @@ function ENT:ManualMove(dir, speed)
     dir:Normalize()
 
     speed = speed or self.RunSpeed or 140
+    if self._OverwhelmingBlinkSlowUntil and CurTime() < self._OverwhelmingBlinkSlowUntil then
+        speed = speed * (self._OverwhelmingBlinkSlowMultiplier or 0.9)
+    elseif self._OverwhelmingBlinkSlowUntil then
+        self._OverwhelmingBlinkSlowUntil = nil
+        self._OverwhelmingBlinkSlowMultiplier = nil
+    end
 
     -- Move on a fixed 30 Hz cadence. coroutine.wait() is not guaranteed
     -- to resume at exactly the requested interval on every server tick.
