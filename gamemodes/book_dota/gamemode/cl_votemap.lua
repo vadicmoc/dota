@@ -97,6 +97,10 @@ local function BuildMenu()
         card:SetSize(cardW,cardH); card:SetText("")
         local mat = GetMapMaterial(entry.name)
         card.Paint = function(self,w,h)
+            local liveEntry = entry
+            for _, current in ipairs(maps) do
+                if current.name == entry.name then liveEntry = current break end
+            end
             local active = selected == entry.name
             draw.RoundedBox(2,0,0,w,h,active and Color(46,57,65) or C.panel2)
             surface.SetDrawColor(active and C.accent or C.edge); surface.DrawOutlinedRect(0,0,w,h,active and 2 or 1)
@@ -112,11 +116,11 @@ local function BuildMenu()
             end
             draw.RoundedBox(0,3,h-55,w-6,52,C.panel)
             draw.SimpleText(entry.name,"BookDota_MapVote_Name",10,h-49,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_TOP)
-            local nav = entry.nav and "NAV ✓" or "NAV —"
-            local normal = entry.normal and "NORMAL ✓" or "NORMAL —"
-            local defense = entry.defense and "DEFENCE ✓" or "DEFENCE —"
+            local nav = liveEntry.nav and "NAV ✓" or "NAV —"
+            local normal = liveEntry.normal and "NORMAL ✓" or "NORMAL —"
+            local defense = liveEntry.defense and "DEFENCE ✓" or "DEFENCE —"
             draw.SimpleText(nav.."   "..normal.."   "..defense,"BookDota_MapVote_Info",10,h-25,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-            draw.SimpleText(tostring(entry.votes or 0),"BookDota_MapVote_Count",w-12,h-39,C.accent,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+            draw.SimpleText(tostring(liveEntry.votes or 0),"BookDota_MapVote_Count",w-12,h-39,C.accent,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
             if self:IsHovered() then
                 surface.SetDrawColor(255,255,255,25); surface.DrawRect(2,2,w-4,h-4)
             end
@@ -172,7 +176,7 @@ net.Receive("BookDota_MapVote_Update", function()
     voteActive = #maps > 0
     if voteActive then
         if not wasActive then menuDismissed = false end
-        BuildMenu()
+        if not IsValid(frame) then BuildMenu() end
     else
         menuDismissed = false
         if IsValid(frame) then frame:Remove() end
