@@ -9,13 +9,8 @@ util.AddNetworkString("BookDota_MapVote_Update")
 util.AddNetworkString("BookDota_MapVote_Cast")
 util.AddNetworkString("BookDota_MapVote_Admin")
 
-local MAPS = {
-    "gm_construct",
-    "gm_flatgrass",
-    "cell_games_arena",
-    "zs_lunar_kingdom_v1c",
-    "gm_liminal_battleground_b_l",
-    "gm_dota_2_before_to_reborn"
+local function GetAllowedMaps()
+    return (BOOK_DOTA.CONFIG and BOOK_DOTA.CONFIG.MAP_VOTE_POOL) or {}
 }
 
 local function IsAdmin(ply)
@@ -29,7 +24,7 @@ end
 
 local function BuildMapList()
     local out = {}
-    for _, map in ipairs(MAPS) do
+    for _, map in ipairs(GetAllowedMaps()) do
         if game.IsMapValid(map) then
             out[#out + 1] = {
                 name = map,
@@ -62,11 +57,20 @@ local function SendState(target)
             defense = map.defense, votes = counts[map.name] or 0
         }
     end
-    net.Start("BookDota_MapVote_Update")
-        net.WriteTable(payload)
-        net.WriteFloat(math.max(0, VOTE.endsAt - CurTime()))
-        net.WriteBool(IsAdmin(target))
-    if IsValid(target) then net.Send(target) else net.Broadcast() end
+    local function SendTo(ply)
+        net.Start("BookDota_MapVote_Update")
+            net.WriteTable(payload)
+            net.WriteFloat(math.max(0, VOTE.endsAt - CurTime()))
+            net.WriteBool(IsAdmin(ply))
+        net.Send(ply)
+    end
+    if IsValid(target) then
+        SendTo(target)
+    else
+        for _, ply in ipairs(player.GetAll()) do
+            if IsValid(ply) then SendTo(ply) end
+        end
+    end
 end
 
 local function ChangeMap(map)
@@ -103,22 +107,20 @@ local function FinishVote()
 end
 
 function BOOK_DOTA.StartMapVote(force)
-    if VOTE.active then
-        if force then SendState() end
-        return false, "already_active"
-    end
-    VOTE.maps = BuildMapList()
+    if VOTE.active and not force then return false, "already_active" end
+    if not VOTE.active then VOTE.maps = BuildMapList() end
     if #VOTE.maps == 0 then
         print("[BookDota] Map vote aborted: none of the allowed maps are installed.")
         return false, "no_maps"
     end
     VOTE.active = true
     VOTE.votes = {}
-    VOTE.endsAt = CurTime() + math.max(5, tonumber(BOOK_DOTA.CONFIG.MAP_VOTE_DURATION) or 30)
+    local duration = math.max(5, tonumber(BOOK_DOTA.CONFIG.MAP_VOTE_DURATION) or 30)
+    VOTE.endsAt = CurTime() + duration
     SendState()
-    timer.Create(VOTE.timer, math.max(5, tonumber(BOOK_DOTA.CONFIG.MAP_VOTE_DURATION) or 30), 1, FinishVote)
+    timer.Create(VOTE.timer, duration, 1, FinishVote)
     for _, ply in ipairs(player.GetAll()) do
-        ply:ChatPrint("[Dota] Map voting has started. Type /votemap is available while map voting is enabled.")
+        ply:ChatPrint(force and "[Dota] An administrator restarted map voting." or "[Dota] Map voting has started.")
     end
     return true
 end
@@ -145,7 +147,15 @@ net.Receive("BookDota_MapVote_Admin", function(_, ply)
         if allowed then ChangeMap(map) end
     elseif action == 2 then
         FinishVote()
+    elseif action == 3 then
+        BOOK_DOTA.StartMapVote(true)
     end
+end)
+
+concommand.Add("bookdota_votemap_force", function(ply)
+    if IsValid(ply) and not IsAdmin(ply) then return end
+    local ok = BOOK_DOTA.StartMapVote(true)
+    if IsValid(ply) and not ok then ply:ChatPrint("[Dota] Could not start map voting.") end
 end)
 
 concommand.Add("bookdota_votemap", function(ply)
@@ -157,16 +167,6 @@ concommand.Add("bookdota_votemap", function(ply)
     if not ok and IsValid(ply) then
         ply:ChatPrint(err == "already_active" and "[Dota] Voting is already active." or "[Dota] No allowed maps are installed.")
     end
-end)
-
-hook.Add("PlayerSay", "BookDota_MapVote_ChatCommand", function(ply, text)
-    if string.Trim(string.lower(text or "")) ~= "/votemap" then return end
-    if (BOOK_DOTA.CONFIG.END_ACTION or "next_round") ~= "vote" then
-        ply:ChatPrint("[Dota] Map voting is disabled by the server configuration.")
-        return ""
-    end
-    BOOK_DOTA.StartMapVote(false)
-    return ""
 end)
 
 hook.Add("PlayerInitialSpawn", "BookDota_MapVote_JoinSync", function(ply)
