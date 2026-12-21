@@ -1986,7 +1986,7 @@ local function EndEulsCyclone(target, applyLandingDamage)
     end
 end
 
-local function StartEulsCyclone(caster, target)
+local function StartEulsCyclone(caster, target, duration)
     if not IsValid(caster) or not IsValid(target) or not target:IsPlayer()
         or not target:Alive() or ActiveEulsCyclones[target] then
         return false
@@ -1998,7 +1998,7 @@ local function StartEulsCyclone(caster, target)
     end
 
     local now = CurTime()
-    local duration = 2.5
+    duration = math.max(tonumber(duration) or 2.5, 0.1)
     ActiveEulsCyclones[target] = {
         caster = caster,
         endTime = now + duration,
@@ -2173,7 +2173,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         if isEnemy and TryLinkenBlock(target, ply) then
             success = true
         else
-            success = StartEulsCyclone(ply, target)
+            success = StartEulsCyclone(ply, target, def.active.duration)
         end
 
         if not success then return end
