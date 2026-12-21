@@ -2745,9 +2745,8 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
 
     -- Не обрабатываем наш собственный Soul Burn
     if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
-       or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_REFLECT)
-       or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE)
-       then
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_REFLECT)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE) then
         return
     end
 
@@ -4577,7 +4576,6 @@ end)
 --     if IsPlayerSilenced(ply) then return true end
 -- end)
 
--- =========================================================
 -- =========================================================
 -- GHOST SCEPTER: physical immunity, magical/pure vulnerability
 -- =========================================================
