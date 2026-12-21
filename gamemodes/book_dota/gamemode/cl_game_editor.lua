@@ -98,8 +98,12 @@ local function OpenGameEditor(data)
     countCombo:Dock(TOP)
     countCombo:DockMargin(12, 0, 12, 8)
     countCombo:SetTall(30)
+    local selectedCount = tonumber(data.defaultLines) or 3
     for i = 1, tonumber(data.maxLines) or 3 do
-        countCombo:AddChoice(tostring(i), i, i == (tonumber(data.defaultLines) or 3))
+        countCombo:AddChoice(tostring(i), i, i == selectedCount)
+    end
+    countCombo.OnSelect = function(_, _, value)
+        selectedCount = tonumber(value) or selectedCount
     end
 
     local generate = vgui.Create("DButton", autogenPanel)
@@ -108,8 +112,7 @@ local function OpenGameEditor(data)
     generate:SetTall(38)
     generate:SetText("Generate map nodes (overwrite current preset)")
     generate.DoClick = function()
-        local _, selected = countCombo:GetSelected()
-        selected = tonumber(selected) or tonumber(data.defaultLines) or 3
+        local selected = selectedCount
         Derma_Query(
             "This will overwrite the current map spawn preset and replace its generated nodes. Continue?",
             "Confirm map autogeneration",
