@@ -773,7 +773,10 @@ regen_flat = 3,
         slot = "gloves",
         desc = "+4% movement speed. Active: instantly kills an enemy or neutral creep within 550 units, granting triple creep XP and triple creep bounty plus 15 gold. Cannot target bosses, mini-bosses or Roshan. 70s cooldown.",
         buffs = { speed = 4 },
-        active = { hand_of_midas = true, range = 550, cooldown = 70 },
+        active = {
+            hand_of_midas = true, range = 550, cooldown = 70,
+            sound = "dota/custom_hand_of_midas.ogg", -- replace with your sound path
+        },
         rarity = "epic",
     },
     ["ghost_scepter"] = {
