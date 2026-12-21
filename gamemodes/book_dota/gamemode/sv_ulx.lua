@@ -348,7 +348,7 @@ local function TryRegisterULX()
             return
         end
 
-        data.gold = math.max(0, (data.gold or 0) + amount)
+        local balance = BOOK_DOTA:AddPlayerGold(target, amount)
         if amount > 0 and BOOK_DOTA.NotifyGoldGain then
             BOOK_DOTA:NotifyGoldGain(target, amount)
         end
@@ -357,7 +357,7 @@ local function TryRegisterULX()
         if BOOK_DOTA.OpenShop then BOOK_DOTA:OpenShop(target) end
 
         local sign = amount > 0 and "+" or ""
-        local msg = string.format("%s: %s%d gold (total: %d).", target:Nick(), sign, amount, data.gold)
+        local msg = string.format("%s: %s%d gold (team balance: %d).", target:Nick(), sign, amount, balance)
         Tell(calling_ply, msg)
         if target ~= calling_ply then Tell(target, msg) end
     end, "Adds or removes gold from a player's match balance.", {
@@ -374,16 +374,28 @@ local function TryRegisterULX()
         end
 
         local affected = 0
+        local processedTeams = {}
         for _, target in ipairs(player.GetAll()) do
             local data = GetMatchData(target)
             if not data then continue end
 
-            data.gold = math.max(0, (data.gold or 0) + amount)
+            local balance
+            if BOOK_DOTA:IsSharedGoldMode() and data.team then
+                if not processedTeams[data.team] then
+                    balance = BOOK_DOTA:AddTeamGold(data.team, amount)
+                    processedTeams[data.team] = true
+                else
+                    balance = BOOK_DOTA:GetTeamGold(data.team)
+                end
+            else
+                balance = BOOK_DOTA:AddPlayerGold(target, amount)
+            end
+
             if amount > 0 and BOOK_DOTA.NotifyGoldGain then
                 BOOK_DOTA:NotifyGoldGain(target, amount)
             end
             affected = affected + 1
-            Tell(target, string.format("Gold %s%d. Current balance: %d.", amount > 0 and "+" or "", amount, data.gold))
+            Tell(target, string.format("Gold %s%d. Current balance: %d.", amount > 0 and "+" or "", amount, balance))
         end
 
         if BOOK_DOTA.SyncStateToAll then BOOK_DOTA:SyncStateToAll() end
