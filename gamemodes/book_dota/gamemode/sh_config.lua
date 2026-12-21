@@ -54,7 +54,11 @@ BOOK_DOTA.GAME_MODES = {
 	[4] = {
     name = "Defense",
     desc = "Pure PvE. Survive endless waves of Dire creeps attacking your fountain.",
-},
+    },
+    [5] = {
+        name = "Shared Gold",
+        desc = "Each team shares one gold pool. Starting gold and passive income scale with team size.",
+    },
 }
 
 function BOOK_DOTA.GetCreepScalingMult(classname)
