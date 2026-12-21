@@ -18,6 +18,7 @@ util.AddNetworkString("Equip_CycleActive")
 local DMG_CUSTOM_SOULBURN = 1001
 local DMG_CUSTOM_REFLECT   = 1002
 local DMG_CUSTOM_CLEAVE    = 1003
+local DMG_CUSTOM_GHOST_EQUIPMENT = 1004
 
 -- =========================================================
 -- Тег на флоутер урона (CRIT! / PIERCE! / SOULBURN!)
@@ -29,6 +30,44 @@ local function SendDamageTag(target, tag)
         net.WriteEntity(target)
         net.WriteString(tag)
     net.Broadcast()
+end
+
+local function RestoreGhostScepter(ply)
+    if not IsValid(ply) then return end
+    local appearance = ply._GhostScepterOriginalAppearance
+    if appearance then
+        ply:SetMaterial(appearance.material or "")
+        ply:SetColor(appearance.color or Color(255, 255, 255, 255))
+        ply:SetRenderMode(appearance.renderMode or RENDERMODE_NORMAL)
+    end
+    ply._GhostScepterOriginalAppearance = nil
+    ply._GhostScepterUntil = nil
+    ply:SetNWBool("BookDota_GhostScepterActive", false)
+end
+
+local function ActivateGhostScepter(ply, duration)
+    if not IsValid(ply) then return false end
+    if (ply._GhostScepterUntil or 0) > CurTime() then return false end
+
+    ply._GhostScepterOriginalAppearance = {
+        material = ply:GetMaterial(),
+        color = ply:GetColor(),
+        renderMode = ply:GetRenderMode(),
+    }
+    ply._GhostScepterUntil = CurTime() + math.max(tonumber(duration) or 4, 0.1)
+    ply:SetMaterial("models/shiny")
+    ply:SetColor(Color(65, 255, 85, 255))
+    ply:SetRenderMode(RENDERMODE_NORMAL)
+    ply:SetNWBool("BookDota_GhostScepterActive", true)
+
+    local expectedEnd = ply._GhostScepterUntil
+    timer.Simple(math.max(tonumber(duration) or 4, 0.1) + 0.05, function()
+        if IsValid(ply) and (ply._GhostScepterUntil or 0) <= CurTime()
+            and ply._GhostScepterUntil == expectedEnd then
+            RestoreGhostScepter(ply)
+        end
+    end)
+    return true
 end
 
 local function EnsureData(ply)
@@ -1852,6 +1891,16 @@ function EQUIPMENT.GetTeleportCdReduction(ply)
     return total
 end
 
+function EQUIPMENT.GetTeleportCooldownPercentReduction(ply)
+    if not IsValid(ply) or not ply.Equipped then return 0 end
+    local total = 0
+    for _, classname in pairs(ply.Equipped) do
+        local def = EQUIPMENT.Definitions[classname]
+        total = total + (def and def.teleport_cooldown_reduction_percent or 0)
+    end
+    return math.Clamp(total, 0, 0.75)
+end
+
 -- =========================================================
 -- Tranquil Boots: активна ли пассивка (не получал урон 6 сек)
 -- =========================================================
@@ -1892,6 +1941,10 @@ end
 local function GetEquipmentCooldownReduction(ply)
     local reduction = LOTB_GEMS and LOTB_GEMS.GetCooldownReduction
         and LOTB_GEMS.GetCooldownReduction(ply) or 0
+    for _, classname in pairs(ply and ply.Equipped or {}) do
+        local def = EQUIPMENT.Definitions[classname]
+        reduction = reduction + (def and def.cooldown_reduction or 0)
+    end
     return math.Clamp(tonumber(reduction) or 0, 0, 0.75)
 end
 
@@ -2020,6 +2073,7 @@ local function EndEulsCyclone(target, applyLandingDamage)
         local damage = DamageInfo()
         damage:SetDamage(15)
         damage:SetDamageType(DMG_GENERIC)
+        damage:SetDamageCustom(DMG_CUSTOM_GHOST_EQUIPMENT)
         damage:SetAttacker(attacker)
         damage:SetInflictor(IsValid(state.caster) and state.caster or game.GetWorld())
         target:TakeDamageInfo(damage)
@@ -2193,6 +2247,10 @@ hook.Add("PostEntityTakeDamage", "BookDota_BlinkDamageInterrupt", function(targe
     SyncPlayer(target)
 end)
 
+hook.Add("PlayerDeath", "BookDota_GhostScepterRestore", function(ply)
+    RestoreGhostScepter(ply)
+end)
+
 hook.Add("PlayerDeath", "BookDota_EulsCycloneDeath", function(ply)
     if ActiveEulsCyclones[ply] then EndEulsCyclone(ply, false) end
     ply:SetNWBool("BookDota_BlinkSelecting", false)
@@ -2219,6 +2277,115 @@ net.Receive("Equip_ActivateActive", function(_, ply)
     if IsEquipmentControlLocked(ply) then return end
 
     local now = CurTime()
+
+    -- CHOP: Battle Fury / Quelling Blade instantly destroy the tree in front.
+    if def.active.chop_tree then
+        if now < (ply.EquipActiveCdEnd or 0) then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+
+        local chopRange = tonumber(def.active.range) or 150
+        local tr = util.TraceLine({
+            start = ply:GetShootPos(),
+            endpos = ply:GetShootPos() + ply:GetAimVector() * chopRange,
+            filter = ply,
+            mask = MASK_SHOT
+        })
+        local tree = tr.Entity
+        if not IsValid(tree) or tree:GetClass() ~= "book_dota_tree"
+            or not tree._alive or not tree._Destruct then
+            ply:EmitSound("dota/Ui_deny.ogg", 70, 100)
+            return
+        end
+
+        tree:EmitSound("physics/wood/wood_plank_impact_hard1.wav", 75, 100)
+        tree:_Destruct()
+        ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 4)
+            * (1 - GetEquipmentCooldownReduction(ply))
+        ply:EmitSound("dota/ui_chop_tree.ogg", 75, 100)
+        SyncPlayer(ply)
+        return
+    end
+
+    -- HAND OF MIDAS: only enemy or neutral normal creeps.
+    if def.active.hand_of_midas then
+        if now < (ply.EquipActiveCdEnd or 0) then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+
+        local castRange = tonumber(def.active.range) or 550
+        local tr = util.TraceLine({
+            start = ply:GetShootPos(),
+            endpos = ply:GetShootPos() + ply:GetAimVector() * castRange,
+            filter = ply,
+            mask = MASK_SHOT
+        })
+        local creep = tr.Entity
+        if not IsValid(creep) or not creep.CreepClass
+            or creep._dying or not creep.Die
+            or creep:Health() <= 0 then
+            ply:EmitSound("dota/Ui_deny.ogg", 70, 100)
+            return
+        end
+
+        local creepClass = creep.CreepClass
+        if creepClass == "book_dota_creep_boss"
+            or creepClass == "book_dota_creep_miniboss"
+            or creepClass == "book_dota_creep_roshan" then
+            ply:EmitSound("dota/Ui_deny.ogg", 70, 100)
+            ply:ChatPrint("Hand of Midas cannot target bosses, mini-bosses or Roshan.")
+            return
+        end
+
+        local creepTeam = tonumber(creep.TeamIdAssign) or 0
+        if creepTeam ~= 0 and creepTeam == ply:Team() then
+            ply:EmitSound("dota/Ui_deny.ogg", 70, 100)
+            return
+        end
+
+        -- The normal creep death routine handles kill bounty, kill credit and XP sharing.
+        -- Temporarily boost its reward values before invoking that exact routine.
+        creep.Bounty = (tonumber(creep.Bounty) or 0) + 15
+        creep.Exp = (tonumber(creep.Exp) or 0) * 3
+
+        local midasDamage = DamageInfo()
+        midasDamage:SetDamage(9999999)
+        midasDamage:SetDamageType(DMG_GENERIC)
+        midasDamage:SetAttacker(ply)
+        midasDamage:SetInflictor(ply:GetActiveWeapon() or ply)
+        midasDamage:SetDamagePosition(creep:WorldSpaceCenter())
+
+        local goldEffect = EffectData()
+        goldEffect:SetOrigin(creep:WorldSpaceCenter())
+        goldEffect:SetScale(1.2)
+        goldEffect:SetColor(200)
+        util.Effect("cball_explode", goldEffect, true, true)
+        creep:EmitSound("dota/ui_coins.ogg", 80, 110)
+        creep:Die(midasDamage)
+
+        ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 70)
+            * (1 - GetEquipmentCooldownReduction(ply))
+        ply:EmitSound("dota/ui_chop_tree.ogg", 75, 100)
+        SyncPlayer(ply)
+        return
+    end
+
+    -- GHOST SCEPTER: temporary green ghost form with selective damage immunity.
+    if def.active.ghost_scepter then
+        if now < (ply.EquipActiveCdEnd or 0) then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+        local duration = tonumber(def.active.duration) or 4
+        if not ActivateGhostScepter(ply, duration) then return end
+        ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 22)
+            * (1 - GetEquipmentCooldownReduction(ply))
+        ply:EmitSound("dota/Items_ghost_scepter.ogg", 75, 100)
+        SyncPlayer(ply)
+        return
+    end
 
     -- BLINK DAGGER: first press enters selection mode; second press teleports.
     if def.active.blink_dagger then
@@ -2385,11 +2552,8 @@ net.Receive("Equip_ActivateActive", function(_, ply)
     -- 3) Применяем эффект. Функция сама сообщит hit / miss.
     local success = ApplyActiveEffect(ply, def, clientAim)
 
-    -- Citrines in equipped gear and in ANY owned SWEP reduce the cooldown
-    -- of the currently selected active equipment slot.
-    local cooldownReduction = LOTB_GEMS and LOTB_GEMS.GetCooldownReduction
-        and LOTB_GEMS.GetCooldownReduction(ply) or 0
-    cooldownReduction = math.Clamp(tonumber(cooldownReduction) or 0, 0, 0.75)
+    -- Gems and Octarine Core reduce the selected active equipment cooldown.
+    local cooldownReduction = GetEquipmentCooldownReduction(ply)
 
     if success then
         -- Попал: списываем ману, полная перезарядка
@@ -3327,6 +3491,7 @@ timer.Create("Equip_RadianceAura", 0.5, 0, function()
 
             local dmg = DamageInfo()
             dmg:SetDamage(dmgAmount)
+            dmg:SetDamageCustom(DMG_CUSTOM_GHOST_EQUIPMENT)
             dmg:SetAttacker(ply)
             dmg:SetInflictor(ply:GetActiveWeapon() or ply)
             dmg:SetDamageType(DMG_BURN)
@@ -4391,3 +4556,66 @@ end)
 --     if not IsValid(wep) or wep.Base ~= "weapon_book_base" then return end
 --     if IsPlayerSilenced(ply) then return true end
 -- end)
+
+-- =========================================================
+-- GHOST SCEPTER: selective damage immunity
+-- Equipment damage and eligible spell-book damage still work,
+-- but deal 30% additional damage during the ghost form.
+-- =========================================================
+local function IsGhostScepterDamageAllowed(dmg)
+    local custom = dmg:GetDamageCustom()
+    if custom == DMG_CUSTOM_SOULBURN
+        or custom == DMG_CUSTOM_REFLECT
+        or custom == DMG_CUSTOM_CLEAVE
+        or custom == DMG_CUSTOM_GHOST_EQUIPMENT then
+        return true
+    end
+
+    local cur = dmg:GetInflictor()
+    local seen = {}
+    while IsValid(cur) and not seen[cur] do
+        seen[cur] = true
+        local class = cur:GetClass()
+
+        if EQUIPMENT.Definitions and EQUIPMENT.Definitions[class] then
+            return true
+        end
+
+        local stored = weapons.GetStored(class)
+        if stored and stored.Category == "Library of the Banished" then
+            local sub = string.lower(tostring(stored.SubCategory or ""))
+            local identity = string.lower(class .. " " .. tostring(stored.PrintName or ""))
+            local isStaff = sub == "staff" or sub == "staves"
+                or string.find(identity, "staff", 1, true) ~= nil
+            if sub ~= "artifacts" and (sub ~= "ranged" or isStaff) then
+                return true
+            end
+            return false
+        end
+
+        local owner
+        if cur.GetOwner then owner = cur:GetOwner() end
+        if not IsValid(owner) and cur.Owner then owner = cur.Owner end
+        if IsValid(owner) and owner ~= cur then
+            cur = owner
+        else
+            break
+        end
+    end
+
+    return false
+end
+
+hook.Add("EntityTakeDamage", "BookDota_GhostScepterDamageFilter", function(target, dmg)
+    if not IsValid(target) or not target:IsPlayer() then return end
+    local untilTime = target._GhostScepterUntil or 0
+    if untilTime <= CurTime() then return end
+
+    if not IsGhostScepterDamageAllowed(dmg) then
+        dmg:SetDamage(0)
+        dmg:SetDamageForce(vector_origin)
+        return true
+    end
+
+    dmg:SetDamage(dmg:GetDamage() * 1.3)
+end)
