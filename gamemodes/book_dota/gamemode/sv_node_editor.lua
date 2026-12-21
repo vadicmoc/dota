@@ -220,18 +220,51 @@ local function PrintCreepNodeData(ply, creep)
     end
 end
 
+local function FindLookTarget(ply)
+    local eyePos = ply:EyePos()
+    local aim = ply:GetAimVector()
+    local best, bestDist = nil, 450 * 450
+
+    for _, ent in ipairs(ents.FindInSphere(eyePos, 450)) do
+        if not IsValid(ent) then continue end
+
+        local class = ent:GetClass()
+        local isNode = NODE_FIELDS[class] ~= nil
+        local isCreep = ent.CreepClass ~= nil or string.StartWith(class, "book_dota_creep_")
+        if not isNode and not isCreep then continue end
+
+        local delta = ent:WorldSpaceCenter() - eyePos
+        local distSqr = delta:LengthSqr()
+        if distSqr < 1 or distSqr >= bestDist then continue end
+        if aim:Dot(delta:GetNormalized()) < 0.85 then continue end
+
+        local wall = util.TraceLine({
+            start = eyePos,
+            endpos = ent:WorldSpaceCenter(),
+            filter = ply,
+            mask = MASK_SOLID_BRUSHONLY,
+        })
+        if wall.Hit then continue end
+
+        best = ent
+        bestDist = distSqr
+    end
+
+    return best
+end
+
 net.Receive("BookDota_NodeEditor_Request", function(_, ply)
     if not IsAdmin(ply) then return end
     local wep = ply:GetActiveWeapon()
     if not IsValid(wep) or wep:GetClass() ~= "weapon_book_dota_spawner" then return end
 
-    local ent = ply:GetEyeTrace().Entity
-    if not IsValid(ent) or ply:EyePos():DistToSqr(ent:WorldSpaceCenter()) > 450 * 450 then
+    local ent = FindLookTarget(ply)
+    if not IsValid(ent) then
         ply:ChatPrint("[Dota] No editable node or creep under your crosshair.")
         return
     end
 
-    if ent.CreepClass ~= nil then
+    if ent.CreepClass ~= nil or string.StartWith(ent:GetClass(), "book_dota_creep_") then
         PrintCreepNodeData(ply, ent)
         return
     end
