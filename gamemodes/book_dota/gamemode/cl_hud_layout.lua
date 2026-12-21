@@ -121,17 +121,16 @@ end
 -- offsets from each HUD element's existing default position.
 function HUDLayout.GetBuiltinPresets()
     local offsets = {
-        health = { x = 805, y = 10 },
-        armor = { x = 805, y = 25 },
+        health = { x = 805, y = 14 },
+        armor = { x = 805, y = 28 },
         bloodarmor = { x = 805, y = 40 },
         portrait = { x = 405, y = 0 },
-        teleport = { x = 670, y = 0 },
+        teleport = { x = 670, y = 26 },
         activeitem = { x = 665, y = 0 },
         mana = { x = 270, y = 0 },
         weaponselect = { x = 0, y = 0 },
         target = { x = 0, y = 0 },
-        -- Shift the right-anchored default minimap to the lower-left corner.
-        minimap = { x = 280 + 48 - ScrW(), y = 0 },
+        minimap = { x = -1592, y = 0 },
     }
 
     return {
