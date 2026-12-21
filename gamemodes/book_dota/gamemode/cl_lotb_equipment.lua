@@ -1268,11 +1268,8 @@ end)
 
 net.Receive("Equip_SyncGold", function()
     EquipmentData.gold = net.ReadUInt(16)
-    if IsValid(EquipmentFrame) then
-        EquipmentFrame:Remove()
-        EquipmentFrame = nil
-        OpenEquipment()
-    end
+    -- The inventory panel reads EquipmentData.gold while painting;
+    -- update the value in place without rebuilding the entire window.
 end)
 
 
@@ -1311,4 +1308,14 @@ hook.Add("HUDPaint", "BookDota_SilenceHUD", function()
         TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER,
         1, Color(0, 0, 0, 220)
     )
+end)
+
+hook.Add("PostDrawTranslucentRenderables", "BookDota_BlinkDaggerMarker", function()
+    local ply = LocalPlayer()
+    if not IsValid(ply) or not ply:GetNWBool("BookDota_BlinkSelecting", false) then return end
+    local pos = ply:GetNWVector("BookDota_BlinkTarget", vector_origin)
+    if pos == vector_origin then return end
+    render.SetMaterial(Material("sprites/glow04_noz"))
+    render.DrawSprite(pos + Vector(0, 0, 10), 22, 22, Color(90, 190, 255, 230))
+    render.DrawWireframeSphere(pos + Vector(0, 0, 3), 18, 12, 8, Color(80, 175, 255, 220), true)
 end)
