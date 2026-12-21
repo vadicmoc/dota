@@ -88,6 +88,8 @@ AddCSLuaFile("sv_spawn_presets.lua")
 util.AddNetworkString("Equip_ActivateActive")
 util.AddNetworkString("Equip_CycleActive")
 util.AddNetworkString("Equip_SyncFull")
+util.AddNetworkString("Equip_SellEquipment")
+util.AddNetworkString("Equip_RequestEquip")
 
 include("sh_config.lua")
 include("sv_game_editor.lua")
