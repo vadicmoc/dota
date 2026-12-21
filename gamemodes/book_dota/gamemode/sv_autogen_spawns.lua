@@ -39,6 +39,9 @@ local CFG = {
 
 -- Expose the live settings table to the in-game Game Editor.
 BOOK_DOTA.AUTOGEN_CONFIG = CFG
+if BOOK_DOTA.ApplyAutogenEditorOverrides then
+    BOOK_DOTA.ApplyAutogenEditorOverrides()
+end
 
 local function GetMapFile()
     local mapName = string.lower(game.GetMap())
