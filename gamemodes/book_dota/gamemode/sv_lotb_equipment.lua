@@ -234,6 +234,7 @@ local function EndEulsCyclone(target, state)
     if target:GetMoveType() == MOVETYPE_NONE then target:SetMoveType(MOVETYPE_WALK) end
     if state and state.pos then
         target:SetPos(state.pos)
+        target:SetAngles(Angle(0, state.angles.y, 0))
         target:SetEyeAngles(Angle(0, state.angles.y, 0))
     end
     if state and IsValid(state.caster) and state.caster ~= target and target:Alive() then
@@ -420,6 +421,7 @@ hook.Add("Think", "BookDota_LOTBActiveItems", function()
             local height = 18 + math.sin(elapsed * 8) * 12
             target:SetPos(state.pos + Vector(0, 0, height))
             local yaw = (state.angles.y + elapsed * 540) % 360
+            target:SetAngles(Angle(0, yaw, 0))
             target:SetEyeAngles(Angle(0, yaw, 0))
         end
     end
