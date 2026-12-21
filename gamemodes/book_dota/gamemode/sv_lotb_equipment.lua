@@ -3181,7 +3181,7 @@ end
     -- Collapse them into one shared delta so Shift can never change speed.
     local externalMoveBonus = ((ext.walk or 0) + (ext.run or 0)) * 0.5
     local finalMoveSpeed = math.max(1, moveSpeed + externalMoveBonus)
-    if ply._WindWakerCyclone then finalMoveSpeed = 300 end
+    if ply._WindWakerCyclone then finalMoveSpeed = 900 end
 
     ply:SetWalkSpeed(finalMoveSpeed)
     ply:SetRunSpeed(finalMoveSpeed)
