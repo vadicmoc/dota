@@ -2958,6 +2958,15 @@ attacker:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 75, 100)
             rDmg:SetAttacker(target)
             rDmg:SetInflictor(target)
             rDmg:SetDamageType(DMG_GENERIC)
+
+            -- Отражение наследует пользовательский тип исходного урона.
+            -- Если исходный урон ещё не был классифицирован, отражение
+            -- также останется без типа до последующей классификации.
+            local incomingDamageType = BOOK_DOTA.GetDamageType(dmg)
+            if incomingDamageType then
+                BOOK_DOTA.SetDamageType(rDmg, incomingDamageType)
+            end
+
             BOOK_DOTA.AddDamageFlag(rDmg, DMG_CUSTOM_REFLECT)
             attacker:TakeDamageInfo(rDmg)
             
