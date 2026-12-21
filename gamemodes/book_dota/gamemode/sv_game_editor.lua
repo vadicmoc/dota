@@ -5,6 +5,7 @@ util.AddNetworkString("BookDota_GameEditor_Request")
 util.AddNetworkString("BookDota_GameEditor_Data")
 util.AddNetworkString("BookDota_GameEditor_SetValue")
 util.AddNetworkString("BookDota_GameEditor_Generate")
+util.AddNetworkString("BookDota_GameConfigSync")
 
 local CONFIG_FILE = "book_dota_game_config.json"
 local OVERRIDES = {}
@@ -202,6 +203,14 @@ net.Receive("BookDota_GameEditor_SetValue", function(_, ply)
         value = raw,
     }
     SaveOverrides()
+
+    -- Shared game settings also need to be updated on clients immediately.
+    if rootName == "CONFIG" then
+        net.Start("BookDota_GameConfigSync")
+            net.WriteTable(BOOK_DOTA.CONFIG)
+        net.Broadcast()
+    end
+
     ply:ChatPrint("[Dota] Updated " .. rootName .. ": " .. path:gsub("|", " / "))
 end)
 
@@ -233,3 +242,12 @@ end)
 
 -- sh_config.lua and sv_autogen_spawns.lua are included before this file.
 LoadOverrides()
+
+hook.Add("PlayerInitialSpawn", "BookDota_GameEditor_ConfigSync", function(ply)
+    timer.Simple(2, function()
+        if not IsValid(ply) then return end
+        net.Start("BookDota_GameConfigSync")
+            net.WriteTable(BOOK_DOTA.CONFIG or {})
+        net.Send(ply)
+    end)
+end)
