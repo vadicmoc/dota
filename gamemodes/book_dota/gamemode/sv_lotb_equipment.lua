@@ -333,7 +333,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         ply:SetEyeAngles(Angle(0, ply:EyeAngles().y, 0))
         ply:SetNWFloat("BookDota_BlinkInvulnerableUntil", now + 0.2)
         SetItemCooldown(ply, class, BLINK_COOLDOWN, false)
-        ply:EmitSound("dota/Items_force_staff.ogg", 75, 100)
+        ply:EmitSound("dota/items_force_staff.ogg", 75, 100)
         SyncActiveEquipment(ply)
         return
     end
@@ -370,7 +370,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
             cooldowns[class] = nil
             return
         end
-        ply:EmitSound("dota/Items_rod_of_atos.ogg", 75, 100)
+        ply:EmitSound("dota/items_rod_of_atos.ogg", 75, 100)
         SyncActiveEquipment(ply)
         return
     end
@@ -389,10 +389,15 @@ hook.Add("Think", "BookDota_EulsManaRegen", function()
                 break
             end
         end
-        if hasEuls and now >= (nextEulsManaRegen[ply] or 0) then
-            nextEulsManaRegen[ply] = now + 10
-            ply:GiveAmmo(1, "book_mana", true)
-        elseif not hasEuls then
+        if hasEuls then
+            local nextRegen = nextEulsManaRegen[ply]
+            if not nextRegen then
+                nextEulsManaRegen[ply] = now + 10
+            elseif now >= nextRegen then
+                nextEulsManaRegen[ply] = now + 10
+                ply:GiveAmmo(1, "book_mana", true)
+            end
+        else
             nextEulsManaRegen[ply] = nil
         end
     end
