@@ -752,7 +752,7 @@ regen_flat = 3,
 	    ["hand_of_midas"] = {
         name = "Hand of Midas",
         slot = "gloves",
-        desc = "+4% movement speed. Active: instantly kills an enemy or neutral creep within 550 units, granting triple creep XP and its normal bounty plus 15 gold. Cannot target bosses, mini-bosses or Roshan. 70s cooldown.",
+        desc = "+4% movement speed. Active: instantly kills an enemy or neutral creep within 550 units, granting triple creep XP and triple creep bounty plus 15 gold. Cannot target bosses, mini-bosses or Roshan. 70s cooldown.",
         buffs = { speed = 4 },
         active = { hand_of_midas = true, range = 550, cooldown = 70 },
         rarity = "epic",
