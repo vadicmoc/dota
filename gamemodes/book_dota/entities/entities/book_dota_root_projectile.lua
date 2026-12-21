@@ -52,7 +52,7 @@ if SERVER then
         end
 
         local direction = delta:GetNormalized()
-        local step = math.min(distance, (self.RootSpeed or 2200) * math.min(FrameTime(), 0.05))
+        local step = math.min(distance, (self.RootSpeed or 2200) * math.min(engine.TickInterval(), 0.05))
         local nextPos = currentPos + direction * step
 
         local trace = util.TraceHull({
