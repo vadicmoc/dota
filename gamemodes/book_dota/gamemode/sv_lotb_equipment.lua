@@ -293,6 +293,53 @@ local function StunPlayer(ply, duration)
         end
     end)
 end
+
+-- =========================================================
+-- HOMING ROOT PROJECTILES: Rod of Atos / Gleipnir
+-- Root is applied only when the projectile reaches its target.
+-- =========================================================
+local function SpawnRootProjectile(owner, target, duration, rootSound)
+    if not IsValid(owner) or not IsValid(target) or not target:IsPlayer() then return false end
+
+    local projectile = ents.Create("book_dota_root_projectile")
+    if not IsValid(projectile) then return false end
+
+    projectile:SetPos(owner:WorldSpaceCenter() + owner:GetAimVector() * 18)
+    projectile.RootOwner = owner
+    projectile.RootTarget = target
+    projectile.RootSpeed = 2200
+    projectile.RootOnHit = function(proj, victim)
+        if not IsValid(owner) or not owner:Alive() then return end
+        if not IsValid(victim) or not victim:IsPlayer() or not victim:Alive() then return end
+        if victim == owner or victim:Team() == owner:Team() then return end
+
+        -- BKB and Eul are checked at impact, not at cast time.
+        -- This gives the target the projectile's travel time to react.
+        if victim:GetNWBool("BookDota_BlackKingBarActive", false)
+            or victim:GetNWBool("BookDota_EulCycloned", false) then
+            return
+        end
+
+        -- Linken Sphere also blocks the spell on impact.
+        if TryLinkenBlock(victim, owner) then return end
+
+        StunPlayer(victim, duration)
+        if rootSound and rootSound ~= "" then
+            victim:EmitSound(rootSound, 100, 100)
+        end
+
+        local effect = EffectData()
+        effect:SetOrigin(victim:WorldSpaceCenter())
+        effect:SetScale(2)
+        effect:SetColor(150)
+        util.Effect("cball_explode", effect, true, true)
+    end
+
+    projectile:Spawn()
+    projectile:Activate()
+    return true
+end
+
 -- =========================================================
 -- SHADOW BLADE: снять невидимость
 -- =========================================================
@@ -1313,117 +1360,73 @@ local function ApplyActiveEffect(ply, def, aimOverride)
     end
 
     -- =========================================================
-    -- ROD OF ATOS: цель обязательна
+    -- ROD OF ATOS: launch a fast homing projectile at the target.
+    -- Root, BKB/Eul and Linken checks happen on projectile impact.
     -- =========================================================
-    if A.duration and A.range and not A.slow_amount and not A.soul_burn_damage then
+    if A.root_projectile then
         local eyePos = ply:GetShootPos()
         local dir = ply:GetAimVector()
         local tr = util.TraceLine({ start = eyePos, endpos = eyePos + dir * A.range, filter = ply, mask = MASK_SHOT })
         local target = tr.Entity
 
-        if IsValid(target) and target:IsPlayer() and target ~= ply and target:Team() ~= ply:Team() then
-            if def.name ~= "Abyssal Blade" and RejectBlackKingBarTarget(ply, target) then
-                return false
-            end
-            -- Linken block
-            if TryLinkenBlock(target, ply) then
-                return true
-            end
-            target:Freeze(true)
-            target:SetNWBool("BookDota_Stunned", true)
-            timer.Simple(A.duration, function()
-                if IsValid(target) then
-                    target:Freeze(false)
-                    target:SetNWBool("BookDota_Stunned", false)
-                end
-            end)
-            return true
-        else
-            ply:ChatPrint("No enemy in sight.")
-            return false
+        if IsValid(target) and target:IsPlayer() and target ~= ply
+            and target:Alive() and target:Team() ~= ply:Team() then
+            return SpawnRootProjectile(ply, target, A.duration, A.sound)
         end
+
+        ply:ChatPrint("No enemy in sight.")
+        return false
     end
     -- =========================================================
-    -- GLEIPNIR: Root с умным определением цели
+    -- GLEIPNIR: launch one homing root projectile per affected enemy.
+    -- A hero target selects that hero and nearby teammates; a ground
+    -- target selects enemies near the point where the aim trace lands.
     -- =========================================================
     if A.gleipnir_aoe then
         local eyePos = ply:GetShootPos()
-        local dir    = ply:GetAimVector()
-        local tr = util.TraceLine({ 
-            start = eyePos, 
-            endpos = eyePos + dir * A.range, 
-            filter = ply, 
-            mask = MASK_SHOT 
+        local dir = ply:GetAimVector()
+        local tr = util.TraceLine({
+            start = eyePos,
+            endpos = eyePos + dir * A.range,
+            filter = ply,
+            mask = MASK_SHOT
         })
-        
-        local target = tr.Entity
+
+        local primary = tr.Entity
         local rootPos = tr.HitPos
-        local validHero = false
+        local candidates = {}
 
-        -- Проверяем, попали ли мы в игрока-врага
-        if IsValid(target) and target:IsPlayer() and target ~= ply and target:Team() ~= ply:Team() then
-            validHero = true
-            rootPos = target:GetPos()
-        end
+        if IsValid(primary) and primary:IsPlayer() and primary ~= ply
+            and primary:Alive() and primary:Team() ~= ply:Team() then
+            rootPos = primary:GetPos()
+            candidates[primary] = true
 
-        local affected = {}
-        local hitCount = 0
-
-        -- 1. Если попали в игрока — рутим его и его союзников в радиусе 100
-        if validHero then
-            -- Linken block: только первичная цель
-            if not IsBlackKingBarActive(target) and not TryLinkenBlock(target, ply) then
-                affected[target] = true
-                hitCount = hitCount + 1
-            end
-            
-            for _, p in ipairs(player.GetAll()) do
-                if IsValid(p) and p:Alive() and p:Team() == target:Team() and p ~= ply then
-                    if p:GetPos():DistToSqr(rootPos) <= 100 * 100
-                        and not IsBlackKingBarActive(p) then
-                        affected[p] = true
-                        hitCount = hitCount + 1
-                    end
-                end
+            for _, target in ipairs(player.GetAll()) do
+                if not IsValid(target) or not target:Alive() then continue end
+                if target == ply or target:Team() ~= primary:Team() then continue end
+                if target:GetPos():DistToSqr(rootPos) > 100 * 100 then continue end
+                candidates[target] = true
             end
         else
-            -- 2. Если попали в землю/стену — ищем всех врагов в радиусе 100 от точки попадания
-            for _, p in ipairs(player.GetAll()) do
-                if IsValid(p) and p:Alive() and p:Team() ~= ply:Team() and (p:Team() == 2 or p:Team() == 3) then
-                    if p:GetPos():DistToSqr(rootPos) <= 100 * 100
-                        and not IsBlackKingBarActive(p) then
-                        affected[p] = true
-                        hitCount = hitCount + 1
-                    end
-                end
+            for _, target in ipairs(player.GetAll()) do
+                if not IsValid(target) or not target:Alive() then continue end
+                if target == ply or target:Team() == ply:Team() then continue end
+                if target:Team() ~= 2 and target:Team() ~= 3 then continue end
+                if target:GetPos():DistToSqr(rootPos) > 100 * 100 then continue end
+                candidates[target] = true
             end
         end
 
-        -- Если никого не нашли — не тратим ману и уходим в 2-секундный КД
-        if hitCount == 0 then
-            ply:ChatPrint("No enemies in range.")
-            return false
+        local launched = 0
+        for target in pairs(candidates) do
+            if SpawnRootProjectile(ply, target, A.duration, A.sound) then
+                launched = launched + 1
+            end
         end
 
-        -- Применяем эффект
-        for p, _ in pairs(affected) do
-            p:Freeze(true)
-            p:SetNWBool("BookDota_Stunned", true)
-            
-            -- Визуал
-            local eff = EffectData()
-            eff:SetOrigin(p:WorldSpaceCenter())
-            eff:SetScale(2)
-            eff:SetColor(150) -- Синеватый оттенок
-            util.Effect("cball_explode", eff, true, true)
-            p:EmitSound("dota/Items_rod_of_atos.ogg", 100, 100)
-
-            timer.Simple(A.duration, function()
-                if IsValid(p) then
-                    p:Freeze(false)
-                    p:SetNWBool("BookDota_Stunned", false)
-                end
-            end)
+        if launched == 0 then
+            ply:ChatPrint("No enemies in range.")
+            return false
         end
 
         if A.sound then ply:EmitSound(A.sound, 100, 100) end
