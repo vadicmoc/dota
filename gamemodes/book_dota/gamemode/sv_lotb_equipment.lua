@@ -2447,7 +2447,7 @@ local function ApplyNullifierDebuff(target, duration, hitSound)
     return true
 end
 
-local function SpawnNullifierProjectile(owner, target, duration, speed, hitSound)
+local function SpawnNullifierProjectile(owner, target, duration, speed, launchSound, hitSound)
     if not IsValid(owner) or not IsValid(target) or not target:IsPlayer() then return false end
 
     local projectile = ents.Create("book_dota_nullifier_projectile")
@@ -2465,6 +2465,11 @@ local function SpawnNullifierProjectile(owner, target, duration, speed, hitSound
     end
     projectile:Spawn()
     projectile:Activate()
+
+    if launchSound and launchSound ~= "" then
+        owner:EmitSound(launchSound, 75, 100)
+    end
+
     return true
 end
 
@@ -2754,14 +2759,13 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
         if not SpawnNullifierProjectile(
             ply, target, def.active.duration, def.active.projectile_speed,
-            def.active.hit_sound
+            def.active.launch_sound, def.active.hit_sound
         ) then
             return
         end
 
         ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 10)
             * (1 - GetEquipmentCooldownReduction(ply))
-        if def.active.sound then ply:EmitSound(def.active.sound, 75, 100) end
         SyncPlayer(ply)
         return
     end
