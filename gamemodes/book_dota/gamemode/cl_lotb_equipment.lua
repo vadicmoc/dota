@@ -1314,6 +1314,7 @@ end)
 -- BLINK DAGGER: WORLD LANDING PREVIEW
 -- =========================================================
 local function GetBlinkPreviewPosition(ply)
+    local maxRange = math.max(ply:GetNWInt("BookDota_BlinkRange", 1200), 1)
     local eyePos = ply:EyePos()
     local aim = ply:GetAimVector()
     if not isvector(aim) or aim:LengthSqr() < 0.001 then return nil end
@@ -1321,14 +1322,14 @@ local function GetBlinkPreviewPosition(ply)
 
     local lookTrace = util.TraceLine({
         start = eyePos,
-        endpos = eyePos + aim * 1200,
+        endpos = eyePos + aim * maxRange,
         filter = ply,
         mask = MASK_SHOT
     })
 
     local candidate = lookTrace.HitPos
     if not lookTrace.Hit then
-        candidate = eyePos + aim * 1200
+        candidate = eyePos + aim * maxRange
     else
         candidate = candidate - aim * 18
     end
@@ -1348,7 +1349,7 @@ local function GetBlinkPreviewPosition(ply)
     end
 
     local pos = groundTrace.HitPos + Vector(0, 0, 2)
-    if ply:GetPos():DistToSqr(pos) > (1200 * 1200) then return nil end
+    if ply:GetPos():DistToSqr(pos) > (maxRange * maxRange) then return nil end
 
     local clearTrace = util.TraceHull({
         start = pos,
@@ -1386,15 +1387,4 @@ hook.Add("PostDrawTranslucentRenderables", "BookDota_BlinkSelectionMarker", func
     end
 end)
 
-hook.Add("HUDPaint", "BookDota_BlinkSelectionHint", function()
-    local ply = LocalPlayer()
-    if not IsValid(ply) or not ply:GetNWBool("BookDota_BlinkSelecting", false) then return end
-    draw.SimpleTextOutlined(
-        "BLINK DAGGER — AIM AT A LANDING POINT, PRESS ACTIVE KEY AGAIN",
-        "Equip_Label",
-        ScrW() / 2, ScrH() * 0.22,
-        Color(120, 210, 255, 240),
-        TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER,
-        1, Color(0, 0, 0, 230)
-    )
-end)
+
