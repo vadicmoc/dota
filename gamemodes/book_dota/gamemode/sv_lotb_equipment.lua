@@ -2565,7 +2565,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
             end
         end
 
-        ply:EmitSound("dota/Ui_buttonclick.ogg", 75, 100)
+        ply:EmitSound(def.active.sound or "dota/Ui_buttonclick.ogg", 75, 100)
         SyncPlayer(ply)
         return
     end
