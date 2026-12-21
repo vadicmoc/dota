@@ -1312,3 +1312,82 @@ hook.Add("HUDPaint", "BookDota_SilenceHUD", function()
         1, Color(0, 0, 0, 220)
     )
 end)
+
+-- =========================================================
+-- BLINK DAGGER: WORLD LANDING PREVIEW
+-- =========================================================
+local function GetBlinkPreviewPosition(ply)
+    local eyePos = ply:EyePos()
+    local aim = ply:GetAimVector()
+    if not isvector(aim) or aim:LengthSqr() < 0.001 then return nil end
+    aim:Normalize()
+
+    local lookTrace = util.TraceLine({
+        start = eyePos,
+        endpos = eyePos + aim * 1200,
+        filter = ply,
+        mask = MASK_SHOT
+    })
+
+    local candidate = lookTrace.HitPos
+    if not lookTrace.Hit then
+        candidate = eyePos + aim * 1200
+    else
+        candidate = candidate - aim * 18
+    end
+
+    local groundTrace = util.TraceHull({
+        start = candidate + Vector(0, 0, 256),
+        endpos = candidate - Vector(0, 0, 768),
+        mins = Vector(-16, -16, 0),
+        maxs = Vector(16, 16, 72),
+        filter = ply,
+        mask = MASK_PLAYERSOLID
+    })
+
+    if not groundTrace.Hit or groundTrace.HitSky
+        or not groundTrace.HitNormal or groundTrace.HitNormal.z < 0.65 then
+        return nil
+    end
+
+    local pos = groundTrace.HitPos + Vector(0, 0, 2)
+    if ply:GetPos():DistToSqr(pos) > (1200 * 1200) then return nil end
+    return pos
+end
+
+hook.Add("PostDrawTranslucentRenderables", "BookDota_BlinkSelectionMarker", function()
+    if not IsValid(LocalPlayer()) then return end
+    local ply = LocalPlayer()
+    if not ply:Alive() or not ply:GetNWBool("BookDota_BlinkSelecting", false) then return end
+
+    local pos = GetBlinkPreviewPosition(ply)
+    if not pos then return end
+
+    local pulse = 0.75 + math.sin(CurTime() * 6) * 0.2
+    local markerColor = Color(80, 190, 255, 220)
+    render.DrawWireframeSphere(pos + Vector(0, 0, 5), 22 * pulse, 16, 8, markerColor, true)
+    render.DrawWireframeSphere(pos + Vector(0, 0, 5), 12, 12, 6, Color(180, 235, 255, 180), true)
+
+    local ringPoints = 32
+    local radius = 30 * pulse
+    for i = 0, ringPoints - 1 do
+        local a1 = math.rad((i / ringPoints) * 360)
+        local a2 = math.rad(((i + 1) / ringPoints) * 360)
+        local p1 = pos + Vector(math.cos(a1) * radius, math.sin(a1) * radius, 3)
+        local p2 = pos + Vector(math.cos(a2) * radius, math.sin(a2) * radius, 3)
+        render.DrawBeam(p1, p2, 2, 0, 1, markerColor)
+    end
+end)
+
+hook.Add("HUDPaint", "BookDota_BlinkSelectionHint", function()
+    local ply = LocalPlayer()
+    if not IsValid(ply) or not ply:GetNWBool("BookDota_BlinkSelecting", false) then return end
+    draw.SimpleTextOutlined(
+        "BLINK DAGGER — AIM AT A LANDING POINT, PRESS ACTIVE KEY AGAIN",
+        "Equip_Label",
+        ScrW() / 2, ScrH() * 0.22,
+        Color(120, 210, 255, 240),
+        TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER,
+        1, Color(0, 0, 0, 230)
+    )
+end)
