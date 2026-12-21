@@ -15,10 +15,10 @@ util.AddNetworkString("Equip_CycleActive")
 -- =========================================================
 -- DamageCustom маркеры (числа, не строки!)
 -- =========================================================
-local DMG_CUSTOM_SOULBURN = 1001
-local DMG_CUSTOM_REFLECT   = 1002
-local DMG_CUSTOM_CLEAVE    = 1003
-local DMG_CUSTOM_GHOST_EQUIPMENT = 1004
+local DMG_CUSTOM_SOULBURN = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.SOULBURN
+local DMG_CUSTOM_REFLECT = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.REFLECT
+local DMG_CUSTOM_CLEAVE = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.CLEAVE
+local DMG_CUSTOM_GHOST_EQUIPMENT = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.GHOST_EQUIPMENT
 
 -- =========================================================
 -- Тег на флоутер урона (CRIT! / PIERCE! / SOULBURN!)
@@ -2073,7 +2073,8 @@ local function EndEulsCyclone(target, applyLandingDamage)
         local damage = DamageInfo()
         damage:SetDamage(15)
         damage:SetDamageType(DMG_GENERIC)
-        damage:SetDamageCustom(DMG_CUSTOM_GHOST_EQUIPMENT)
+        BOOK_DOTA.SetDamageType(damage, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
+        BOOK_DOTA.AddDamageFlag(damage, DMG_CUSTOM_GHOST_EQUIPMENT)
         damage:SetAttacker(attacker)
         damage:SetInflictor(IsValid(state.caster) and state.caster or game.GetWorld())
         target:TakeDamageInfo(damage)
@@ -2446,7 +2447,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
                 local damage = DamageInfo()
                 damage:SetDamage(25)
                 damage:SetDamageType(DMG_GENERIC)
-                damage:SetDamageCustom(DMG_CUSTOM_GHOST_EQUIPMENT)
+                BOOK_DOTA.AddDamageFlag(damage, DMG_CUSTOM_GHOST_EQUIPMENT)
                 damage:SetAttacker(ply)
                 damage:SetInflictor(ply)
                 target:TakeDamageInfo(damage)
@@ -2686,7 +2687,7 @@ hook.Add("EntityTakeDamage", "Equip_SoulBurnProc", function(target, dmg)
     if CurTime() >= target._SoulBurnDebuffUntil then return end
 
     -- Защита от рекурсии
-    if dmg:GetDamageCustom() == DMG_CUSTOM_SOULBURN then return end
+    if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN) then return end
 
     local raw = dmg:GetDamage()
     if raw <= 0 then return end
@@ -2694,7 +2695,8 @@ hook.Add("EntityTakeDamage", "Equip_SoulBurnProc", function(target, dmg)
 
     local bonus = target._SoulBurnDamage or 4
     dmg:SetDamage(raw + bonus)
-    dmg:SetDamageCustom(DMG_CUSTOM_SOULBURN)
+    BOOK_DOTA.SetDamageType(dmg, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
+    BOOK_DOTA.AddDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
 
     -- Тег на флоутер
     SendDamageTag(target, "SOULBURN!")
@@ -2715,8 +2717,9 @@ hook.Add("EntityTakeDamage", "Equip_TranquilLastHit", function(target, dmg)
     if not IsValid(target) or not target:IsPlayer() then return end
     if dmg:GetDamage() <= 0 then return end
     -- Не считаем наш собственный Soul Burn/Reflect/Cleave, чтобы не ломать пассивку
-    local c = dmg:GetDamageCustom()
-    if c == DMG_CUSTOM_SOULBURN or c == DMG_CUSTOM_REFLECT or c == DMG_CUSTOM_CLEAVE then return end
+    if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_REFLECT)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE) then return end
     target._LastDamageTaken = CurTime()
 end)
 -- =========================================================
@@ -2743,11 +2746,10 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
     if not attacker.EquipBuffs then return end
 
     -- Не обрабатываем наш собственный Soul Burn
-    local custom = dmg:GetDamageCustom()
-    if custom == DMG_CUSTOM_SOULBURN
-       or custom == DMG_CUSTOM_REFLECT
-       or custom == DMG_CUSTOM_CLEAVE
-       or custom == DMG_CUSTOM_GHOST_EQUIPMENT then
+    if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
+       or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_REFLECT)
+       or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE)
+       or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_GHOST_EQUIPMENT) then
         return
     end
 
@@ -2951,7 +2953,7 @@ attacker:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 75, 100)
             rDmg:SetAttacker(target)
             rDmg:SetInflictor(target)
             rDmg:SetDamageType(DMG_GENERIC)
-            rDmg:SetDamageCustom(DMG_CUSTOM_REFLECT)
+            BOOK_DOTA.AddDamageFlag(rDmg, DMG_CUSTOM_REFLECT)
             attacker:TakeDamageInfo(rDmg)
             
             -- Визуал
@@ -3101,7 +3103,7 @@ attacker:EmitSound("dota/Weapons_crit" .. math.random(1, 4) .. ".ogg", 75, 100)
                 cleaveDmg:SetInflictor(attacker:GetActiveWeapon() or attacker)
                 cleaveDmg:SetDamageType(DMG_SLASH)
                 cleaveDmg:SetDamagePosition(v.ent:WorldSpaceCenter())
-                cleaveDmg:SetDamageCustom(DMG_CUSTOM_CLEAVE)
+                BOOK_DOTA.AddDamageFlag(cleaveDmg, DMG_CUSTOM_CLEAVE)
                 v.ent:TakeDamageInfo(cleaveDmg)
 
                 if v.ent:IsPlayer() or v.ent:IsNPC() or v.ent:IsNextBot() then
@@ -3492,7 +3494,8 @@ timer.Create("Equip_RadianceAura", 0.5, 0, function()
 
             local dmg = DamageInfo()
             dmg:SetDamage(dmgAmount)
-            dmg:SetDamageCustom(DMG_CUSTOM_GHOST_EQUIPMENT)
+            BOOK_DOTA.SetDamageType(dmg, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
+            BOOK_DOTA.AddDamageFlag(dmg, DMG_CUSTOM_GHOST_EQUIPMENT)
             dmg:SetAttacker(ply)
             dmg:SetInflictor(ply:GetActiveWeapon() or ply)
             dmg:SetDamageType(DMG_BURN)
@@ -3806,8 +3809,9 @@ hook.Add("EntityTakeDamage", "Equip_DamageBlock", function(target, dmg)
     if raw <= 0 then return end
 
     -- Не режем наш собственный Soul Burn/Reflect/Cleave
-    local c = dmg:GetDamageCustom()
-    if c == DMG_CUSTOM_SOULBURN or c == DMG_CUSTOM_REFLECT or c == DMG_CUSTOM_CLEAVE then
+    if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_REFLECT)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE) then
         return
     end
 
@@ -4071,8 +4075,9 @@ hook.Add("EntityTakeDamage", "BookDota_NotifyHit", function(target, dmg)
     if attacker == target then return end
 
     -- Эхо-урон не показываем
-    local custom = dmg:GetDamageCustom()
-    if custom == 1001 or custom == 1002 or custom == 1003 then return end
+    if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_REFLECT)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE) then return end
 
     local rawDmg = dmg:GetDamage()
     if rawDmg <= 0 then return end
@@ -4228,7 +4233,7 @@ hook.Add("EntityTakeDamage", "Equip_OrbOfVenom", function(target, dmg)
         dmgInfo:SetAttacker(attacker)
         dmgInfo:SetInflictor(attacker)
         dmgInfo:SetDamageType(DMG_POISON)
-        dmgInfo:SetDamageCustom(DMG_CUSTOM_SOULBURN)  -- чтобы не бустить
+        BOOK_DOTA.AddDamageFlag(dmgInfo, DMG_CUSTOM_SOULBURN)  -- чтобы не бустить
         target:TakeDamageInfo(dmgInfo)
 
         -- Визуал (зелёный)
@@ -4334,8 +4339,9 @@ hook.Add("EntityTakeDamage", "Equip_EvasionProc", function(target, dmg)
         return
     end
     -- Не обрабатываем "внутренний" урон, чтобы избежать бесконечной рекурсии
-    local c = dmg:GetDamageCustom()
-    if c == DMG_CUSTOM_SOULBURN or c == DMG_CUSTOM_REFLECT or c == DMG_CUSTOM_CLEAVE then return end
+    if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_REFLECT)
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE) then return end
 
     -- Берём уклонение игрока (уже учитывает предметы + Blast Rig)
     local evasion = GetEvasionStats(target)
