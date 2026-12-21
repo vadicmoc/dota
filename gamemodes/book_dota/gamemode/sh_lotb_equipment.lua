@@ -219,6 +219,13 @@ EQUIPMENT.CraftRecipes = {
         },
         gold = 350, -- 450 (bloodstone) - 100 (voodoo_mask)
     },
+    ["euls_scepter_of_divinity"] = {
+        result = "euls_scepter_of_divinity",
+        ingredients = {
+            { class = "wind_lace", count = 1 },
+        },
+        gold = 200,
+    },
     -- Сюда добавляй свои рецепты
 }
 -- =========================================================
@@ -249,6 +256,35 @@ EQUIPMENT.Definitions = {
         desc  = "+5% movement speed.",
         buffs = { speed = 5 },
         rarity = "common",
+    },
+
+    ["blink_dagger"] = {
+        name = "Blink Dagger",
+        slot = "offhand",
+        desc = "Active: select a landing point up to 1200 units away, then activate again to blink. 12s cooldown. Damage above 2 from an enemy player interrupts the blink and applies at least 3s cooldown.",
+        buffs = {},
+        active = {
+            cooldown = 12,
+            blink_dagger = true,
+        },
+        rarity = "rare",
+    },
+
+    ["euls_scepter_of_divinity"] = {
+        name = "Eul's Scepter of Divinity",
+        slot = "offhand",
+        desc = "+8% movement speed, +12 mana, +0.1 mana regeneration per second. Active: cyclone yourself or an enemy for 2.5s. Costs 6 mana. 20s cooldown.",
+        buffs = { speed = 8, mana = 12 },
+        mana_regen_per_sec = 0.1,
+        active = {
+            cooldown = 20,
+            mana_cost = 6,
+            duration = 2.5,
+            range = 900,
+            euls_cyclone = true,
+        },
+        rarity = "epic",
+        crafted = true,
     },
 
     -- =========================================================
@@ -1309,6 +1345,8 @@ EQUIPMENT.ShopPrices = {
 	    ["orb_of_blight"]  = 100,
 
 	    ["wind_lace"]      = 50,
+    ["blink_dagger"]   = 250,
+    ["euls_scepter_of_divinity"] = 250,
     ["orb_of_frost"]   = 100,
     ["orb_of_venom"]   = 100,
 	    ["blade_mail"] = 200,
