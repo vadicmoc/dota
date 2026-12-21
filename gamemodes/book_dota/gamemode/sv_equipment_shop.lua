@@ -101,6 +101,42 @@ local function GetEquipmentSlot(ply, def)
     return "ring1"
 end
 
+net.Receive("Equip_RequestSetActive", function(_, ply)
+    local requestedSlot = net.ReadString()
+    if not IsValid(ply) or not isstring(requestedSlot) then return end
+
+    ply.Equipped = ply.Equipped or {}
+    local activeItems = EQUIPMENT.GetActiveItems and EQUIPMENT.GetActiveItems(ply.Equipped) or {}
+    local selectedSlot = ""
+
+    if requestedSlot ~= "" then
+        for _, item in ipairs(activeItems) do
+            if item.slot == requestedSlot then
+                selectedSlot = requestedSlot
+                break
+            end
+        end
+
+        if selectedSlot == "" then return end
+    end
+
+    ply.EquipActiveSlot = selectedSlot
+    ply.EquipActiveCdEnd = ply.EquipActiveCdEnd or 0
+    ply:SetNWFloat("BookDota_ActiveItemCooldown", ply.EquipActiveCdEnd)
+
+    net.Start("Equip_SyncFull")
+        net.WriteTable({
+            inventory = ply.EquipInventory or {},
+            equipped = ply.Equipped,
+            buffs = ply.EquipBuffs or {},
+            activeSlot = ply.EquipActiveSlot,
+            activeCdEnd = ply.EquipActiveCdEnd,
+            gold = BOOK_DOTA and BOOK_DOTA.GetPlayerGold
+                and BOOK_DOTA:GetPlayerGold(ply) or 0,
+        })
+    net.Send(ply)
+end)
+
 net.Receive("Equip_RequestEquip", function(_, ply)
     local classname = net.ReadString()
     if not IsValid(ply) or not isstring(classname) then return end
