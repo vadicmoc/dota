@@ -2346,7 +2346,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
         -- The normal creep death routine handles kill bounty, kill credit and XP sharing.
         -- Temporarily boost its reward values before invoking that exact routine.
-        creep.Bounty = (tonumber(creep.Bounty) or 0) + 15
+        creep.Bounty = (tonumber(creep.Bounty) or 0) * 3 + 15
         creep.Exp = (tonumber(creep.Exp) or 0) * 3
 
         local midasDamage = DamageInfo()
@@ -2446,6 +2446,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
                 local damage = DamageInfo()
                 damage:SetDamage(25)
                 damage:SetDamageType(DMG_GENERIC)
+                damage:SetDamageCustom(DMG_CUSTOM_GHOST_EQUIPMENT)
                 damage:SetAttacker(ply)
                 damage:SetInflictor(ply)
                 target:TakeDamageInfo(damage)
@@ -2745,7 +2746,8 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
     local custom = dmg:GetDamageCustom()
     if custom == DMG_CUSTOM_SOULBURN
        or custom == DMG_CUSTOM_REFLECT
-       or custom == DMG_CUSTOM_CLEAVE then
+       or custom == DMG_CUSTOM_CLEAVE
+       or custom == DMG_CUSTOM_GHOST_EQUIPMENT then
         return
     end
 
