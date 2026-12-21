@@ -11,6 +11,43 @@ BOOK_DOTA.DAMAGE_TYPES = {
     PURE     = 3,
 }
 
+-- Старшие биты DamageCustom оставлены под служебные метки.
+-- Младшие два бита хранят тип урона.
+BOOK_DOTA.DAMAGE_CUSTOM_FLAGS = {
+    SOULBURN         = 256,
+    REFLECT          = 512,
+    CLEAVE           = 1024,
+    GHOST_EQUIPMENT  = 2048,
+}
+
+local DAMAGE_TYPE_MASK = 3
+
+function BOOK_DOTA.SetDamageType(dmgInfo, damageType)
+    if not dmgInfo or not damageType
+        or damageType < BOOK_DOTA.DAMAGE_TYPES.PHYSICAL
+        or damageType > BOOK_DOTA.DAMAGE_TYPES.PURE then
+        return false
+    end
+
+    local custom = dmgInfo:GetDamageCustom() or 0
+    local flags = bit.band(custom, bit.bnot(DAMAGE_TYPE_MASK))
+    dmgInfo:SetDamageCustom(bit.bor(flags, damageType))
+    return true
+end
+
+function BOOK_DOTA.AddDamageFlag(dmgInfo, flag)
+    if not dmgInfo or not flag then return false end
+
+    local custom = dmgInfo:GetDamageCustom() or 0
+    dmgInfo:SetDamageCustom(bit.bor(custom, flag))
+    return true
+end
+
+function BOOK_DOTA.HasDamageFlag(dmgInfo, flag)
+    if not dmgInfo or not flag then return false end
+    return bit.band(dmgInfo:GetDamageCustom() or 0, flag) ~= 0
+end
+
 BOOK_DOTA.CUSTOM_PRICES = {
     ["weapon_book_clarity"] = 50,
 	 ["weapon_book_ward"] = 125,
