@@ -534,6 +534,50 @@ local function BuildTraceRoute(navAreas, startPos, goalPos, laneOffset)
     return route
 end
 
+-- If the navmesh cannot produce a separate top/bot corridor, derive
+-- a parallel route from the already validated mid lane and ground-snap
+-- every point. Height jumps are still rejected.
+local function BuildParallelRoute(navAreas, sourceRoute, laneOffset)
+    if not sourceRoute or #sourceRoute < 2 then return nil end
+
+    local route = {}
+    local count = #sourceRoute
+
+    for i, sourcePoint in ipairs(sourceRoute) do
+        local previous = sourceRoute[math.max(1, i - 1)]
+        local following = sourceRoute[math.min(count, i + 1)]
+        local tangent = following - previous
+        tangent.z = 0
+
+        if tangent:LengthSqr() < 1 then
+            tangent = Vector(1, 0, 0)
+        else
+            tangent:Normalize()
+        end
+
+        local localSide = Vector(-tangent.y, tangent.x, 0)
+        local fraction = (i - 1) / math.max(count - 1, 1)
+        local offset = laneOffset * math.sin(math.pi * fraction)
+
+        local point = FindGroundPosition(
+            navAreas,
+            sourcePoint.x + localSide.x * offset,
+            sourcePoint.y + localSide.y * offset,
+            sourcePoint.z,
+            CFG.MAX_WAYPOINT_Z_STEP
+        )
+
+        if not point then return nil end
+        if #route > 0 and math.abs(point.z - route[#route].z) > CFG.MAX_WAYPOINT_Z_STEP then
+            return nil
+        end
+
+        route[#route + 1] = point
+    end
+
+    return route
+end
+
 local function ReverseRoute(route)
     local result = {}
     for i = #route, 1, -1 do
@@ -788,6 +832,21 @@ function BOOK_DOTA:BuildFallbackSpawns()
     if not routes.mid then
         print("[BookDota] Autogen: middle lane is mandatory; generation aborted")
         return {}
+    end
+
+    -- Guarantee three lane corridors whenever the terrain allows it.
+    if not routes.top then
+        routes.top = BuildParallelRoute(navAreas, routes.mid, laneOffset)
+        if routes.top then
+            print("[BookDota] Autogen: top lane derived from mid route")
+        end
+    end
+
+    if not routes.bot then
+        routes.bot = BuildParallelRoute(navAreas, routes.mid, -laneOffset)
+        if routes.bot then
+            print("[BookDota] Autogen: bottom lane derived from mid route")
+        end
     end
 
     -- =====================================================
