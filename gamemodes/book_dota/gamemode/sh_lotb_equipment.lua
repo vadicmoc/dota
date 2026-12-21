@@ -32,6 +32,11 @@ EQUIPMENT.CraftRecipes = {
         ingredients = { { class = "ghost_scepter", count = 1 } },
         gold = 250,
     },
+    ["nullifier"] = {
+        result = "nullifier",
+        ingredients = {},
+        gold = 400,
+    },
     ["gleipnir"] = {
         result = "gleipnir",
         ingredients = {
@@ -818,6 +823,22 @@ regen_flat = 3,
         rarity = "legendary",
         crafted = true,
     },
+    ["nullifier"] = {
+        name = "Nullifier",
+        slot = "offhand",
+        desc = "+20 armor, +10 damage. Active: launches a medium-speed homing projectile. On impact, applies a strong 4s debuff that slows movement by 20%, dispels Eul/Wind Waker and Ghost Form, and prevents positive effects from Eul, Wind Waker, Force Staff, Hurricane Pike, Ghost Scepter and self-cast Ethereal Blade. Blocked casts still consume mana and cooldown. Blocked by Black King Bar. 10s cooldown.",
+        buffs = { armor = 20, damage = 10 },
+        active = {
+            nullifier = true,
+            cooldown = 10,
+            range = 900,
+            duration = 4,
+            mana_cost = 0,
+            sound = "dota/Items_nullifier_cast.ogg",
+            hit_sound = "dota/Items_nullifier_target.ogg",
+        },
+        rarity = "legendary",
+    },
 
     ["imp_claw"] = {
         name = "Imp Claw",
@@ -1495,6 +1516,7 @@ EQUIPMENT.ShopPrices = {
     ["hand_of_midas"] = 250,
     ["ghost_scepter"] = 200,
     ["ethereal_blade"] = 450,
+    ["nullifier"] = 400,
     ["blink_dagger"]   = 250,
     ["euls_scepter_of_divinity"] = 250,
     ["wind_waker"] = 450,
