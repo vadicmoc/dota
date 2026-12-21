@@ -1268,11 +1268,8 @@ end)
 
 net.Receive("Equip_SyncGold", function()
     EquipmentData.gold = net.ReadUInt(16)
-    if IsValid(EquipmentFrame) then
-        EquipmentFrame:Remove()
-        EquipmentFrame = nil
-        OpenEquipment()
-    end
+    -- Gold is drawn from EquipmentData inside the existing panel Paint;
+    -- don't destroy and rebuild the entire Q inventory every half-second.
 end)
 
 
