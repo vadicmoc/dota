@@ -740,6 +740,45 @@ local function TryRegisterULX()
     end, "Opens the game configuration and map autogeneration editor.")
     gameEditorCommand:defaultAccess(ULib.ACCESS_ADMIN)
 
+
+    -- Toggle WTF mode for one player: infinite mana and no active-item cooldowns.
+    AddCommand("wtf", function(calling_ply, target, state)
+        if not IsValid(target) or not target:IsPlayer() then
+            Tell(calling_ply, "Invalid target player.")
+            return
+        end
+
+        state = string.lower(string.Trim(tostring(state or "")))
+        local enabled = state == "on"
+        if not enabled and state ~= "off" then
+            Tell(calling_ply, "Use: ulx dota_wtf <player> <on/off>.")
+            return
+        end
+
+        target._BookDotaWTF = enabled
+        target:SetNWBool("BookDota_WTF", enabled)
+
+        if enabled then
+            local maxMana = target:GetNWInt("BookDota_MaxMana", 0)
+            target:SetAmmo(math.max(maxMana, target:GetAmmoCount("book_mana")), "book_mana")
+        end
+
+        local status = enabled and "enabled" or "disabled"
+        Tell(calling_ply, "WTF mode " .. status .. " for " .. target:Nick() .. ".")
+        if target ~= calling_ply then
+            Tell(target, "WTF mode has been " .. status .. " by an administrator.")
+        end
+    end, "Toggles infinite mana and removes active-item cooldowns for a player.", {
+        { type = ULib.cmds.PlayerArg, hint = "player" },
+        {
+            type = ULib.cmds.StringArg,
+            hint = "on/off",
+            completes = { "on", "off" },
+            error = "Use on or off.",
+            ULib.cmds.restrictToCompletes,
+        },
+    })
+
     -- Toggle the global Dark Moon environment.
     local darkMoonCommand = ulx.command(CATEGORY, "ulx darkmoon", function(calling_ply)
         local enabled = not GetGlobalBool("BookDota_DarkMoon", false)
