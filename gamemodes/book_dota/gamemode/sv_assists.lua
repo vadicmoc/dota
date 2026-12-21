@@ -115,7 +115,7 @@ function BOOK_DOTA:AwardAssists(victim, killer, killerGold)
         if not data then continue end
 
         data.assists = (data.assists or 0) + 1
-        data.gold    = (data.gold or 0) + totalPerAssist
+        BOOK_DOTA:AddPlayerGold(ply, totalPerAssist)
 
         if BOOK_DOTA and BOOK_DOTA.NotifyGoldGain then
             BOOK_DOTA:NotifyGoldGain(ply, totalPerAssist)
