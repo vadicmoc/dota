@@ -85,12 +85,9 @@ AddCSLuaFile("sv_spawn_presets.lua")
 --AddCSLuaFile("sv_autogen_spawns.lua")
 
 -- Legacy active-equipment binds also use these net message names.
-util.AddNetworkString("Equip_RequestSetActive")
 util.AddNetworkString("Equip_ActivateActive")
 util.AddNetworkString("Equip_CycleActive")
 util.AddNetworkString("Equip_SyncFull")
-util.AddNetworkString("Equip_SellEquipment")
-util.AddNetworkString("Equip_RequestEquip")
 
 include("sh_config.lua")
 include("sv_game_editor.lua")
