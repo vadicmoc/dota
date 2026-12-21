@@ -87,7 +87,7 @@ end)
 -- =========================================================
 -- LOTB ACTIVE ITEMS: Blink Dagger / Eul's Scepter
 -- =========================================================
-util.AddNetworkString("Equip_RequestSetActive")
+util.AddNetworkString("BookDota_ActivateSpecialEquipment")
 
 local BLINK_RANGE = 1200
 local BLINK_COOLDOWN = 12
@@ -247,42 +247,11 @@ local function EndEulsCyclone(target, state)
     end
 end
 
-net.Receive("Equip_RequestSetActive", function(_, ply)
-    if not IsValid(ply) then return end
-    local slot = net.ReadString()
-    if slot == "" then
-        ply.EquipActiveSlot = nil
-        SyncActiveEquipment(ply)
-        return
-    end
-    local class = ply.Equipped and ply.Equipped[slot]
-    local def = class and EQUIPMENT.Definitions[class]
-    if not def or not def.active then return end
-    ply.EquipActiveSlot = slot
-    SyncActiveEquipment(ply)
-end)
 
-net.Receive("Equip_CycleActive", function(_, ply)
-    if not IsValid(ply) then return end
-    local direction = net.ReadInt(8)
-    local active = EQUIPMENT.GetActiveItems and EQUIPMENT.GetActiveItems(ply.Equipped or {}) or {}
-    if #active == 0 then return end
-    table.sort(active, function(a, b) return tostring(a.slot) < tostring(b.slot) end)
-    local current = 0
-    for i, item in ipairs(active) do
-        if item.slot == ply.EquipActiveSlot then current = i break end
-    end
-    local nextIndex = current
-    if direction >= 0 then
-        nextIndex = current % #active + 1
-    else
-        nextIndex = ((current - 2) % #active) + 1
-    end
-    ply.EquipActiveSlot = active[nextIndex].slot
-    SyncActiveEquipment(ply)
-end)
 
-net.Receive("Equip_ActivateActive", function(_, ply)
+
+
+net.Receive("BookDota_ActivateSpecialEquipment", function(_, ply)
     if not IsValid(ply) or not ply:Alive() or IsPlayerControlLocked(ply) then return end
     local aim = net.ReadVector()
     local slot, class, def = GetActiveEquipment(ply)
@@ -374,33 +343,6 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         ply:EmitSound("dota/items_rod_of_atos.ogg", 75, 100)
         SyncActiveEquipment(ply)
         return
-    end
-end)
-
-local nextEulsManaRegen = {}
-
-hook.Add("Think", "BookDota_EulsManaRegen", function()
-    local now = CurTime()
-    for _, ply in ipairs(player.GetAll()) do
-        if not IsValid(ply) or not ply:Alive() then continue end
-        local hasEuls = false
-        for _, class in pairs(ply.Equipped or {}) do
-            if class == "euls_scepter_of_divinity" then
-                hasEuls = true
-                break
-            end
-        end
-        if hasEuls then
-            local nextRegen = nextEulsManaRegen[ply]
-            if not nextRegen then
-                nextEulsManaRegen[ply] = now + 10
-            elseif now >= nextRegen then
-                nextEulsManaRegen[ply] = now + 10
-                ply:GiveAmmo(1, "book_mana", true)
-            end
-        else
-            nextEulsManaRegen[ply] = nil
-        end
     end
 end)
 
