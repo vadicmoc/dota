@@ -1121,10 +1121,10 @@ regen_flat = 3,
     ["morbid_mask"] = {
         name = "Morbid Mask",
         slot = "helmet",
-        desc = "Lifesteal: 10% of all damage above 10 is returned as HP.",
+        desc = "Lifesteal: 8% of all physical damage above 10 is returned as HP.",
         buffs = {},
         lifesteal = {
-            percent    = 0.10,
+            percent    = 0.08,
             minDamage  = 10,
         },
         rarity = "rare",
@@ -1132,10 +1132,10 @@ regen_flat = 3,
     ["satanic"] = {
         name = "Satanic",
         slot = "helmet",
-        desc = "+20 HP. Lifesteal: 25% of all damage above 10 is returned as HP. Active: ×4 lifesteal for 3s. 30s cooldown.",
-        buffs = { health = 20 },
+        desc = "+25 HP. Lifesteal: 24% of all physical damage above 10 is returned as HP. Active: ×4 lifesteal for 3s. 30s cooldown.",
+        buffs = { health = 25 },
         lifesteal = {
-            percent    = 0.25,
+            percent    = 0.24,
             minDamage  = 10,
         },
         active = {
@@ -1400,10 +1400,10 @@ regen_flat = 3,
 	    ["voodoo_mask"] = {
         name = "Voodoo Mask",
         slot = "helmet",
-        desc = "+5 HP. Spell Lifesteal: 10% of all non-Artifact damage above 10 is returned as HP.",
+        desc = "+5 HP. Spell Lifesteal: 8% of all magic damage above 10 is returned as HP.",
         buffs = { health = 5 },
         spell_lifesteal = {
-            percent    = 0.10,
+            percent    = 0.08,
             minDamage  = 10,
         },
         rarity = "rare",
@@ -1411,10 +1411,10 @@ regen_flat = 3,
         ["bloodstone"] = {
         name = "Bloodstone",
         slot = "amulet",
-        desc = "+30 HP. Spell Lifesteal: 25% of all non-Artifact damage above 10 is returned as HP. Active: x4 spell lifesteal for 4s. 30s cooldown.",
+        desc = "+30 HP. Spell Lifesteal: 24% of all magic damage above 10 is returned as HP. Active: x4 spell lifesteal for 4s. 30s cooldown.",
         buffs = { health = 30 },
         spell_lifesteal = {
-            percent    = 0.25,
+            percent    = 0.24,
             minDamage  = 10,
         },
         active = {
