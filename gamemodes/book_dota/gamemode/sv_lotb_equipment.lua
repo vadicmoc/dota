@@ -677,6 +677,7 @@ local function ApplyBuffs(ply)
     -- =========================================================
     ply._SpeedExpected = { walk = 0, run = 0 }
     ply._SpeedExternal = { walk = 0, run = 0 }
+    ply._BookExternalSpeedSources = {}
 
     -- Кешируем базовые значения для возможных внешних проверок
     local roleSpeed = 1.0
@@ -3177,6 +3178,7 @@ hook.Add("PlayerSpawn", "Equip_SpawnApply", function(ply)
     EnsureData(ply)
     ply.EquipManaBonusApplied = 0
     ply._SpeedExternal = { walk = 0, run = 0 }
+    ply._BookExternalSpeedSources = {}
     ply._SpeedExpected = { walk = 0, run = 0 }
     ply._NightSpeedBonus = 0
     timer.Simple(0.3, function()
@@ -3259,6 +3261,7 @@ ply:SetNWBool("BookDota_SabatonsActive", false)
     ply._ArmletLastHp        = nil
     ply._SpeedExpected = { walk = 0, run = 0 }
     ply._SpeedExternal = { walk = 0, run = 0 }
+    ply._BookExternalSpeedSources = {}
     ply._NightSpeedBonus = 0
     for slot, classname in pairs(ply.Equipped) do
         ply.EquipSnapshot[slot] = classname
