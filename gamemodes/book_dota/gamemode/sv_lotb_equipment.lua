@@ -82,3 +82,379 @@ hook.Add("EntityTakeDamage", "BookDota_NotifyHit", function(target, dmg)
         end
     end)
 end)
+
+
+-- =========================================================
+-- LOTB ACTIVE ITEMS: Blink Dagger / Eul's Scepter
+-- =========================================================
+util.AddNetworkString("Equip_RequestSetActive")
+
+local BLINK_RANGE = 1200
+local BLINK_COOLDOWN = 12
+local BLINK_DAMAGE_LOCK = 3
+local EULS_COOLDOWN = 20
+local EULS_DURATION = 2.5
+local EULS_MANA_COST = 6
+local EULS_DAMAGE = 15
+
+local EULS_CYCLONED = EULS_CYCLONED or {}
+local function GetActiveEquipment(ply)
+    if not IsValid(ply) then return nil end
+    local slot = ply.EquipActiveSlot
+    if not slot or slot == "" then return nil end
+    local equipped = ply.Equipped or {}
+    local class = equipped[slot]
+    local def = class and EQUIPMENT and EQUIPMENT.Definitions and EQUIPMENT.Definitions[class]
+    if not def or not def.active then return nil end
+    return slot, class, def
+end
+
+local function GetItemCooldowns(ply)
+    ply._LOTBItemCooldowns = ply._LOTBItemCooldowns or {}
+    return ply._LOTBItemCooldowns
+end
+
+local function SetItemCooldown(ply, class, duration, extendOnly)
+    if not IsValid(ply) then return end
+    local cooldowns = GetItemCooldowns(ply)
+    local endTime = CurTime() + duration
+    if extendOnly then
+        endTime = math.max(cooldowns[class] or 0, endTime)
+    end
+    cooldowns[class] = endTime
+    local _, activeClass = GetActiveEquipment(ply)
+    if activeClass == class then
+        ply.EquipActiveCdEnd = endTime
+        ply:SetNWFloat("BookDota_ActiveItemCooldown", endTime)
+    end
+end
+
+local function SyncActiveEquipment(ply)
+    if not IsValid(ply) then return end
+    local _, class = GetActiveEquipment(ply)
+    local cooldowns = GetItemCooldowns(ply)
+    ply.EquipActiveCdEnd = class and (cooldowns[class] or 0) or 0
+    ply:SetNWFloat("BookDota_ActiveItemCooldown", ply.EquipActiveCdEnd)
+    net.Start("Equip_SyncFull")
+        net.WriteTable({
+            inventory = ply.EquipInventory or {},
+            equipped = ply.Equipped or {},
+            buffs = ply.EquipBuffs or {},
+            activeSlot = ply.EquipActiveSlot or "",
+            activeCdEnd = ply.EquipActiveCdEnd,
+            gold = BOOK_DOTA and BOOK_DOTA.GetPlayerGold and BOOK_DOTA:GetPlayerGold(ply) or 0,
+        })
+    net.Send(ply)
+end
+
+local function IsPlayerControlLocked(ply)
+    if not IsValid(ply) or not ply:IsPlayer() then return true end
+    return (ply.IsFrozen and ply:IsFrozen())
+        or ply:InVehicle()
+        or ply:GetMoveType() == MOVETYPE_NONE
+        or ply:GetNWBool("BookDota_ControlDisabled", false)
+        or ply:GetNWBool("BookDota_Stunned", false)
+        or ply:GetNWBool("BookDota_Frozen", false)
+        or ply:GetNWBool("BookDota_EulCycloned", false)
+        or ply:GetNWBool("BookDota_Cycloned", false)
+end
+
+local function GetBlinkDestination(ply, aim)
+    if not isvector(aim) or aim:LengthSqr() < 0.5 then return nil end
+    aim = aim:GetNormalized()
+    local eye = ply:EyePos()
+    local tr = util.TraceLine({
+        start = eye,
+        endpos = eye + aim * BLINK_RANGE,
+        filter = ply,
+        mask = MASK_PLAYERSOLID
+    })
+    local point = tr.Hit and tr.HitPos or (eye + aim * BLINK_RANGE)
+    if tr.HitSky then return nil end
+
+    local ground = util.TraceHull({
+        start = point + Vector(0, 0, 96),
+        endpos = point - Vector(0, 0, 512),
+        mins = Vector(-16, -16, 0),
+        maxs = Vector(16, 16, 72),
+        filter = ply,
+        mask = MASK_PLAYERSOLID
+    })
+    if not ground.Hit or ground.HitSky then return nil end
+    local destination = ground.HitPos + Vector(0, 0, 2)
+    if ply:GetPos():DistToSqr(destination) > BLINK_RANGE * BLINK_RANGE then return nil end
+
+    local clear = util.TraceHull({
+        start = destination,
+        endpos = destination,
+        mins = Vector(-16, -16, 0),
+        maxs = Vector(16, 16, 72),
+        filter = ply,
+        mask = MASK_PLAYERSOLID
+    })
+    if clear.StartSolid or clear.Hit then return nil end
+    return destination
+end
+
+local function CancelBlinkSelection(ply)
+    if not IsValid(ply) then return end
+    ply._LOTB_BlinkTarget = nil
+    ply:SetNWBool("BookDota_BlinkSelecting", false)
+    ply:SetNWVector("BookDota_BlinkTarget", vector_origin)
+end
+
+local function StartEulsCyclone(caster, target)
+    if not IsValid(target) or not target:IsPlayer() or not target:Alive() then return false end
+    if IsPlayerControlLocked(target) then return false end
+    local state = {
+        target = target,
+        caster = caster,
+        start = CurTime(),
+        finish = CurTime() + EULS_DURATION,
+        pos = target:GetPos(),
+        angles = target:EyeAngles(),
+        nextUpdate = 0,
+    }
+    EULS_CYCLONED[target] = state
+    target:Freeze(true)
+    target:SetNWBool("BookDota_EulCycloned", true)
+    target:SetNWBool("BookDota_ControlDisabled", true)
+    target:SetNWFloat("BookDota_EulCycloneEnd", state.finish)
+    return true
+end
+
+local function EndEulsCyclone(target, state)
+    if not IsValid(target) then return end
+    state = state or EULS_CYCLONED[target]
+    EULS_CYCLONED[target] = nil
+    target:SetNWBool("BookDota_EulCycloned", false)
+    target:SetNWBool("BookDota_ControlDisabled", false)
+    target:SetNWFloat("BookDota_EulCycloneEnd", 0)
+    target:Freeze(false)
+    if target:GetMoveType() == MOVETYPE_NONE then target:SetMoveType(MOVETYPE_WALK) end
+    if state and state.pos then
+        target:SetPos(state.pos)
+        target:SetEyeAngles(Angle(0, state.angles.y, 0))
+    end
+    if state and IsValid(state.caster) and state.caster ~= target and target:Alive() then
+        local dmg = DamageInfo()
+        dmg:SetDamage(EULS_DAMAGE)
+        dmg:SetDamageType(DMG_GENERIC)
+        dmg:SetAttacker(state.caster)
+        dmg:SetInflictor(state.caster)
+        target:TakeDamageInfo(dmg)
+    end
+end
+
+net.Receive("Equip_RequestSetActive", function(_, ply)
+    if not IsValid(ply) then return end
+    local slot = net.ReadString()
+    if slot == "" then
+        ply.EquipActiveSlot = nil
+        SyncActiveEquipment(ply)
+        return
+    end
+    local class = ply.Equipped and ply.Equipped[slot]
+    local def = class and EQUIPMENT.Definitions[class]
+    if not def or not def.active then return end
+    ply.EquipActiveSlot = slot
+    SyncActiveEquipment(ply)
+end)
+
+net.Receive("Equip_CycleActive", function(_, ply)
+    if not IsValid(ply) then return end
+    local direction = net.ReadInt(8)
+    local active = EQUIPMENT.GetActiveItems and EQUIPMENT.GetActiveItems(ply.Equipped or {}) or {}
+    if #active == 0 then return end
+    table.sort(active, function(a, b) return tostring(a.slot) < tostring(b.slot) end)
+    local current = 0
+    for i, item in ipairs(active) do
+        if item.slot == ply.EquipActiveSlot then current = i break end
+    end
+    local nextIndex = current
+    if direction >= 0 then
+        nextIndex = current % #active + 1
+    else
+        nextIndex = ((current - 2) % #active) + 1
+    end
+    ply.EquipActiveSlot = active[nextIndex].slot
+    SyncActiveEquipment(ply)
+end)
+
+net.Receive("Equip_ActivateActive", function(_, ply)
+    if not IsValid(ply) or not ply:Alive() or IsPlayerControlLocked(ply) then return end
+    local aim = net.ReadVector()
+    local slot, class, def = GetActiveEquipment(ply)
+    if not class then return end
+
+    local now = CurTime()
+    local cooldowns = GetItemCooldowns(ply)
+    local cdEnd = cooldowns[class] or 0
+    if cdEnd > now then
+        ply:ChatPrint(string.format("Item on cooldown: %.1fs", cdEnd - now))
+        return
+    end
+
+    if class == "blink_dagger" then
+        if not ply:GetNWBool("BookDota_BlinkSelecting", false) then
+            local destination = GetBlinkDestination(ply, aim)
+            if not destination then
+                ply:ChatPrint("Blink Dagger: no valid position in range.")
+                return
+            end
+            ply._LOTB_BlinkTarget = destination
+            ply:SetNWVector("BookDota_BlinkTarget", destination)
+            ply:SetNWBool("BookDota_BlinkSelecting", true)
+            ply:ChatPrint("Blink Dagger: press the active item key again to blink.")
+            return
+        end
+
+        local destination = ply._LOTB_BlinkTarget
+        if not isvector(destination) or ply:GetPos():DistToSqr(destination) > BLINK_RANGE * BLINK_RANGE then
+            CancelBlinkSelection(ply)
+            return
+        end
+        local clear = util.TraceHull({
+            start = destination,
+            endpos = destination,
+            mins = Vector(-16, -16, 0),
+            maxs = Vector(16, 16, 72),
+            filter = ply,
+            mask = MASK_PLAYERSOLID
+        })
+        if clear.StartSolid or clear.Hit then
+            CancelBlinkSelection(ply)
+            ply:ChatPrint("Blink Dagger: destination is blocked.")
+            return
+        end
+
+        CancelBlinkSelection(ply)
+        ply:SetPos(destination)
+        ply:SetEyeAngles(Angle(0, ply:EyeAngles().y, 0))
+        ply:SetNWFloat("BookDota_BlinkInvulnerableUntil", now + 0.2)
+        SetItemCooldown(ply, class, BLINK_COOLDOWN, false)
+        ply:EmitSound("dota/items_blink.ogg", 75, 100)
+        SyncActiveEquipment(ply)
+        return
+    end
+
+    if class == "euls_scepter_of_divinity" then
+        if ply:GetAmmoCount("book_mana") < EULS_MANA_COST then
+            ply:ChatPrint("Not enough mana.")
+            return
+        end
+
+        local target
+        local tr = util.TraceLine({
+            start = ply:EyePos(),
+            endpos = ply:EyePos() + (isvector(aim) and aim:GetNormalized() or ply:GetAimVector()) * 1200,
+            filter = ply,
+            mask = MASK_SHOT
+        })
+        if IsValid(tr.Entity) and tr.Entity:IsPlayer()
+            and tr.Entity ~= ply and tr.Entity:Team() ~= ply:Team()
+            and tr.Entity:Alive() and not tr.Entity:GetNWBool("InLobby", false) then
+            target = tr.Entity
+        else
+            target = ply
+        end
+        if IsPlayerControlLocked(target) then
+            ply:ChatPrint("That target cannot be cycloned right now.")
+            return
+        end
+
+        ply:RemoveAmmo(EULS_MANA_COST, "book_mana")
+        SetItemCooldown(ply, class, EULS_COOLDOWN, false)
+        if not StartEulsCyclone(ply, target) then
+            ply:GiveAmmo(EULS_MANA_COST, "book_mana", true)
+            cooldowns[class] = nil
+            return
+        end
+        ply:EmitSound("dota/items_euls_cyclone.ogg", 75, 100)
+        SyncActiveEquipment(ply)
+        return
+    end
+end)
+
+hook.Add("Think", "BookDota_LOTBActiveItems", function()
+    local now = CurTime()
+    for target, state in pairs(EULS_CYCLONED) do
+        if not IsValid(target) or not target:Alive() then
+            EULS_CYCLONED[target] = nil
+            continue
+        end
+        if now >= state.finish then
+            EndEulsCyclone(target, state)
+            continue
+        end
+        if now >= (state.nextUpdate or 0) then
+            state.nextUpdate = now + 0.025
+            local elapsed = now - state.start
+            local height = 18 + math.sin(elapsed * 8) * 12
+            target:SetPos(state.pos + Vector(0, 0, height))
+            local yaw = (state.angles.y + elapsed * 540) % 360
+            target:SetEyeAngles(Angle(0, yaw, 0))
+        end
+    end
+end)
+
+hook.Add("StartCommand", "BookDota_EulsBlockCommands", function(ply, cmd)
+    if not IsValid(ply) or not EULS_CYCLONED[ply] then return end
+    cmd:ClearButtons()
+    cmd:SetForwardMove(0)
+    cmd:SetSideMove(0)
+    cmd:SetUpMove(0)
+end)
+
+hook.Add("PlayerSwitchWeapon", "BookDota_EulsBlockWeaponSwitch", function(ply)
+    if EULS_CYCLONED[ply] then return true end
+end)
+
+hook.Add("EntityTakeDamage", "BookDota_LOTBItemProtection", function(target, dmg)
+    if not IsValid(target) or not target:IsPlayer() then return end
+    local now = CurTime()
+
+    if EULS_CYCLONED[target] or target:GetNWBool("BookDota_EulCycloned", false)
+        or (target:GetNWFloat("BookDota_BlinkInvulnerableUntil", 0) > now) then
+        dmg:SetDamage(0)
+        dmg:SetDamageForce(vector_origin)
+        return true
+    end
+
+    local attacker = dmg:GetAttacker()
+    if target:GetNWBool("BookDota_BlinkSelecting", false)
+        and IsValid(attacker) and attacker:IsPlayer()
+        and dmg:GetDamage() > 2 then
+        CancelBlinkSelection(target)
+    end
+
+    local equipped = target.Equipped or {}
+    for _, equippedClass in pairs(equipped) do
+        if equippedClass == "blink_dagger" and IsValid(attacker)
+            and attacker:IsPlayer() and attacker ~= target
+            and dmg:GetDamage() > 2 then
+            local cooldowns = GetItemCooldowns(target)
+            local currentEnd = cooldowns.blink_dagger or 0
+            if currentEnd < now + BLINK_DAMAGE_LOCK then
+                SetItemCooldown(target, "blink_dagger", BLINK_DAMAGE_LOCK, true)
+            end
+            break
+        end
+    end
+end)
+
+hook.Add("PlayerDeath", "BookDota_EulsDeathCleanup", function(ply)
+    if EULS_CYCLONED[ply] then
+        local state = EULS_CYCLONED[ply]
+        EULS_CYCLONED[ply] = nil
+        ply:SetNWBool("BookDota_EulCycloned", false)
+        ply:SetNWBool("BookDota_ControlDisabled", false)
+        ply:Freeze(false)
+    end
+    CancelBlinkSelection(ply)
+end)
+
+hook.Add("PlayerDisconnected", "BookDota_EulsDisconnectCleanup", function(ply)
+    EULS_CYCLONED[ply] = nil
+    CancelBlinkSelection(ply)
+end)
