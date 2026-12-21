@@ -1549,3 +1549,69 @@ do
     end)
 end
 
+
+
+-- =========================================================
+-- DAGON: short, crooked yellow-orange-red magical beam.
+-- The server broadcasts only the two endpoints; each client
+-- renders the beam locally for a brief instant.
+-- =========================================================
+do
+    local dagonBeams = {}
+    local dagonBeamMaterial = Material("cable/redlaser")
+
+    net.Receive("BookDota_DagonBeam", function()
+        dagonBeams[#dagonBeams + 1] = {
+            startPos = net.ReadVector(),
+            endPos = net.ReadVector(),
+            dieTime = CurTime() + 0.18,
+        }
+    end)
+
+    hook.Add("PostDrawTranslucentRenderables", "BookDota_DagonBeamVisual", function()
+        local now = CurTime()
+        render.SetMaterial(dagonBeamMaterial)
+
+        for i = #dagonBeams, 1, -1 do
+            local beam = dagonBeams[i]
+            if now >= beam.dieTime then
+                table.remove(dagonBeams, i)
+                continue
+            end
+
+            local delta = beam.endPos - beam.startPos
+            local length = delta:Length()
+            if length <= 1 then
+                table.remove(dagonBeams, i)
+                continue
+            end
+
+            local direction = delta / length
+            local reference = math.abs(direction.z) > 0.92
+                and Vector(0, 1, 0) or Vector(0, 0, 1)
+            local side = direction:Cross(reference):GetNormalized()
+            local up = direction:Cross(side):GetNormalized()
+            local segments = 18
+            local fade = math.Clamp((beam.dieTime - now) / 0.18, 0, 1)
+
+            local function BeamPoint(t)
+                local wave = math.sin(t * math.pi * 5) * 9
+                    + math.sin(t * math.pi * 11 + 0.7) * 3
+                local offset = side * wave
+                    + up * (math.sin(t * math.pi * 7 + 0.4) * 5)
+                return beam.startPos + delta * t + offset
+            end
+
+            for segment = 0, segments - 1 do
+                local t1 = segment / segments
+                local t2 = (segment + 1) / segments
+                local p1 = BeamPoint(t1)
+                local p2 = BeamPoint(t2)
+
+                render.DrawBeam(p1, p2, 14, 0, 1, Color(220, 35, 10, 170 * fade))
+                render.DrawBeam(p1, p2, 8, 0, 1, Color(255, 115, 15, 235 * fade))
+                render.DrawBeam(p1, p2, 3, 0, 1, Color(255, 235, 95, 255 * fade))
+            end
+        end
+    end)
+end
