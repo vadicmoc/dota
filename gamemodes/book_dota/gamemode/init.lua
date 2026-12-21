@@ -283,6 +283,9 @@ if SERVER then
     resource.AddFile("sound/dota/Items_blade_fury.ogg")
     resource.AddFile("sound/dota/Items_arcane_ring.ogg")
     resource.AddFile("sound/dota/Items_abyssal_blade.ogg")
+    -- Lowercase paths used by the Nullifier projectile sounds.
+    resource.AddFile("sound/dota/items_rod_of_atos.ogg")
+    resource.AddFile("sound/dota/items_item_ghost_etherealblade.ogg")
 
     -- Звуки получения урона/таргета
     resource.AddFile("sound/dota/Items_mek_target01.ogg")
