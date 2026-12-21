@@ -1156,6 +1156,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
             if not IsValid(p) or not p:Alive() then continue end
             if p == ply then continue end
             if p:Team() == myTeam then continue end
+            if IsBlackKingBarActive(p) then continue end
             local dist = p:GetPos():DistToSqr(center)
             if dist <= range2 and (not bestDist or dist < bestDist) then
                 bestDist = dist
