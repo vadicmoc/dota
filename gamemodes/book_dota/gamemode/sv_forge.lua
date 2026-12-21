@@ -43,11 +43,29 @@ function EQUIPMENT.BuildForgeData(ply)
         end
     end
 
-    table.sort(recipes, function(a, b) return a.name < b.name end)
+    local gold = BOOK_DOTA:GetPlayerGold(ply)
+
+    -- Сначала показываем рецепты, которые игрок может собрать прямо сейчас.
+    for _, recipeData in ipairs(recipes) do
+        local canCraft = gold >= (recipeData.gold or 0)
+        for _, ing in ipairs(recipeData.ingredients or {}) do
+            if (ing.have or 0) < (ing.need or 1) then
+                canCraft = false
+                break
+            end
+        end
+        recipeData.canCraft = canCraft
+    end
+
+    table.sort(recipes, function(a, b)
+        if a.canCraft ~= b.canCraft then
+            return a.canCraft
+        end
+        return string.lower(a.name or "") < string.lower(b.name or "")
+    end)
 
     local data = BOOK_DOTA.State and BOOK_DOTA.State.players
         and BOOK_DOTA.State.players[ply:SteamID64()]
-    local gold = BOOK_DOTA:GetPlayerGold(ply)
 
     return { gold = gold, recipes = recipes }
 end
