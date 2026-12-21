@@ -117,7 +117,7 @@ local function BuildMenu()
             end
             local voters = liveEntry.voters or {}
             local wanted = {}
-            local maxAvatars = math.max(1, math.floor((cardW-110)/28))
+            local maxAvatars = math.max(1, math.floor((cardW-160)/28))
             for idx = 1, math.min(#voters,maxAvatars) do
                 local sid = tostring(voters[idx])
                 wanted[sid] = true
@@ -128,7 +128,7 @@ local function BuildMenu()
                     self._avatarPanels[sid] = avatar
                 end
                 local avatar = self._avatarPanels[sid]
-                avatar:SetPos(cardW-42-(idx-1)*28,cardH-34)
+                avatar:SetPos(cardW-96-(idx-1)*28,cardH-34)
             end
             for sid, avatar in pairs(self._avatarPanels) do
                 if not wanted[sid] then
