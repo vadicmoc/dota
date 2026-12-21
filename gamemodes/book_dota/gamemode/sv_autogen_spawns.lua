@@ -183,6 +183,12 @@ local function IsPositionClear(pos)
         endpos = pos + Vector(0, 0, 1),
         mins = Vector(-16, -16, 0),
         maxs = Vector(16, 16, 72),
+        -- The Ancient is a friendly passage point for lane creeps.
+        -- Ignore its entity collision while validating generated route
+        -- points and spawn positions around the team's base.
+        filter = function(ent)
+            return IsValid(ent) and ent:GetClass() == "thaum_fountain"
+        end,
         mask = MASK_PLAYERSOLID,
     })
 
