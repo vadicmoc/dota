@@ -274,14 +274,14 @@ local function DrawBarFill(x, y, w, h, frac, baseCol, topCol, bottomCol, edgeCol
     end
 end
 
-local function DrawBarCorners(theme, x, y, w, h)
+local function DrawBarCorners(theme, x, y, w, h, sideColor)
     surface.SetDrawColor(theme.cornerTop)
     surface.DrawRect(x, y, w, 1)
 
     surface.SetDrawColor(theme.cornerBot)
     surface.DrawRect(x, y + h - 1, w, 1)
 
-    surface.SetDrawColor(theme.cornerSide)
+    surface.SetDrawColor(sideColor or theme.cornerSide)
     surface.DrawRect(x - 5, y + 4, 3, h - 8)
     surface.DrawRect(x + w + 2, y + 4, 3, h - 8)
 end
@@ -433,7 +433,7 @@ hook.Add("HUDPaint", "BookDota_CustomHUD", function()
     end
 
     DrawBarFill(healthX, healthY, BAR_W, BAR_H, hpFrac, hpBase, hpTop, hpBot, Color(5, 35, 8, 90), 1)
-    DrawBarCorners(THEME, healthX, healthY, BAR_W, BAR_H)
+    DrawBarCorners(THEME, healthX, healthY, BAR_W, BAR_H, Color(12, 48, 15, 255))
     DrawBarLabel(hpLabelCol, "HEALTH", healthX, healthY)
     DrawBarValue(THEME, healthX, healthY, BAR_W, BAR_H, math.ceil(hp) .. " / " .. maxHp)
 
@@ -448,7 +448,7 @@ hook.Add("HUDPaint", "BookDota_CustomHUD", function()
             Color(8, 18, 38, 100),
             2
         )
-        DrawBarCorners(THEME, armorX, armorY, BAR_W, BAR_H)
+        DrawBarCorners(THEME, armorX, armorY, BAR_W, BAR_H, Color(18, 30, 52, 255))
         DrawBarLabel(Color(110, 160, 220, 255), "ARMOR", armorX, armorY)
         DrawBarValue(THEME, armorX, armorY, BAR_W, BAR_H, math.ceil(armor) .. " / " .. maxArmor)
     end
