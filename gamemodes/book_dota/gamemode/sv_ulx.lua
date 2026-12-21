@@ -320,6 +320,20 @@ local function TryRegisterULX()
         BOOK_DOTA:ChangeToRandomMap()
     end, "Changes to a random map from the gamemode map pool.")
 
+    -- Принудительно открыть или перезапустить голосование за карту.
+    local voteMapCommand = AddCommand("votemap", function(calling_ply)
+        if not BOOK_DOTA or not BOOK_DOTA.StartMapVote then
+            Tell(calling_ply, "Map vote system is not ready.")
+            return
+        end
+
+        local ok, err = BOOK_DOTA.StartMapVote(true)
+        if not ok then
+            Tell(calling_ply, err == "no_maps" and "No allowed maps are installed." or "Could not start map voting.")
+        end
+    end, "Forces or restarts the player map vote.")
+    voteMapCommand:defaultAccess(ULib.ACCESS_ADMIN)
+
     -- Выдать или снять золото у игрока.
     AddCommand("givegold", function(calling_ply, target, amount)
         local data = GetMatchData(target)
