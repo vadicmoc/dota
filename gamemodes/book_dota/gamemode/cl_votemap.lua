@@ -75,9 +75,11 @@ local function BuildMenu()
     f.OnKeyCodePressed = function(self,key) if key == KEY_ESCAPE then self:SetVisible(false) return true end end
 
     local close = vgui.Create("DButton",f)
-    close:SetSize(28,28); close:SetPos(fw-38,fh- fh + 8); close:SetText("×")
+    close:SetSize(28,28); close:SetPos(fw-38, fh- fh + 8); close:SetText("×")
     close:SetFont("DermaLarge"); close:SetTextColor(C.text)
-    close.Paint = function(self,w,h) draw.RoundedBox(2,self:IsHovered() and C.red or C.panel2,0,0,w,h) end
+    close.Paint = function(self,w,h)
+        draw.RoundedBox(2,0,0,w,h,self:IsHovered() and C.red or C.panel2)
+    end
     close.DoClick = function() menuDismissed = true f:Remove() end
 
     local margin, gap = 22, 12
@@ -86,7 +88,6 @@ local function BuildMenu()
     local gridTop = 72
     local bottomSpace = isAdmin and 62 or 24
     local cardH = math.floor((fh-gridTop-bottomSpace-26)/2)
-    local rows = math.ceil(#maps/cols)
     local scroll = vgui.Create("DScrollPanel",f)
     scroll:SetPos(margin,gridTop); scroll:SetSize(fw-margin*2,fh-gridTop-bottomSpace-12)
     local canvas = scroll:GetCanvas()
@@ -142,7 +143,7 @@ local function BuildMenu()
         local forceVote = vgui.Create("DButton",f)
         forceVote:SetPos(margin,fh-48); forceVote:SetSize(220,30); forceVote:SetText("")
         forceVote.Paint = function(self,w,h)
-            draw.RoundedBox(2,self:IsHovered() and Color(55,85,65) or Color(32,58,43),0,0,w,h)
+            draw.RoundedBox(2,0,0,w,h,self:IsHovered() and Color(55,85,65) or Color(32,58,43))
             surface.SetDrawColor(C.green); surface.DrawOutlinedRect(0,0,w,h,1)
             draw.SimpleText("FORCE PLAYER VOTE","BookDota_MapVote_Info",w/2,h/2,C.text,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
         end
@@ -151,7 +152,7 @@ local function BuildMenu()
         local finish = vgui.Create("DButton",f)
         finish:SetPos(margin+230,fh-48); finish:SetSize(190,30); finish:SetText("")
         finish.Paint = function(self,w,h)
-            draw.RoundedBox(2,self:IsHovered() and Color(105,65,45) or Color(65,45,34),0,0,w,h)
+            draw.RoundedBox(2,0,0,w,h,self:IsHovered() and Color(105,65,45) or Color(65,45,34))
             surface.SetDrawColor(C.accent); surface.DrawOutlinedRect(0,0,w,h,1)
             draw.SimpleText("END VOTE NOW","BookDota_MapVote_Info",w/2,h/2,C.text,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
         end
