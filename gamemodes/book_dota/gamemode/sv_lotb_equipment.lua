@@ -2133,10 +2133,11 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         end
 
         ply:SetNWBool("BookDota_BlinkSelecting", false)
+        ply:SetVelocity(-ply:GetVelocity())
         ply:SetPos(destination)
         ply:SetNWFloat("BookDota_BlinkInvulnerableUntil", now + 0.2)
         ply.EquipActiveCdEnd = now + 12 * (1 - GetEquipmentCooldownReduction(ply))
-        ply:EmitSound("dota/Items_blink_dagger.ogg", 75, 100)
+        ply:EmitSound("dota/Ui_buttonclick.ogg", 75, 100)
         SyncPlayer(ply)
         return
     end
