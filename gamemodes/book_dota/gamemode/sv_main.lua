@@ -2941,6 +2941,18 @@ end)
 -- =========================================================
 -- Трекер урона для ачивки Kill Steal
 -- =========================================================
+-- Постройки получают только физический урон.
+-- DamageCustom: младшие 2 бита = тип LOTB (1 physical, 2 magical, 3 pure).
+-- Нулевой тип считается обычным физическим уроном для совместимости.
+hook.Add("EntityTakeDamage", "BookDota_BuildingsPhysicalOnly", function(target, dmg)
+    if not IsValid(target) or target.IsBuilding ~= true then return end
+
+    local damageType = bit.band(dmg:GetDamageCustom() or 0, 3)
+    if damageType == 2 or damageType == 3 then
+        dmg:SetDamage(0)
+    end
+end)
+
 hook.Add("EntityTakeDamage", "BookDota_KillStealTracker", function(target, dmg)
     if not IsValid(target) or not target:IsPlayer() then return end
     if BOOK_DOTA.State.phase ~= "battle" then return end
