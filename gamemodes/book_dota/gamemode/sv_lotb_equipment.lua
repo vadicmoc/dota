@@ -2208,7 +2208,7 @@ end
 local function ConsumeNullifiedActive(ply, def, now)
     local active = def and def.active or {}
     local manaCost = tonumber(active.mana_cost) or 0
-    if manaCost > 0 then
+    if manaCost > 0 and not ply._BookDotaWTF then
         ply:SetAmmo(math.max(0, ply:GetAmmoCount("book_mana") - manaCost), "book_mana")
     end
     ply.EquipActiveCdEnd = now + (tonumber(active.cooldown) or 10)
