@@ -59,6 +59,10 @@ local function GetCdFor(ply)
         local reduce = EQUIPMENT.GetTeleportCdReduction(ply) or 0
         base = math.max(base - reduce, 5)
     end
+    if EQUIPMENT and EQUIPMENT.GetTeleportCooldownPercentReduction then
+        local percent = EQUIPMENT.GetTeleportCooldownPercentReduction(ply) or 0
+        base = math.max(base * (1 - math.Clamp(percent, 0, 0.75)), 5)
+    end
     return base
 end
 
