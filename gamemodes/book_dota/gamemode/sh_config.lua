@@ -510,7 +510,7 @@ TEAM_COLORS = {
     END_SLOWMO_TIME    = 2.0,      -- длительность замедления (сек)
     END_SLOWMO_SCALE   = 0.2,      -- множитель времени (0.2 = в 5 раз медленнее)
     END_DELAY          = 30.0,     -- пауза после конца матча до смены
-    END_ACTION         = "next_round",  -- "next_round" | "random_map" | "vote"
+    END_ACTION         = "vote",  -- "next_round" | "random_map" | "vote"
 	    -- Пул карт для random_map
     MAP_POOL = {
         "gm_construct",
