@@ -976,28 +976,28 @@ regen_flat = 3,
     },
 	    -- =========================================================
     -- ORB OF BLIGHT
-    --   +8% к урону Artifacts-оружия (аналог Desolator, но слабее).
-    --   С Desolator не стакается — берётся ЛУЧШИЙ (см. GetArtifactsBonus).
+    --   +7% к физическому урону из любого источника.
+    --   С другими такими бонусами не стакается — берётся ЛУЧШИЙ.
     -- =========================================================
     ["orb_of_blight"] = {
         name  = "Orb of Blight",
         slot  = "amulet",
-        desc  = "Increases all damage dealt by Artifacts weapons by 7%.",
+        desc  = "Increases physical damage dealt from all sources by 7%.",
         buffs = {},
-        artifacts_bonus = 0.07,
+        physical_damage_bonus = 0.07,
         rarity = "rare",
     },
 
     -- =========================================================
     -- ORB OF DESTRUCTION
-    --   Нейтральный. +10% к урону Artifacts + 2 damage.
+    --   Нейтральный. +10% к физическому урону + 2 damage.
     -- =========================================================
     ["orb_of_destruction"] = {
         name  = "Orb of Destruction",
         slot  = "amulet",
-        desc  = "+2 damage. Increases all damage dealt by Artifacts weapons by 10%.",
+        desc  = "+2 damage. Increases physical damage dealt from all sources by 10%.",
         buffs = { damage = 2 },
-        artifacts_bonus = 0.10,
+        physical_damage_bonus = 0.10,
         rarity = "rare",
         neutral = true,
     },
@@ -1005,14 +1005,14 @@ regen_flat = 3,
     -- =========================================================
     -- ORB OF CORROSION
     --   Крафт: Orb of Blight + Orb of Frost + 25g.
-    --   Совмещает эффекты обоих (8% artifacts + frost slow).
+    --   Совмещает эффекты обоих (8% physical damage + frost slow).
     -- =========================================================
     ["orb_of_corrosion"] = {
         name  = "Orb of Corrosion",
         slot  = "amulet",
-        desc  = "+10 HP. Increases all damage dealt by Artifacts weapons by 8%. Passive: every 6s, an attack above 8 damage slows the target by 12% for 3s.",
+        desc  = "+10 HP. Increases physical damage dealt from all sources by 8%. Passive: every 6s, an attack above 8 damage slows the target by 12% for 3s.",
         buffs = { health = 10 },
-        artifacts_bonus = 0.08,
+        physical_damage_bonus = 0.08,
         frost_slow = {
             interval        = 6,
             slow_percent    = 12,
@@ -1026,9 +1026,9 @@ regen_flat = 3,
 	    ["desolator"] = {
         name = "Desolator",
         slot = "weapon",
-        desc = "+5 damage. Increases all damage dealt by Artifacts weapons by 20%.",
+        desc = "+5 damage. Increases physical damage dealt from all sources by 20%.",
         buffs = { damage = 5 },
-        artifacts_bonus = 0.20,   -- +20% к урону оружием с SubCategory = "Artifacts"
+        physical_damage_bonus = 0.20, -- +20% к физическому урону из любого источника
         rarity = "epic",
 		        crafted = true,
     },
