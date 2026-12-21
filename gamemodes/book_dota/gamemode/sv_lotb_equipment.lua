@@ -364,6 +364,199 @@ local function SyncActiveEquipment(ply)
     net.Send(ply)
 end
 
+-- Legacy LOTB active-item controls. Blink Dagger and Eul's are handled by
+-- BookDota_ActivateSpecialEquipment; all original active items use these nets.
+local function GetActiveTarget(ply, range)
+    local tr = util.TraceLine({
+        start = ply:EyePos(),
+        endpos = ply:EyePos() + ply:GetAimVector() * (range or 600),
+        filter = ply,
+        mask = MASK_SHOT
+    })
+    if IsValid(tr.Entity) and tr.Entity:IsPlayer() and tr.Entity:Alive()
+        and tr.Entity:Team() ~= ply:Team() then
+        return tr.Entity, tr
+    end
+    return nil, tr
+end
+
+local function ForNearbyAllies(ply, radius, callback)
+    for _, target in ipairs(ents.FindInSphere(ply:GetPos(), radius or 600)) do
+        if IsValid(target) and target:IsPlayer() and target:Alive()
+            and target:Team() == ply:Team() then
+            callback(target)
+        end
+    end
+end
+
+local function HealPlayer(target, amount)
+    if not IsValid(target) or not target:IsPlayer() or amount <= 0 then return end
+    target:SetHealth(math.min(target:GetMaxHealth(), target:Health() + amount))
+end
+
+local function ApplyTimedSlow(target, duration, multiplier)
+    if not IsValid(target) or not target:IsPlayer() then return end
+    target._LOTBSlowToken = (target._LOTBSlowToken or 0) + 1
+    local token = target._LOTBSlowToken
+    local oldWalk, oldRun = target:GetWalkSpeed(), target:GetRunSpeed()
+    target:SetWalkSpeed(math.max(1, oldWalk * multiplier))
+    target:SetRunSpeed(math.max(1, oldRun * multiplier))
+    timer.Simple(duration, function()
+        if not IsValid(target) or target._LOTBSlowToken ~= token then return end
+        target:SetWalkSpeed(oldWalk)
+        target:SetRunSpeed(oldRun)
+    end)
+end
+
+local function ApplyTimedRoot(target, duration)
+    if not IsValid(target) or not target:IsPlayer() or IsPlayerControlLocked(target) then return end
+    target._LOTBRootToken = (target._LOTBRootToken or 0) + 1
+    local token = target._LOTBRootToken
+    target:Freeze(true)
+    target:SetNWBool("BookDota_ControlDisabled", true)
+    timer.Simple(duration, function()
+        if not IsValid(target) or target._LOTBRootToken ~= token then return end
+        target:Freeze(false)
+        target:SetNWBool("BookDota_ControlDisabled", false)
+    end)
+end
+
+net.Receive("Equip_CycleActive", function(_, ply)
+    if not IsValid(ply) or not ply:Alive() or IsPlayerControlLocked(ply) then return end
+    local direction = net.ReadInt(8)
+    local items = EQUIPMENT.GetActiveItems(ply.Equipped or {})
+    table.sort(items, function(a, b) return tostring(a.slot) < tostring(b.slot) end)
+    if #items == 0 then
+        ply.EquipActiveSlot = ""
+        SyncActiveEquipment(ply)
+        return
+    end
+
+    local current = 0
+    for i, item in ipairs(items) do
+        if item.slot == ply.EquipActiveSlot then current = i break end
+    end
+    local step = direction < 0 and -1 or 1
+    current = ((current - 1 + step) % #items) + 1
+    ply.EquipActiveSlot = items[current].slot
+    SyncActiveEquipment(ply)
+end)
+
+net.Receive("Equip_ActivateActive", function(_, ply)
+    if not IsValid(ply) or not ply:Alive() or IsPlayerControlLocked(ply) then return end
+    local aim = net.ReadVector()
+    local slot, classname, def = GetActiveEquipment(ply)
+    if not classname or classname == "blink_dagger" or classname == "euls_scepter_of_divinity" then return end
+
+    local active = def.active or {}
+    local cooldowns = GetItemCooldowns(ply)
+    local now = CurTime()
+    if (cooldowns[classname] or 0) > now then return end
+
+    local cooldown = tonumber(active.cooldown) or 0
+    if LOTB_GEMS and LOTB_GEMS.GetCooldownReduction then
+        local reduction = math.Clamp(LOTB_GEMS.GetCooldownReduction(ply) or 0, 0, 0.75)
+        cooldown = cooldown * (1 - reduction)
+    end
+
+    local manaCost = tonumber(active.mana_cost) or 0
+    if ply:GetAmmoCount("book_mana") < manaCost then
+        ply:ChatPrint("Not enough mana.")
+        return
+    end
+
+    local target, trace = GetActiveTarget(ply, tonumber(active.range) or 600)
+    local used = false
+
+    if active.mana and active.radius then
+        ForNearbyAllies(ply, active.radius, function(ally)
+            ally:GiveAmmo(math.max(0, math.floor(active.mana)), "book_mana", true)
+        end)
+        used = true
+    elseif active.heal and active.radius then
+        ForNearbyAllies(ply, active.radius, function(ally) HealPlayer(ally, active.heal) end)
+        used = true
+    elseif active.heal then
+        HealPlayer(ply, active.heal)
+        if active.bonus_hp and active.duration then
+            ply:SetHealth(math.min(ply:GetMaxHealth(), ply:Health() + active.bonus_hp))
+        end
+        used = true
+    elseif active.push_self then
+        local dir = ply:GetAimVector()
+        ply:SetVelocity(dir * active.push_self + Vector(0, 0, 80))
+        used = true
+    elseif active.push_enemy and target then
+        target:SetVelocity(ply:GetAimVector() * active.push_enemy + Vector(0, 0, 60))
+        if active.push_self_from_enemy then
+            ply:SetVelocity(-ply:GetAimVector() * active.push_self_from_enemy)
+        end
+        used = true
+    elseif active.bonus_armor and active.radius then
+        ForNearbyAllies(ply, active.radius, function(ally)
+            ally._LOTBTempArmor = (ally._LOTBTempArmor or 0) + active.bonus_armor
+            ally:SetArmor(math.min(ally:GetMaxArmor(), ally:Armor() + active.bonus_armor))
+        end)
+        used = true
+    elseif active.sabatons_toggle then
+        ply:SetNWBool("BookDota_SabatonsActive", not ply:GetNWBool("BookDota_SabatonsActive", false))
+        used = true
+    elseif active.duration and active.reflect then
+        ply._LOTBBladeMailUntil = now + active.duration
+        ply._LOTBBladeMailReflect = active.reflect
+        used = true
+    elseif active.duration and active.multiplier then
+        ply._LOTBActiveLifestealUntil = now + active.duration
+        ply._LOTBActiveLifestealMultiplier = active.multiplier
+        used = true
+    elseif active.duration and active.spell_lifesteal_active then
+        ply._LOTBSpellLifestealUntil = now + active.duration
+        used = true
+    elseif active.duration and (active.slow_amount or active.invisBonus or active.soul_burn_damage) then
+        if target and active.slow_amount then
+            ApplyTimedSlow(target, active.duration, 1 - math.Clamp(active.slow_amount, 0, 0.9))
+        end
+        if active.self_speed_bonus then
+            local oldWalk, oldRun = ply:GetWalkSpeed(), ply:GetRunSpeed()
+            ply:SetWalkSpeed(oldWalk * (1 + active.self_speed_bonus))
+            ply:SetRunSpeed(oldRun * (1 + active.self_speed_bonus))
+            timer.Simple(active.duration, function()
+                if IsValid(ply) then ply:SetWalkSpeed(oldWalk) ply:SetRunSpeed(oldRun) end
+            end)
+        end
+        if active.invisBonus then
+            ply:SetNWBool("BookDota_ShadowBladeActive", true)
+            ply._LOTBShadowBladeUntil = now + active.duration
+        end
+        if target and active.soul_burn_damage then
+            local damage = DamageInfo()
+            damage:SetDamage(active.soul_burn_damage * (active.duration or 1))
+            damage:SetAttacker(ply)
+            damage:SetInflictor(ply)
+            damage:SetDamageType(DMG_BURN)
+            target:TakeDamageInfo(damage)
+            ApplyTimedRoot(target, 1)
+        end
+        used = true
+    elseif active.duration and active.range then
+        if target then
+            ApplyTimedRoot(target, active.duration)
+            used = true
+        end
+    elseif active.illusionCount then
+        -- Manta's defensive purge/invulnerability window is retained even if
+        -- this gamemode does not create full player-controlled illusions.
+        ply:SetNWFloat("BookDota_MantaInvulnerableUntil", now + (active.invulnTime or 0.15))
+        used = true
+    end
+
+    if not used then return end
+    if manaCost > 0 then ply:RemoveAmmo(manaCost, "book_mana") end
+    if cooldown > 0 then SetItemCooldown(ply, classname, cooldown, false) end
+    if active.sound and active.sound ~= "" then ply:EmitSound(active.sound, 75, 100) end
+    SyncActiveEquipment(ply)
+end)
+
 local function IsPlayerControlLocked(ply)
     if not IsValid(ply) or not ply:IsPlayer() then return true end
     return (ply.IsFrozen and ply:IsFrozen())
