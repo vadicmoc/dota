@@ -54,6 +54,11 @@ local function SyncEquipment(ply)
     ply.Equipped = ply.Equipped or {}
     ply.EquipBuffs = EQUIPMENT.ComputeBuffs(ply.Equipped)
 
+    -- Apply actual player stats immediately; syncing the UI alone is not enough.
+    if EQUIPMENT.ReapplyAfterRoleSpawn then
+        EQUIPMENT.ReapplyAfterRoleSpawn(ply)
+    end
+
     local activeItems = EQUIPMENT.GetActiveItems(ply.Equipped)
     local activeSlotValid = false
     for _, item in ipairs(activeItems) do
