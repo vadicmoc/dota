@@ -1961,6 +1961,7 @@ local function EndEulsCyclone(target, applyLandingDamage)
     target:SetNWFloat("BookDota_EulCycloneEnd", 0)
 
     if target:Alive() then
+        target:SetVelocity(-target:GetVelocity())
         target:SetPos(state.basePos)
         target:SetAngles(state.baseAngles)
         target:SetEyeAngles(state.baseAngles)
@@ -2011,6 +2012,7 @@ local function StartEulsCyclone(caster, target, duration)
 
     target:SetNWBool("BookDota_EulCycloned", true)
     target:SetNWFloat("BookDota_EulCycloneEnd", now + duration)
+    target:SetVelocity(-target:GetVelocity())
     target:Freeze(true)
     target:EmitSound("dota/Items_rod_of_atos.ogg", 75, 110)
 
