@@ -3153,13 +3153,18 @@ end
             end
         end
 
-        -- Sanctum's temporary vampirism follows ordinary physical lifesteal.
-        if attacker:GetNWFloat("Sanctum_VampirismEnd", 0) > CurTime() then
-            local heal = math.floor(finalDamage * 0.25)
-            if heal > 0 then
-                local maxHp = math.max(attacker:GetMaxHealth(), 1)
-                attacker:SetHealth(math.min(attacker:Health() + heal, maxHp))
-            end
+    end
+
+    -- 10a) SANCTUM VAMPIRISM
+    -- Sanctum grants both physical and magical lifesteal, but not pure lifesteal.
+    if (isPhysicalDamage or isMagicalDamage)
+        and CanLifestealFrom(target, attacker)
+        and attacker:GetNWFloat("Sanctum_VampirismEnd", 0) > CurTime()
+    then
+        local heal = math.floor(finalDamage * 0.25)
+        if heal > 0 then
+            local maxHp = math.max(attacker:GetMaxHealth(), 1)
+            attacker:SetHealth(math.min(attacker:Health() + heal, maxHp))
         end
     end
 
