@@ -118,6 +118,35 @@ function EQUIPMENT.ReapplyAfterRoleSpawn(ply)
 
     ply.Equipped = ply.Equipped or {}
     local buffs = EQUIPMENT.ComputeBuffs(ply.Equipped)
+
+    -- Socketed gems are a separate progression system. Merge their bonuses
+    -- into the same runtime table used by the combat/regen hooks.
+    local gemBonuses = LOTB_GEMS and LOTB_GEMS.GetBonusesForPlayer
+        and LOTB_GEMS.GetBonusesForPlayer(ply) or nil
+    if istable(gemBonuses) then
+        for _, key in ipairs({ "health", "armor", "speed", "damage", "mana" }) do
+            buffs[key] = (tonumber(buffs[key]) or 0) + (tonumber(gemBonuses[key]) or 0)
+        end
+
+        local gemEvasion = tonumber(gemBonuses.gemEvasion) or 0
+        if gemEvasion > 0 then
+            local current = tonumber(buffs.evasion) or 0
+            buffs.evasion = (1 - (1 - current / 100) * (1 - gemEvasion / 100)) * 100
+        end
+
+        buffs.armor_regen = (tonumber(buffs.armor_regen) or 0)
+            + (tonumber(gemBonuses.gemArmorRegen) or 0)
+        buffs.regen_flat = (tonumber(buffs.regen_flat) or 0)
+            + (tonumber(gemBonuses.gemHealthRegen) or 0)
+        buffs.mana_regen = (tonumber(buffs.mana_regen) or 0)
+            + (tonumber(gemBonuses.gemManaRegen) or 0)
+        buffs.lifesteal = math.max(tonumber(buffs.lifesteal) or 0,
+            (tonumber(gemBonuses.gemLifesteal) or 0) * 100)
+        buffs.spell_lifesteal = math.max(tonumber(buffs.spell_lifesteal) or 0,
+            (tonumber(gemBonuses.gemSpellLifesteal) or 0) * 100)
+        buffs.gem_cooldown_reduction = tonumber(gemBonuses.cooldownReduction) or 0
+    end
+
     ply.EquipBuffs = buffs
 
     local oldHealthBonus = ply._LOTBAppliedHealthBonus or 0
@@ -156,6 +185,12 @@ function EQUIPMENT.ReapplyAfterRoleSpawn(ply)
     ply._LOTBBaseRoleStats = table.Copy(roleStats)
 
     return true
+end
+
+-- Public compatibility entry point used by the gem/socket system after
+-- inserting, extracting, or changing a socketed gem.
+function EQUIPMENT.ApplyBuffs(ply)
+    return EQUIPMENT.ReapplyAfterRoleSpawn(ply)
 end
 
 -- Keep equipped bonuses active after every respawn. sv_main.lua calls this
