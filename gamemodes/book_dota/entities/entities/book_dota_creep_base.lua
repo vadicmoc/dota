@@ -866,7 +866,7 @@ function ENT:Die(dmg)
         if data then
             data.round_creep_kills = (data.round_creep_kills or 0) + 1
             local bounty = self.Bounty or 0
-            data.gold = (data.gold or 0) + bounty
+            BOOK_DOTA:AddPlayerGold(attacker, bounty)
 
             if BOOK_DOTA.NotifyGoldGain then
                 BOOK_DOTA:NotifyGoldGain(attacker, bounty)
