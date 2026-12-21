@@ -450,7 +450,7 @@ self:SetHealth(self:Health() - dmg)
                         kd.gold = (kd.gold or 0) + 50
                     end
                     killer:ChatPrint(BOOK_DOTA:IsSharedGoldMode()
-                        and "[Tower] +100g to team treasury — tower destroyed!"
+                        and "[Tower] +50g per teammate and +50g last-hit bonus added to team treasury!"
                         or "[Tower] +50g (team +50g each) — tower destroyed!")
                     killer:EmitSound("dota/ui_coins_big.ogg", 75, 100)
                 end
