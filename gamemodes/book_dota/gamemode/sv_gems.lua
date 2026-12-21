@@ -419,8 +419,74 @@ function G.GetBonusesForPlayer(ply)
     return total
 end
 function G.GetCooldownReduction(ply)
-    local bonuses = G.GetBonusesForPlayer(ply)
-    return bonuses.cooldownReduction or 0
+    if not IsValid(ply) then return 0 end
+
+    local data = EnsureData(ply)
+    if not data then return 0 end
+
+    -- Для перезарядки активного слота нужны только Amber.
+    -- Не строим полные gem records и не сортируем весь список SWEP.
+    EnsureEquipmentIDs(ply)
+
+    local cooldownRemaining = 1
+    local cooldownValues = G.SpecialValues
+        and G.SpecialValues.orange
+        and G.SpecialValues.orange.cooldown
+
+    if not cooldownValues then return 0 end
+
+    local function AddAmberFromItem(itemID)
+        if not itemID then return end
+        local itemData = data.items[itemID]
+        if not istable(itemData) then return end
+
+        local gems = itemData.gems
+        if not istable(gems) then return end
+
+        local scale = (itemData.copycat == true
+            or (tonumber(itemData.copycatCount) or 0) > 0) and 1.3 or 1
+
+        for _, gem in pairs(gems) do
+            if not istable(gem) or gem.color ~= "orange" then continue end
+
+            local rarity = G.Rarities[gem.rarity] and gem.rarity or "common"
+            local reduction = (cooldownValues[rarity] or 0) * scale / 100
+            cooldownRemaining = cooldownRemaining * (1 - reduction)
+        end
+    end
+
+    -- Самоцветы надетой экипировки активны; инвентарь не учитываем.
+    local equippedMap = data.equipmentMap and data.equipmentMap.equipped or {}
+    for slot in pairs(ply.Equipped or {}) do
+        local entry = equippedMap[slot]
+        if istable(entry) then
+            AddAmberFromItem(entry.id)
+        end
+    end
+
+    -- Для оружия достаточно количества экземпляров каждого класса:
+    -- порядок внутри одного класса не влияет на суммарный бонус,
+    -- а каждый ordinal сохраняет собственный набор сокетов.
+    local weaponCounts = {}
+    for _, wep in ipairs(ply:GetWeapons()) do
+        if not IsValid(wep) then continue end
+
+        local classname = wep:GetClass()
+        if not weapons.GetStored(classname) then continue end
+
+        weaponCounts[classname] = (weaponCounts[classname] or 0) + 1
+    end
+
+    for classname, count in pairs(weaponCounts) do
+        local classMap = data.weaponMap[classname]
+        if not istable(classMap) then continue end
+
+        for ordinal = 1, count do
+            AddAmberFromItem(classMap[tostring(ordinal)])
+        end
+    end
+
+    return math.Clamp(1 - cooldownRemaining, 0, 0.75)
 end
 
 local function FindItemRecord(ply, itemID)
@@ -887,18 +953,44 @@ hook.Add("PlayerSpawn", "LOTB_Gems_ReapplyStats", function(ply)
 end)
 
 -- Weapon gem stats are active while the weapon remains in the player's inventory.
--- Refresh only when the weapon inventory signature changes.
+-- Refresh only when the weapon inventory changes. Compare class counts directly:
+-- this avoids sorting the weapon list and building a temporary concatenated string
+-- every half-second, while still treating duplicate weapons as separate entries.
 timer.Create("LOTB_Gems_WeaponInventoryWatch", 0.5, 0, function()
     for _, ply in ipairs(player.GetAll()) do
         if not IsValid(ply) or not ply.LOTBGemData then continue end
-        local classes = {}
+
+        local currentCounts = {}
         for _, wep in ipairs(ply:GetWeapons()) do
-            if IsValid(wep) then classes[#classes + 1] = wep:GetClass() end
+            if IsValid(wep) then
+                local classname = wep:GetClass()
+                currentCounts[classname] = (currentCounts[classname] or 0) + 1
+            end
         end
-        table.sort(classes)
-        local signature = table.concat(classes, "|")
-        if signature ~= ply._LOTBGemWeaponSignature then
-            ply._LOTBGemWeaponSignature = signature
+
+        local previousCounts = ply._LOTBGemWeaponCounts
+        local changed = not previousCounts
+
+        if not changed then
+            for classname, count in pairs(currentCounts) do
+                if previousCounts[classname] ~= count then
+                    changed = true
+                    break
+                end
+            end
+
+            if not changed then
+                for classname, count in pairs(previousCounts) do
+                    if currentCounts[classname] ~= count then
+                        changed = true
+                        break
+                    end
+                end
+            end
+        end
+
+        if changed then
+            ply._LOTBGemWeaponCounts = currentCounts
             if EQUIPMENT and EQUIPMENT.ApplyBuffs then EQUIPMENT.ApplyBuffs(ply) end
             SendSync(ply)
         end

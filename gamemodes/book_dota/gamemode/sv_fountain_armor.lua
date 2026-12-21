@@ -93,12 +93,16 @@ net.Receive("BookDota_FountainArmorBuy", function(_, ply)
         return
     end
 
-    if (data.gold or 0) < COST then
+    if BOOK_DOTA:GetPlayerGold(ply) < COST then
         SendInfo(ply, "Not enough gold (" .. COST .. "g).", Color(220, 100, 100))
         return
     end
 
-    data.gold = data.gold - COST
+    local spent = BOOK_DOTA:SpendPlayerGold(ply, COST)
+    if not spent then
+        SendInfo(ply, "Not enough gold (" .. COST .. "g).", Color(220, 100, 100))
+        return
+    end
 
     local addAmount = math.max(1, math.floor(maxArmor * PERCENT))
     local newArmor = math.min(ply:Armor() + addAmount, maxArmor)
@@ -127,7 +131,7 @@ net.Receive("BookDota_FountainArmorRequest", function(_, ply)
 
     local data = GetData(ply)
     local role = data and data.role or ""
-    local gold = data and data.gold or 0
+    local gold = data and BOOK_DOTA:GetPlayerGold(ply) or 0
     local team = data and data.team or ply:Team() or 0
 
     local maxArmor = 0

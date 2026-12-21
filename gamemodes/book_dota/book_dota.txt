@@ -19,7 +19,7 @@
     1
     {
         "name"      "bookdota_gamemode"
-        "text"      "Game Mode (1=PvP, 4=Defense)"
+        "text"      "Game Mode (1=PvP, 2=Third Person, 3=Rich, 4=Defense, 5=Shared Gold)"
         "type"      "Numeric"
         "default"   "1"
     }

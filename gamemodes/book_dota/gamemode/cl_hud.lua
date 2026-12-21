@@ -22,6 +22,42 @@ local BAR_GAP     = 32
 local X           = 20
 local BOTTOM_PAD  = 20
 
+local function GetHUDPosition(id, defaultX, defaultY)
+    if BOOK_DOTA.HUDLayout and BOOK_DOTA.HUDLayout.GetPosition then
+        return BOOK_DOTA.HUDLayout.GetPosition(id, defaultX, defaultY)
+    end
+    return defaultX, defaultY
+end
+
+-- Рост заполнения полос показываем плавно, потерю значения — мгновенно.
+local animatedBarFractions = {}
+local BAR_GAIN_ANIMATION_SPEED = 8
+
+local function GetGainAnimatedFraction(id, target)
+    target = math.Clamp(target or 0, 0, 1)
+
+    local now = CurTime()
+    local state = animatedBarFractions[id]
+
+    if not state then
+        state = { value = target, time = now }
+        animatedBarFractions[id] = state
+        return target
+    end
+
+    local dt = math.max(now - (state.time or now), 0)
+    state.time = now
+
+    if target <= state.value then
+        state.value = target
+    else
+        local blend = 1 - math.exp(-BAR_GAIN_ANIMATION_SPEED * dt)
+        state.value = Lerp(blend, state.value, target)
+    end
+
+    return state.value
+end
+
 -- =========================================================
 -- НЕЙТРАЛЬНАЯ ТЕМА
 -- =========================================================
@@ -178,8 +214,11 @@ local function UpdatePortrait(ply)
         portraitPanel.Entity:SetNoDraw(false)
     end
 
-    local x = X + BAR_W + PORTRAIT_GAP
-    local y = ScrH() - BOTTOM_PAD - PORTRAIT_SIZE + PORTRAIT_Y_OFFSET
+    local x, y = GetHUDPosition(
+        "portrait",
+        X + BAR_W + PORTRAIT_GAP,
+        ScrH() - BOTTOM_PAD - PORTRAIT_SIZE + PORTRAIT_Y_OFFSET
+    )
 
     portraitPanel:SetPos(x, y)
     portraitPanel:SetVisible(true)
@@ -228,13 +267,13 @@ end
 -- =========================================================
 -- УТИЛИТЫ РИСОВАНИЯ
 -- =========================================================
-local function DrawBarFrame(theme, x, y, w, h)
+local function DrawBarFrame(theme, x, y, w, h, edgeColor)
     draw.RoundedBox(3, x - 3, y - 3, w + 6, h + 6, theme.shadow)
-    draw.RoundedBox(2, x - 1, y - 1, w + 2, h + 2, theme.frameOuter)
+    draw.RoundedBox(2, x - 1, y - 1, w + 2, h + 2, edgeColor or theme.frameOuter)
     draw.RoundedBox(1, x + 2, y + 2, w - 4, h - 4, theme.frameInner)
 end
 
-local function DrawBarFill(x, y, w, h, frac, baseCol, topCol, bottomCol)
+local function DrawBarFill(x, y, w, h, frac, baseCol, topCol, bottomCol, edgeCol, patternSeed)
     if frac <= 0 then return end
 
     local fillW = (w - 4) * math.Clamp(frac, 0, 1)
@@ -244,21 +283,34 @@ local function DrawBarFill(x, y, w, h, frac, baseCol, topCol, bottomCol)
 
     if fillW > 2 then
         draw.RoundedBox(1, x + 3, y + 3, math.max(fillW - 2, 0), 3, topCol)
+        draw.RoundedBox(0, x + 3, y + h - 6, math.max(fillW - 2, 0), 2, bottomCol)
     end
 
-    if fillW > 2 then
-        draw.RoundedBox(0, x + 3, y + h - 6, math.max(fillW - 2, 0), 2, bottomCol)
+    -- Хаотичные прожилки/пузырьковые полосы: фиксированный рисунок с лёгкой анимацией.
+    local t = CurTime()
+    local seed = patternSeed or 1
+    for i = 1, 8 do
+        local phase = seed * 9.17 + i * 13.71
+        local span = math.max(fillW - 8, 1)
+        local streakX = x + 5 + ((i * 31 + math.sin(t * 0.55 + phase) * 5) % span)
+        local streakY = y + 4 + math.abs(math.sin(t * 0.38 + phase)) * math.max(h - 11, 1)
+        local streakH = 2 + math.abs(math.cos(t * 0.7 + phase)) * 5
+        surface.SetDrawColor(edgeCol or Color(0, 0, 0, 55))
+        surface.DrawRect(streakX, streakY, 1 + (i % 2), streakH)
+        if i % 3 == 0 then
+            surface.DrawRect(streakX + 3, streakY + 2, 2, 1)
+        end
     end
 end
 
-local function DrawBarCorners(theme, x, y, w, h)
+local function DrawBarCorners(theme, x, y, w, h, sideColor)
     surface.SetDrawColor(theme.cornerTop)
     surface.DrawRect(x, y, w, 1)
 
     surface.SetDrawColor(theme.cornerBot)
     surface.DrawRect(x, y + h - 1, w, 1)
 
-    surface.SetDrawColor(theme.cornerSide)
+    surface.SetDrawColor(sideColor or theme.cornerSide)
     surface.DrawRect(x - 5, y + 4, 3, h - 8)
     surface.DrawRect(x + w + 2, y + 4, 3, h - 8)
 end
@@ -277,14 +329,16 @@ local function DrawBarLabel(color, text, x, y)
 end
 
 local function DrawBarValue(theme, x, y, w, h, text)
-    draw.SimpleText(
+    draw.SimpleTextOutlined(
         text,
         "BookDota_HUD_Value",
         x + w / 2,
         y + h / 2 + 1,
         theme.value,
         TEXT_ALIGN_CENTER,
-        TEXT_ALIGN_CENTER
+        TEXT_ALIGN_CENTER,
+        1,
+        Color(0, 0, 0, 255)
     )
 end
 
@@ -359,7 +413,8 @@ hook.Add("HUDPaint", "BookDota_CustomHUD", function()
             draw.SimpleTextOutlined(
                 "RESPAWN IN " .. math.ceil(left) .. "s",
                 "BookDota_HUD_Value",
-                X, ScrH() - BOTTOM_PAD - 30,
+                select(1, GetHUDPosition("health", X, ScrH() - BOTTOM_PAD - BAR_H)),
+                select(2, GetHUDPosition("health", X, ScrH() - BOTTOM_PAD - BAR_H)) - 30,
                 THEME.deadText,
                 TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM,
                 1, Color(0, 0, 0, 255)
@@ -376,20 +431,25 @@ hook.Add("HUDPaint", "BookDota_CustomHUD", function()
     local hp    = ply:Health()
     local maxHp = math.max(ply:GetMaxHealth(), 1)
     local hpFrac = math.Clamp(hp / maxHp, 0, 1)
+    hpFrac = GetGainAnimatedFraction("health", hpFrac)
 
     local armor = ply:Armor()
     local maxArmor = ply:GetMaxArmor()
     if not maxArmor or maxArmor <= 0 then maxArmor = 100 end
     local armorFrac = math.Clamp(armor / maxArmor, 0, 1)
+    armorFrac = GetGainAnimatedFraction("armor", armorFrac)
 
     -- =========================================================
-    -- РАСКЛАДКА
+    -- НЕЗАВИСИМЫЕ ПОЗИЦИИ ПОЛОС
     -- =========================================================
-    local yBottom = ScrH() - BOTTOM_PAD
-    local y = yBottom - BAR_H
+    local defaultHealthX = X
+    local defaultHealthY = ScrH() - BOTTOM_PAD - BAR_H
+    local healthX, healthY = GetHUDPosition("health", defaultHealthX, defaultHealthY)
+    local armorX, armorY = GetHUDPosition("armor", X, defaultHealthY - BAR_H - BAR_GAP)
 
-    -- HP
-    DrawBarFrame(THEME, X, y, BAR_W, BAR_H)
+    -- HEALTH
+    local hpEdge = Color(12, 48, 15, 255)
+    DrawBarFrame(THEME, healthX, healthY, BAR_W, BAR_H, hpEdge)
 
     local hpBase = Color(40, 110, 40, 245)
     local hpTop  = Color(90, 200, 90, 180)
@@ -403,29 +463,28 @@ hook.Add("HUDPaint", "BookDota_CustomHUD", function()
         hpLabelCol = Color(220, 55, 55, 255)
     end
 
-    DrawBarFill(X, y, BAR_W, BAR_H, hpFrac, hpBase, hpTop, hpBot)
-    DrawBarCorners(THEME, X, y, BAR_W, BAR_H)
-    DrawBarLabel(hpLabelCol, "HEALTH", X, y)
-    DrawBarValue(THEME, X, y, BAR_W, BAR_H, math.ceil(hp) .. " / " .. maxHp)
-
-    y = y - BAR_H - BAR_GAP
+    DrawBarFill(healthX, healthY, BAR_W, BAR_H, hpFrac, hpBase, hpTop, hpBot, Color(5, 35, 8, 90), 1)
+    DrawBarCorners(THEME, healthX, healthY, BAR_W, BAR_H, Color(12, 48, 15, 255))
+    DrawBarLabel(hpLabelCol, "HEALTH", healthX, healthY)
+    DrawBarValue(THEME, healthX, healthY, BAR_W, BAR_H, math.ceil(hp) .. " / " .. maxHp)
 
     -- ARMOR
     if maxArmor > 0 then
-        DrawBarFrame(THEME, X, y, BAR_W, BAR_H)
-
-        DrawBarFill(X, y, BAR_W, BAR_H, armorFrac,
+        local armorEdge = Color(18, 30, 52, 255)
+        DrawBarFrame(THEME, armorX, armorY, BAR_W, BAR_H, armorEdge)
+        DrawBarFill(armorX, armorY, BAR_W, BAR_H, armorFrac,
             Color(50, 70, 100, 245),
             Color(110, 160, 220, 180),
-            Color(20, 30, 50, 170)
+            Color(20, 30, 50, 170),
+            Color(8, 18, 38, 100),
+            2
         )
-        DrawBarCorners(THEME, X, y, BAR_W, BAR_H)
-        DrawBarLabel(Color(110, 160, 220, 255), "ARMOR", X, y)
-        DrawBarValue(THEME, X, y, BAR_W, BAR_H, math.ceil(armor) .. " / " .. maxArmor)
-
-        y = y - BAR_H - BAR_GAP
+        DrawBarCorners(THEME, armorX, armorY, BAR_W, BAR_H, Color(18, 30, 52, 255))
+        DrawBarLabel(Color(110, 160, 220, 255), "ARMOR", armorX, armorY)
+        DrawBarValue(THEME, armorX, armorY, BAR_W, BAR_H, math.ceil(armor) .. " / " .. maxArmor)
     end
 
+    -- Blood Armor HUD is drawn by the Book addon, including its Leech meter.
     -- =========================================================
     -- РАМКА ПОРТРЕТА (поверх VGUI)
     -- =========================================================

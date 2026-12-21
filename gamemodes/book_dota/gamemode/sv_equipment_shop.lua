@@ -1,6 +1,21 @@
 EQUIPMENT = EQUIPMENT or {}
 
 util.AddNetworkString("BookDota_BuyEquipment")
+util.AddNetworkString("Equip_RequestGold")
+util.AddNetworkString("Equip_SyncGold")
+
+-- Клиент периодически запрашивает актуальное золото для окна экипировки.
+net.Receive("Equip_RequestGold", function(_, ply)
+    if not IsValid(ply) then return end
+
+    local state = BOOK_DOTA and BOOK_DOTA.State
+    local data = state and state.players and state.players[ply:SteamID64()]
+    local gold = math.Clamp(math.floor(tonumber(BOOK_DOTA:GetPlayerGold(ply)) or 0), 0, 65535)
+
+    net.Start("Equip_SyncGold")
+        net.WriteUInt(gold, 16)
+    net.Send(ply)
+end)
 
 -- =========================================================
 -- ХЕЛПЕР: покупка предметов экипировки
@@ -64,7 +79,7 @@ net.Receive("BookDota_BuyEquipment", function(_, ply)
 
     -- Цена
     local price = EQUIPMENT.ShopPrices[classname] or 100
-    if (data.gold or 0) < price then
+    if BOOK_DOTA:GetPlayerGold(ply) < price then
         ply:ChatPrint("Not enough gold (" .. price .. "g).")
         return
     end
@@ -77,11 +92,15 @@ net.Receive("BookDota_BuyEquipment", function(_, ply)
     end
 
     -- Списываем золото
-    data.gold = data.gold - price
+    local spent = BOOK_DOTA:SpendPlayerGold(ply, price)
+    if not spent then
+        ply:ChatPrint("Not enough gold (" .. price .. "g).")
+        return
+    end
 
     -- Выдаём в инвентарь экипировки
     if not EQUIPMENT.GiveItem(ply, classname) then
-        data.gold = data.gold + price
+        BOOK_DOTA:AddPlayerGold(ply, price)
         ply:ChatPrint("Failed to give item.")
         return
     end

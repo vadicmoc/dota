@@ -12,6 +12,120 @@ local CATEGORY = "Dota"
 local COMMAND_PREFIX = "ulx dota_"
 local REGISTERED = false
 
+if SERVER then
+    util.AddNetworkString("BookDota_DarkMoonMusic")
+
+    -- Dark Moon replaces every player and creep model with the Fast Zombie.
+    local DARK_MOON_MODEL = "models/player/zombie_fast.mdl"
+    util.PrecacheModel(DARK_MOON_MODEL)
+
+    local function IsDarkMoonCreep(ent)
+        return IsValid(ent) and ent.CreepClass ~= nil
+    end
+
+    local function ApplyDarkMoonModel(ent, refreshOriginal)
+        if not IsValid(ent) then return end
+        if not ent:IsPlayer() and not IsDarkMoonCreep(ent) then return end
+
+        local currentModel = ent:GetModel()
+        if not currentModel or currentModel == "" then return end
+
+        if currentModel ~= DARK_MOON_MODEL and (refreshOriginal or not ent._BookDota_DarkMoonOriginalModel) then
+            ent._BookDota_DarkMoonOriginalModel = currentModel
+        end
+
+        if currentModel ~= DARK_MOON_MODEL then
+            ent:SetModel(DARK_MOON_MODEL)
+        end
+    end
+
+    local function RestoreDarkMoonModel(ent)
+        if not IsValid(ent) then return end
+
+        local originalModel = ent._BookDota_DarkMoonOriginalModel
+        if not originalModel or originalModel == "" then return end
+
+        ent:SetModel(originalModel)
+        ent._BookDota_DarkMoonOriginalModel = nil
+    end
+
+    local function ApplyDarkMoonModels(enabled)
+        if enabled then
+            for _, ent in ipairs(player.GetAll()) do
+                ApplyDarkMoonModel(ent, true)
+            end
+
+            for _, ent in ipairs(ents.GetAll()) do
+                if IsDarkMoonCreep(ent) then
+                    ApplyDarkMoonModel(ent, false)
+                end
+            end
+        else
+            for _, ent in ipairs(player.GetAll()) do
+                RestoreDarkMoonModel(ent)
+            end
+
+            for _, ent in ipairs(ents.GetAll()) do
+                if IsDarkMoonCreep(ent) then
+                    RestoreDarkMoonModel(ent)
+                end
+            end
+        end
+    end
+
+    BOOK_DOTA = BOOK_DOTA or {}
+    BOOK_DOTA.ApplyDarkMoonModels = ApplyDarkMoonModels
+
+    local function SetDarkMoonState(enabled, actorName)
+        enabled = enabled == true
+        if GetGlobalBool("BookDota_DarkMoon", false) == enabled then return false end
+
+        SetGlobalBool("BookDota_DarkMoon", enabled)
+        ApplyDarkMoonModels(enabled)
+
+        net.Start("BookDota_DarkMoonMusic")
+            net.WriteBool(enabled)
+        net.Broadcast()
+
+        -- Dark Moon state changes are intentionally silent in chat and console.
+        return true
+    end
+
+    BOOK_DOTA.SetDarkMoonState = SetDarkMoonState
+
+    -- Re-apply after the gamemode has selected the player's normal model.
+    hook.Add("PlayerSpawn", "BookDota_DarkMoon_PlayerModel", function(ply)
+        if not GetGlobalBool("BookDota_DarkMoon", false) then return end
+
+        timer.Simple(0, function()
+            if IsValid(ply) and GetGlobalBool("BookDota_DarkMoon", false) then
+                ApplyDarkMoonModel(ply, true)
+            end
+        end)
+    end)
+
+    -- Creep models are assigned during Initialize(), so wait until that has run.
+    hook.Add("OnEntityCreated", "BookDota_DarkMoon_CreepModel", function(ent)
+        if not GetGlobalBool("BookDota_DarkMoon", false) then return end
+
+        timer.Simple(0.1, function()
+            if IsDarkMoonCreep(ent) and GetGlobalBool("BookDota_DarkMoon", false) then
+                ApplyDarkMoonModel(ent, false)
+            end
+        end)
+    end)
+
+    -- A player joining during Dark Moon must receive the current music state.
+    hook.Add("PlayerInitialSpawn", "BookDota_DarkMoonMusic_InitialState", function(ply)
+        timer.Simple(3, function()
+            if not IsValid(ply) then return end
+            net.Start("BookDota_DarkMoonMusic")
+                net.WriteBool(GetGlobalBool("BookDota_DarkMoon", false))
+            net.Send(ply)
+        end)
+    end)
+end
+
 local function Tell(ply, message)
     if IsValid(ply) then
         ply:ChatPrint("[Dota] " .. message)
@@ -145,6 +259,17 @@ local function TryRegisterULX()
             return
         end
 
+        -- StartPrep performs the waiting-phase setup, most importantly
+        -- unfreezing players held at their spawn points.
+        if phase == "waiting" then
+            BOOK_DOTA:StartPrep()
+
+            if BOOK_DOTA.State.phase ~= "prep" then
+                Tell(calling_ply, "Could not start preparation phase.")
+                return
+            end
+        end
+
         timer.Remove("BookDota_PrepSiren")
         timer.Remove("BookDota_PrepEnd")
         BOOK_DOTA:StartBattle()
@@ -195,6 +320,20 @@ local function TryRegisterULX()
         BOOK_DOTA:ChangeToRandomMap()
     end, "Changes to a random map from the gamemode map pool.")
 
+    -- Принудительно открыть или перезапустить голосование за карту.
+    local voteMapCommand = AddCommand("votemap", function(calling_ply)
+        if not BOOK_DOTA or not BOOK_DOTA.StartMapVote then
+            Tell(calling_ply, "Map vote system is not ready.")
+            return
+        end
+
+        local ok, err = BOOK_DOTA.StartMapVote(true)
+        if not ok then
+            Tell(calling_ply, err == "no_maps" and "No allowed maps are installed." or "Could not start map voting.")
+        end
+    end, "Forces or restarts the player map vote.")
+    voteMapCommand:defaultAccess(ULib.ACCESS_ADMIN)
+
     -- Выдать или снять золото у игрока.
     AddCommand("givegold", function(calling_ply, target, amount)
         local data = GetMatchData(target)
@@ -209,7 +348,7 @@ local function TryRegisterULX()
             return
         end
 
-        data.gold = math.max(0, (data.gold or 0) + amount)
+        local balance = BOOK_DOTA:AddPlayerGold(target, amount)
         if amount > 0 and BOOK_DOTA.NotifyGoldGain then
             BOOK_DOTA:NotifyGoldGain(target, amount)
         end
@@ -218,7 +357,7 @@ local function TryRegisterULX()
         if BOOK_DOTA.OpenShop then BOOK_DOTA:OpenShop(target) end
 
         local sign = amount > 0 and "+" or ""
-        local msg = string.format("%s: %s%d gold (total: %d).", target:Nick(), sign, amount, data.gold)
+        local msg = string.format("%s: %s%d gold (team balance: %d).", target:Nick(), sign, amount, balance)
         Tell(calling_ply, msg)
         if target ~= calling_ply then Tell(target, msg) end
     end, "Adds or removes gold from a player's match balance.", {
@@ -235,16 +374,28 @@ local function TryRegisterULX()
         end
 
         local affected = 0
+        local processedTeams = {}
         for _, target in ipairs(player.GetAll()) do
             local data = GetMatchData(target)
             if not data then continue end
 
-            data.gold = math.max(0, (data.gold or 0) + amount)
+            local balance
+            if BOOK_DOTA:IsSharedGoldMode() and data.team then
+                if not processedTeams[data.team] then
+                    balance = BOOK_DOTA:AddTeamGold(data.team, amount * BOOK_DOTA:GetTeamPlayerCount(data.team))
+                    processedTeams[data.team] = true
+                else
+                    balance = BOOK_DOTA:GetTeamGold(data.team)
+                end
+            else
+                balance = BOOK_DOTA:AddPlayerGold(target, amount)
+            end
+
             if amount > 0 and BOOK_DOTA.NotifyGoldGain then
                 BOOK_DOTA:NotifyGoldGain(target, amount)
             end
             affected = affected + 1
-            Tell(target, string.format("Gold %s%d. Current balance: %d.", amount > 0 and "+" or "", amount, data.gold))
+            Tell(target, string.format("Gold %s%d. Current balance: %d.", amount > 0 and "+" or "", amount, balance))
         end
 
         if BOOK_DOTA.SyncStateToAll then BOOK_DOTA:SyncStateToAll() end
@@ -384,7 +535,230 @@ local function TryRegisterULX()
         calling_ply:ConCommand("dota_edit")
     end, "Enables the existing node editing mode.")
 
+
+    -- =========================================================
+    -- Emergency direct lane-wave spawner.
+    -- Does NOT call BOOK_DOTA.SpawnFromNode or any automatic spawn routine.
+    -- =========================================================
+    AddCommand("spawnwave", function(calling_ply)
+        if not BOOK_DOTA or not BOOK_DOTA.CREEPS then
+            Tell(calling_ply, "Creep configuration is not ready.")
+            return
+        end
+
+        local laneClasses = {
+            ["book_dota_creep_lane_melee"] = true,
+            ["book_dota_creep_lane_ranged"] = true,
+            ["book_dota_creep_lane_catapult"] = true,
+        }
+
+        local nodes = {}
+        for _, node in ipairs(ents.FindByClass("ent_book_dota_ent_spawn")) do
+            if not IsValid(node) then continue end
+
+            local class = node:GetSpawnClass() or ""
+            if laneClasses[class] and BOOK_DOTA.CREEPS[class] then
+                nodes[#nodes + 1] = node
+            end
+        end
+
+        if #nodes == 0 then
+            Tell(calling_ply, "No lane creep spawn nodes found.")
+            return
+        end
+
+        local totalCreated = 0
+        local totalFailed = 0
+
+        for _, node in ipairs(nodes) do
+            if not IsValid(node) then continue end
+
+            local class = node:GetSpawnClass()
+            local baseCfg = BOOK_DOTA.CREEPS[class]
+            local count = (baseCfg.solo and 1) or tonumber(baseCfg.waveCount) or 3
+            count = math.Clamp(math.floor(count), 1, 32)
+
+            local radius = math.max(tonumber(node:GetSpawnRadius()) or 32, 16)
+            local teamId = tonumber(node:GetTeamId()) or 0
+            local laneId = node:GetNWString("BookDota_Lane", "")
+
+            if laneId == "" and node.GetSpawnLane then
+                local rawLane = node:GetSpawnLane() or ""
+                if rawLane ~= "" then
+                    laneId = rawLane:match("^([^:]+)") or rawLane
+                end
+            end
+
+            local createdAtNode = 0
+            for i = 1, count do
+                local ent = ents.Create(class)
+                if not IsValid(ent) then
+                    totalFailed = totalFailed + 1
+                    print("[Dota] !spawnwave: ents.Create failed for " .. tostring(class))
+                    continue
+                end
+
+                local angle = math.Rand(0, math.pi * 2)
+                local distance = radius * math.sqrt(math.Rand(0, 1))
+                local candidate = node:GetPos() + Vector(math.cos(angle) * distance, math.sin(angle) * distance, 0)
+
+                local trace = util.TraceHull({
+                    start = candidate + Vector(0, 0, 128),
+                    endpos = candidate - Vector(0, 0, 512),
+                    mins = Vector(-16, -16, 0),
+                    maxs = Vector(16, 16, 72),
+                    mask = MASK_PLAYERSOLID,
+                    filter = { node, ent },
+                })
+
+                local spawnPos
+                if trace.Hit and not trace.StartSolid then
+                    spawnPos = trace.HitPos + Vector(0, 0, 4)
+                else
+                    -- Fallback: use node position so a bad ground trace does not
+                    -- silently prevent the admin command from creating the creep.
+                    spawnPos = node:GetPos() + Vector(0, 0, 16 + (i - 1) * 4)
+                end
+
+                ent:SetPos(spawnPos)
+                ent:SetAngles(Angle(0, math.random(0, 359), 0))
+
+                -- These fields must be set BEFORE Spawn(), because the creep's
+                -- Initialize() reads team/lane assignment during initialization.
+                ent.TeamIdAssign = teamId
+                ent.HomeNodeIndex = node:EntIndex()
+                if laneId ~= "" then ent.LaneId = laneId end
+
+                ent:Spawn()
+                if not IsValid(ent) then
+                    totalFailed = totalFailed + 1
+                    print("[Dota] !spawnwave: " .. tostring(class) .. " removed during Spawn()")
+                    continue
+                end
+
+                ent:Activate()
+                if ent.SetTeamId then
+                    ent:SetTeamId(teamId)
+                end
+                if ent.SetHomeNode then
+                    ent:SetHomeNode(node:EntIndex())
+                end
+
+                -- Keep node bookkeeping for compatibility with the rest of the mode.
+                node._spawnedEnts = node._spawnedEnts or {}
+                node._spawnedEnts[#node._spawnedEnts + 1] = ent
+
+                timer.Simple(0.05, function()
+                    if IsValid(ent) and not ent._dying and ent.SnapToGround then
+                        ent:SnapToGround()
+                    end
+                end)
+
+                createdAtNode = createdAtNode + 1
+                totalCreated = totalCreated + 1
+            end
+
+            print(string.format(
+                "[Dota] !spawnwave: node=%d class=%s team=%d created=%d/%d",
+                node:EntIndex(), tostring(class), teamId, createdAtNode, count
+            ))
+        end
+
+        Tell(calling_ply, string.format(
+            "Direct spawn finished: created %d creep(s), failed %d. Nodes: %d.",
+            totalCreated, totalFailed, #nodes
+        ))
+    end, "Directly creates configured lane creeps at every lane spawn node.")
+
+    -- =========================================================
+    -- Create bots using the existing ForceJoinTeam flow.
+    -- ULX StringArg completions provide dropdowns in XGUI.
+    -- =========================================================
+    AddCommand("bot", function(calling_ply, teamArg, role, count)
+        local teamId = tonumber(teamArg)
+        count = math.Clamp(math.floor(tonumber(count) or 1), 1, 10)
+
+        if teamId ~= 2 and teamId ~= 3 then
+            Tell(calling_ply, "Invalid team. Choose 2 or 3.")
+            return
+        end
+        if not BOOK_DOTA or not BOOK_DOTA.ROLES or not BOOK_DOTA.ForceJoinTeam then
+            Tell(calling_ply, "Bot/team system is not ready.")
+            return
+        end
+        if not BOOK_DOTA.ROLES[role] then
+            Tell(calling_ply, "Invalid role.")
+            return
+        end
+
+        local created = 0
+        for i = 1, count do
+            local botName = string.format("DotaBot_%d_%s_ULX_%d", teamId, role, i)
+            local bot = player.CreateNextBot(botName)
+            if not IsValid(bot) then
+                Tell(calling_ply, "Could not create bot " .. botName .. ".")
+                continue
+            end
+
+            created = created + 1
+            timer.Simple(0.2 * i, function()
+                if not IsValid(bot) then return end
+                local ok, err = BOOK_DOTA:ForceJoinTeam(bot, teamId, role)
+                if not ok then
+                    local msg = string.format("Bot %s failed to join team %d / %s: %s",
+                        botName, teamId, role, tostring(err))
+                    Tell(calling_ply, msg)
+                    print("[Dota] " .. msg)
+                end
+            end)
+        end
+
+        Tell(calling_ply, string.format("Creating %d bot(s): team %d / %s.", created, teamId, role))
+    end, "Creates bots on the selected team and role.", {
+        {
+            type = ULib.cmds.StringArg,
+            hint = "team",
+            completes = { "2", "3" },
+            error = "Invalid team: %s",
+            ULib.cmds.restrictToCompletes,
+        },
+        {
+            type = ULib.cmds.StringArg,
+            hint = "role",
+            completes = { "carry", "mid", "support", "hardlane" },
+            error = "Invalid role: %s",
+            ULib.cmds.restrictToCompletes,
+        },
+        { type = ULib.cmds.NumArg, min = 1, max = 10, hint = "count" },
+    })
+
+    -- Open the in-game configuration and autogen editor.
+    local gameEditorCommand = AddCommand("editor", function(calling_ply)
+        if not IsValid(calling_ply) then return end
+        net.Start("BookDota_OpenGameEditor")
+        net.Send(calling_ply)
+    end, "Opens the game configuration and map autogeneration editor.")
+    gameEditorCommand:defaultAccess(ULib.ACCESS_ADMIN)
+
+    -- Toggle the global Dark Moon environment.
+    local darkMoonCommand = ulx.command(CATEGORY, "ulx darkmoon", function(calling_ply)
+        local enabled = not GetGlobalBool("BookDota_DarkMoon", false)
+        if BOOK_DOTA and BOOK_DOTA.SetDarkMoonState then
+            BOOK_DOTA.SetDarkMoonState(enabled, ActorName(calling_ply))
+        end
+    end, "!darkmoon")
+    darkMoonCommand:defaultAccess(access)
+    darkMoonCommand:help("Toggles pitch darkness, 400-unit visibility and the moon.")
+
     REGISTERED = true
+
+    -- XGUI builds its command list once during initialization and refreshes
+    -- it on UCLChanged. ULX can become available after that initial refresh,
+    -- so notify the client after registering this gamemode's commands.
+    if CLIENT then
+        hook.Run("UCLChanged")
+    end
+
     print("[Dota] ULX commands registered under category: " .. CATEGORY)
     return true
 end

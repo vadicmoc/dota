@@ -219,6 +219,33 @@ EQUIPMENT.CraftRecipes = {
         },
         gold = 350, -- 450 (bloodstone) - 100 (voodoo_mask)
     },
+    ["euls_scepter_of_divinity"] = {
+        result = "euls_scepter_of_divinity",
+        ingredients = {
+            { class = "wind_lace", count = 1 },
+        },
+        gold = 200,
+    },
+    ["wind_waker"] = {
+        result = "wind_waker",
+        ingredients = { { class = "euls_scepter_of_divinity", count = 1 } },
+        gold = 200,
+    },
+    ["arcane_blink"] = {
+        result = "arcane_blink",
+        ingredients = { { class = "blink_dagger", count = 1 } },
+        gold = 250,
+    },
+    ["swift_blink"] = {
+        result = "swift_blink",
+        ingredients = { { class = "blink_dagger", count = 1 } },
+        gold = 250,
+    },
+    ["overwhelming_blink"] = {
+        result = "overwhelming_blink",
+        ingredients = { { class = "blink_dagger", count = 1 } },
+        gold = 250,
+    },
     -- Сюда добавляй свои рецепты
 }
 -- =========================================================
@@ -251,11 +278,91 @@ EQUIPMENT.Definitions = {
         rarity = "common",
     },
 
+    ["blink_dagger"] = {
+        name = "Blink Dagger",
+        slot = "offhand",
+        desc = "Active: select a landing point up to 1200 units away, then activate again to blink. 12s cooldown. Damage above 2 from an enemy player interrupts the blink and applies at least 3s cooldown.",
+        buffs = {},
+        active = {
+            cooldown = 12,
+            blink_dagger = true,
+        },
+        rarity = "rare",
+    },
+
+    ["euls_scepter_of_divinity"] = {
+        name = "Eul's Scepter of Divinity",
+        slot = "offhand",
+        desc = "+8% movement speed, +12 mana, +0.1 mana regeneration per second. Active: cyclone yourself or an enemy for 2.5s. Costs 6 mana. 20s cooldown.",
+        buffs = { speed = 8, mana = 12 },
+        mana_regen_per_sec = 0.1,
+        active = {
+            cooldown = 20,
+            mana_cost = 6,
+            duration = 2.5,
+            range = 900,
+            euls_cyclone = true,
+        },
+        rarity = "epic",
+        crafted = true,
+    },
+
+    ["wind_waker"] = {
+        name = "Wind Waker",
+        slot = "offhand",
+        desc = "+8% movement speed, +18 mana, +4 mana every 10 seconds. Active: cyclone yourself, an ally or an enemy for 2.5s. Self-cast allows movement at 300 speed while airborne. 20s cooldown.",
+        buffs = { speed = 8, mana = 18 },
+        mana_regen_per_sec = 0.4,
+        active = {
+            cooldown = 20, mana_cost = 6, duration = 2.5, range = 900,
+            euls_cyclone = true, wind_waker = true,
+        },
+        rarity = "legendary",
+        crafted = true,
+    },
+    ["arcane_blink"] = {
+        name = "Arcane Blink",
+        slot = "offhand",
+        desc = "+8 mana. Blink range 1500, cooldown 9s. Teleport restores 4 mana and 15 HP.",
+        buffs = { mana = 8 },
+        active = { cooldown = 9, range = 1500, blink_dagger = true, arcane_blink = true },
+        rarity = "epic",
+        crafted = true,
+    },
+    ["swift_blink"] = {
+        name = "Swift Blink",
+        slot = "offhand",
+        desc = "+8 damage. Blink grants +10 damage and +10% movement speed for 6s.",
+        buffs = { damage = 8 },
+        active = { cooldown = 12, range = 1200, blink_dagger = true, swift_blink = true },
+        rarity = "epic",
+        crafted = true,
+    },
+    ["overwhelming_blink"] = {
+        name = "Overwhelming Blink",
+        slot = "offhand",
+        desc = "+25 HP. Blink deals 25 damage and slows enemies by 10% in a 350 radius for 5s.",
+        buffs = { health = 25 },
+        active = { cooldown = 12, range = 1200, blink_dagger = true, overwhelming_blink = true },
+        rarity = "epic",
+        crafted = true,
+    },
+
     -- =========================================================
     -- ORB OF FROST
     --   Пассивный амулет: раз в 6с атака >8 урона замедляет
     --   цель на 12% на 3 секунды.
     -- =========================================================
+    ["octarine_core"] = {
+        name = "Octarine Core",
+        slot = "amulet",
+        desc = "+25 HP, +10 armor, +10 mana. Unique passive: reduces active equipment and teleport cooldowns by 25%.",
+        buffs = { health = 25, armor = 10, mana = 10 },
+        cooldown_reduction = 0.25,
+        teleport_cooldown_reduction_percent = 0.25,
+        rarity = "epic",
+    },
+
     ["orb_of_frost"] = {
         name  = "Orb of Frost",
         slot  = "amulet",
@@ -381,28 +488,21 @@ EQUIPMENT.Definitions = {
     ["boots_of_travel"] = {
         name = "Boots of Travel",
         slot = "boots",
-        desc = "+15% speed. Teleport cooldown reduced by 15s. Active: opens the building teleport menu (1s cooldown, still uses teleport's own cooldown).",
+        desc = "+15% speed. Teleport cooldown reduced by 15s. Passive: allows teleporting to allied lane creeps.",
         buffs = { speed = 15 },
         teleport_cd_reduction = 15,
-        active = {
-            cooldown = 1,
-            open_building_tp_menu = true,
-            sound = "dota/Items_teleport_scroll.ogg",
-        },
+        teleport_target_creeps = true,
         rarity = "rare",
         crafted = true,
     },
     ["boots_of_travel_2"] = {
         name = "Boots of Travel II",
         slot = "boots",
-        desc = "+20% speed. Teleport cooldown reduced by 30s. Active: opens the building teleport menu (1s cooldown, still uses teleport's own cooldown).",
+        desc = "+20% speed. Teleport cooldown reduced by 30s. Passive: allows teleporting to allied lane creeps and allied players.",
         buffs = { speed = 20 },
         teleport_cd_reduction = 30,
-        active = {
-            cooldown = 1,
-            open_building_tp_menu = true,
-            sound = "dota/Items_teleport_scroll.ogg",
-        },
+        teleport_target_creeps = true,
+        teleport_target_players = true,
         rarity = "epic",
         crafted = true,
     },
@@ -627,17 +727,19 @@ regen_flat = 3,
 	    ["quelling_blade"] = {
         name = "Quelling Blade",
         slot = "offhand",
-        desc = "+1 damage. +5 bonus damage to creeps.",
+        desc = "+1 damage, +5 bonus damage to creeps. Active: Chop — instantly destroys a tree within 150 units. 4s cooldown.",
         buffs = { damage = 1 },
-        creep_bonus = 5,     -- доп. урон по book_dota_creep_base
+        creep_bonus = 5,
+        active = { chop_tree = true, range = 150, cooldown = 4 },
         rarity = "common",
     },
     ["battle_fury"] = {
         name = "Battle Fury",
         slot = "weapon",
-        desc = "+6 damage, +2 mana. +6 bonus damage to creeps. Attacks splash 30% damage to nearby enemies.",
+        desc = "+6 damage, +2 mana. +6 bonus damage to creeps. Attacks splash 30% damage to nearby enemies. Active: Chop — instantly destroys a tree within 150 units. 3s cooldown.",
         buffs = { damage = 6, mana = 2 },
         creep_bonus = 6,
+        active = { chop_tree = true, range = 150, cooldown = 3 },
         cleave = {
             radius = 125,        -- радиус AoE
             percent = 0.30,      -- 30% урона основной атаки
@@ -647,7 +749,24 @@ regen_flat = 3,
 				crafted = true,
 
     },
-	    ["imp_claw"] = {
+	    ["hand_of_midas"] = {
+        name = "Hand of Midas",
+        slot = "gloves",
+        desc = "+4% movement speed. Active: instantly kills an enemy or neutral creep within 550 units, granting triple creep XP and triple creep bounty plus 15 gold. Cannot target bosses, mini-bosses or Roshan. 70s cooldown.",
+        buffs = { speed = 4 },
+        active = { hand_of_midas = true, range = 550, cooldown = 70 },
+        rarity = "epic",
+    },
+    ["ghost_scepter"] = {
+        name = "Ghost Scepter",
+        slot = "weapon",
+        desc = "+15 HP, +5 mana. Active: enter a bright green ghost form for 4s. Only equipment damage and eligible spell-book damage can hurt you, but those sources deal 30% extra damage. 22s cooldown.",
+        buffs = { health = 15, mana = 5 },
+        active = { ghost_scepter = true, duration = 4, cooldown = 22 },
+        rarity = "rare",
+    },
+
+    ["imp_claw"] = {
         name = "Imp Claw",
         slot = "offhand",
         desc = "-6 damage. 15% chance to crit for 250% damage.",
@@ -1316,6 +1435,15 @@ EQUIPMENT.ShopPrices = {
 	    ["orb_of_blight"]  = 100,
 
 	    ["wind_lace"]      = 50,
+    ["octarine_core"] = 400,
+    ["hand_of_midas"] = 250,
+    ["ghost_scepter"] = 200,
+    ["blink_dagger"]   = 250,
+    ["euls_scepter_of_divinity"] = 250,
+    ["wind_waker"] = 450,
+    ["arcane_blink"] = 500,
+    ["swift_blink"] = 500,
+    ["overwhelming_blink"] = 500,
     ["orb_of_frost"]   = 100,
     ["orb_of_venom"]   = 100,
 	    ["blade_mail"] = 200,

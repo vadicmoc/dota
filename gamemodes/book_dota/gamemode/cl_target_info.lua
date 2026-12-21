@@ -311,32 +311,20 @@ hook.Add("Think", "BookDota_TrackHealthChanges", function()
     local now = CurTime()
     local lp = LocalPlayer()
 
-    for _, ent in ipairs(ents.GetAll()) do
-        if not IsValid(ent) then
-            TargetHealthCache[ent] = nil
-            continue
-        end
-
-        if not ent.Health or not ent:Health() then continue end
-        if not (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot() or ent.GetTeamId or ent.CreepClass) then continue end
-        if ent:IsWorld() then continue end
-
-        local hp     = ent:Health()
-        local lastHp = TargetHealthCache[ent]
+    -- Damage floaters for other entities arrive through net messages.
+    -- Only local-player healing needs HP-difference tracking.
+    if IsValid(lp) then
+        local hp = lp:Health()
+        local lastHp = TargetHealthCache[lp]
 
         if lastHp then
             local diff = hp - lastHp
-
-            if diff > 0 then
-                -- Лечение показываем только для LocalPlayer
-                if diff < 500 and ent == lp then
-                    AddFloater(ent, diff, "heal", true)
-                end
+            if diff > 0 and diff < 500 then
+                AddFloater(lp, diff, "heal", true)
             end
-            -- Урон (diff < 0) НЕ обрабатываем: он приходит через net
         end
 
-        TargetHealthCache[ent] = hp
+        TargetHealthCache[lp] = hp
     end
 
     -- Чистим старые флоатеры
@@ -527,44 +515,7 @@ hook.Add("HUDPaint", "BookDota_TargetInfoHUD", function()
     local lp = LocalPlayer()
     if not IsValid(lp) then return end
 
-    -- Сбрасываем флаг: если ниже выйдем раньше — панель не рисуется,
-    -- и phasehud не будет сдвигаться.
-    BOOK_DOTA._TargetInfoDrawnAt = nil
-
     if lp:GetNWBool("InLobby", false) then return end
-
-    local t = lp:Team()
-    if t ~= 2 and t ~= 3 then return end
-
-    if vgui.CursorVisible() and IsValid(vgui.GetKeyboardFocus()) then return end
-
-    local tr = lp:GetEyeTrace()
-    local target = tr.Entity
-    if not IsValid(target) then return end
-    if target == lp then return end
-    if target:IsWorld() then return end
-
-    local isValidTarget = target:IsPlayer()
-                        or target:IsNextBot()
-                        or target:IsNPC()
-                        or target.GetTeamId
-                        or target.CreepClass
-
-    if not isValidTarget then return end
-
-    if lp:GetPos():DistToSqr(target:GetPos()) > 2000 * 2000 then return end
-
-    -- =========================================================
-    -- NEW: панель реально будет нарисована — запоминаем её низ,
-    -- чтобы cl_phasehud.lua сдвинул day/night-индикатор ниже.
-    -- panelY = 80, panelH = 48  →  низ = 128
-    -- =========================================================
-    BOOK_DOTA._TargetInfoDrawnAt  = CurTime()
-    BOOK_DOTA._TargetInfoBottomY  = 80 + 48
-    -- =========================================================
-
-    local name = GetTargetName(target)
-    local hp, maxHp = GetTargetHP(target)
 
     local t = lp:Team()
     if t ~= 2 and t ~= 3 then return end
@@ -595,9 +546,11 @@ hook.Add("HUDPaint", "BookDota_TargetInfoHUD", function()
     local cx = ScrW() / 2
     local panelW = 220
     local panelH = 48
-    local panelX = cx - panelW / 2
-    local panelY = 80
-
+    local panelX, panelY = cx - panelW / 2, 105
+    if BOOK_DOTA.HUDLayout and BOOK_DOTA.HUDLayout.GetPosition then
+        panelX, panelY = BOOK_DOTA.HUDLayout.GetPosition("target", panelX, panelY)
+    end
+    cx = panelX + panelW / 2
     draw.RoundedBox(6, panelX, panelY, panelW, panelH, COL_BG)
     surface.SetDrawColor(COL_BORDER)
     surface.DrawOutlinedRect(panelX, panelY, panelW, panelH, 1)

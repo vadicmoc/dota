@@ -33,6 +33,7 @@ BOOK_DOTA.PREGAME_FIELDS = {
             { label = "Third Person",   value = 2 },
             { label = "Rich Mode",      value = 3 },
             { label = "Defense (PvE)",  value = 4 },
+            { label = "Shared Gold",     value = 5 },
         },
     },
     {

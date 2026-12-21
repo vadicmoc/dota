@@ -26,7 +26,7 @@ local function ApplyPregameFromConVars()
     -- GAME MODE
     -- =========================================================
     local mode = GetInt("bookdota_gamemode", nil)
-    if mode and mode >= 1 and mode <= 4 then
+    if mode and mode >= 1 and mode <= 5 then
         BOOK_DOTA.GAME_MODE = mode
     end
 

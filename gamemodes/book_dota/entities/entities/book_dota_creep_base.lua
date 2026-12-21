@@ -48,6 +48,77 @@ ENT.HoverCheckInterval  = 0.05
 
 if SERVER then
     util.AddNetworkString("BookDota_CreepDeathFX")
+
+    -- During the first 10 seconds after spawning, creeps pass through
+    -- other creeps and Dota buildings. World collision remains unchanged.
+    -- This gives a wave time to spread out before normal blocking resumes.
+    local function IsDotaCreep(ent)
+        return IsValid(ent) and ent.CreepClass ~= nil
+    end
+
+    local function IsDotaBuilding(ent)
+        if not IsValid(ent) then return false end
+        local class = ent:GetClass()
+        return string.StartWith(class, "thaum_")
+    end
+
+    local function EnableBuildingCustomCollision(ent)
+        if not IsValid(ent) or not IsDotaBuilding(ent) then return end
+        ent:SetCustomCollisionCheck(true)
+    end
+
+    hook.Add("InitPostEntity", "BookDota_CreepBuildingCollisionSetup", function()
+        for _, ent in ipairs(ents.GetAll()) do
+            EnableBuildingCustomCollision(ent)
+        end
+    end)
+
+    hook.Add("OnEntityCreated", "BookDota_CreepBuildingCollisionSetup", function(ent)
+        timer.Simple(0, function()
+            EnableBuildingCustomCollision(ent)
+        end)
+    end)
+
+    hook.Add("ShouldCollide", "BookDota_CreepSpawnCollisionGrace", function(entA, entB)
+        if not IsValid(entA) or not IsValid(entB) then return end
+
+        local aCreep = IsDotaCreep(entA)
+        local bCreep = IsDotaCreep(entB)
+        local now = CurTime()
+
+        if aCreep and bCreep then
+            local aGrace = (entA._SpawnCollisionGraceUntil or 0) > now
+            local bGrace = (entB._SpawnCollisionGraceUntil or 0) > now
+            if aGrace or bGrace then return false end
+            return
+        end
+
+        if aCreep and (entA._SpawnCollisionGraceUntil or 0) > now
+            and IsDotaBuilding(entB) then
+            return false
+        end
+
+        if bCreep and (entB._SpawnCollisionGraceUntil or 0) > now
+            and IsDotaBuilding(entA) then
+            return false
+        end
+
+        -- Keep the existing rule: allied creeps can pass through their own Ancient.
+        local creep, ancient
+        if aCreep and entB:GetClass() == "thaum_fountain" then
+            creep, ancient = entA, entB
+        elseif bCreep and entA:GetClass() == "thaum_fountain" then
+            creep, ancient = entB, entA
+        else
+            return
+        end
+
+        local creepTeam = tonumber(creep.TeamIdAssign) or 0
+        local ancientTeam = ancient.GetTeamId and ancient:GetTeamId() or 0
+        if creepTeam ~= 0 and creepTeam == ancientTeam then
+            return false
+        end
+    end)
 end
 
 -- =========================================================
@@ -105,7 +176,27 @@ function ENT:ManualMove(dir, speed)
     dir:Normalize()
 
     speed = speed or self.RunSpeed or 140
-    local step = speed * FrameTime()
+    if self._OverwhelmingBlinkSlowUntil and CurTime() < self._OverwhelmingBlinkSlowUntil then
+        speed = speed * (self._OverwhelmingBlinkSlowMultiplier or 0.9)
+    elseif self._OverwhelmingBlinkSlowUntil then
+        self._OverwhelmingBlinkSlowUntil = nil
+        self._OverwhelmingBlinkSlowMultiplier = nil
+    end
+
+    -- Move on a fixed 30 Hz cadence. coroutine.wait() is not guaranteed
+    -- to resume at exactly the requested interval on every server tick.
+    -- A fixed step prevents multiple early resumes from multiplying speed.
+    local now = CurTime()
+    local moveInterval = 1 / 30
+    local lastMove = self._lastManualMoveTime
+
+    if lastMove and now - lastMove < moveInterval then
+        return true
+    end
+
+    self._lastManualMoveTime = now
+
+    local step = speed * moveInterval
     if step <= 0 then return false end
 
     local pos = self:GetPos()
@@ -145,7 +236,8 @@ maxs   = self.CollisionMaxs or Vector(16, 16, 72),
         mins   = Vector(-16, -16, 0),
         maxs   = Vector(16, 16, 72),
         filter = self,
-        mask   = MASK_PLAYERSOLID_BRUSHONLY,
+        -- Include displacement and other player-solid ground surfaces.
+        mask   = MASK_PLAYERSOLID,
     })
 
     if not groundTr.Hit or groundTr.StartSolid then
@@ -261,6 +353,21 @@ function ENT:Initialize()
             self:SetNWInt("BookDota_MaxHP", self.MaxHealth)
             self:SetNWInt("BookDota_HP", self:Health())
         end
+    end)
+
+    -- Первые 10 секунд после появления отключаем физическую solid-коллизию
+    -- сущности. Ручное движение всё равно проверяет геометрию мира через
+    -- TraceHull в ManualMove/SnapToGround, поэтому крипы могут разойтись,
+    -- не блокируя друг друга и постройки.
+    self._SpawnCollisionGraceUntil = CurTime() + 10
+    self:SetNotSolid(true)
+
+    timer.Simple(10, function()
+        if not IsValid(self) or self._dying then return end
+        self:SetNotSolid(false)
+        self:SetSolid(SOLID_BBOX)
+        self:SetCollisionGroup(COLLISION_GROUP_NPC)
+        self:SetCustomCollisionCheck(true)
     end)
 
     -- Физика
@@ -572,8 +679,10 @@ function ENT:CheckPlayerBlock()
     local myTeam = self.TeamIdAssign or 0
 
     local blockedBy = nil
-    for _, ply in ipairs(player.GetAll()) do
-        if not IsValid(ply) or not ply:Alive() then continue end
+    -- Query only entities close enough to block this creep instead of
+    -- iterating over every player on the server for every creep.
+    for _, ply in ipairs(ents.FindInSphere(myPos, 64)) do
+        if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then continue end
         if ply:Team() ~= myTeam then continue end
 
         local d2 = myPos:DistToSqr(ply:GetPos())
@@ -763,7 +872,7 @@ function ENT:Die(dmg)
         if data then
             data.round_creep_kills = (data.round_creep_kills or 0) + 1
             local bounty = self.Bounty or 0
-            data.gold = (data.gold or 0) + bounty
+            BOOK_DOTA:AddPlayerGold(attacker, bounty)
 
             if BOOK_DOTA.NotifyGoldGain then
                 BOOK_DOTA:NotifyGoldGain(attacker, bounty)
@@ -870,29 +979,10 @@ function ENT:Die(dmg)
     self:SetNotSolid(true)
     self:SetMoveType(MOVETYPE_NONE)
 
-    local deathPos   = pos
-    local deathModel = self:GetModel()
-    local entIndex   = self:EntIndex()
-
     self:Remove()
 
-    local checks = 0
-    timer.Create("BookDota_CreepRagCleanup_" .. tostring(entIndex), 0.1, 10, function()
-        checks = checks + 1
-        if not deathPos then
-            timer.Remove("BookDota_CreepRagCleanup_" .. tostring(entIndex))
-            return
-        end
-        for _, rag in ipairs(ents.FindInSphere(deathPos, 120)) do
-            if IsValid(rag) and rag:GetClass() == "prop_ragdoll"
-                and rag:GetModel() == deathModel then
-                rag:Remove()
-            end
-        end
-        if checks >= 10 then
-            timer.Remove("BookDota_CreepRagCleanup_" .. tostring(entIndex))
-        end
-    end)
+    -- OnRemove already performs one nearby-ragdoll cleanup.
+    -- Repeating the same spatial search ten more times per death was redundant.
 end
 
 -- =========================================================
@@ -1216,6 +1306,7 @@ function ENT:LaneBehaviour()
 
     local wpPos = wp:GetPos()
     local stuckTimer = 0
+    local lastStuckCheck = CurTime()
 
     while IsValid(self) and IsValid(wp) do
         local enemy = self:GetEnemy()
@@ -1245,7 +1336,8 @@ function ENT:LaneBehaviour()
             end
 
             stuckTimer = 0
-            coroutine.yield()
+            lastStuckCheck = CurTime()
+            coroutine.wait(0.03)
 
         else
             local myPos = self:GetPos()
@@ -1260,7 +1352,8 @@ function ENT:LaneBehaviour()
                 end
                 wpPos = wp:GetPos()
                 stuckTimer = 0
-                coroutine.yield()
+                lastStuckCheck = CurTime()
+                coroutine.wait(0.03)
             else
                 local dir = wpPos - myPos
                 dir.z = 0
@@ -1271,8 +1364,11 @@ function ENT:LaneBehaviour()
                     end
                     self:UpdateActivity(ACT_HL2MP_RUN_FAST, self.RunSpeed)
                     stuckTimer = 0
+                    lastStuckCheck = CurTime()
                 else
-                    stuckTimer = stuckTimer + FrameTime()
+                    local stuckNow = CurTime()
+                    stuckTimer = stuckTimer + math.max(0, stuckNow - lastStuckCheck)
+                    lastStuckCheck = stuckNow
                     self:UpdateActivity(ACT_HL2MP_RUN_FAST, 0)
 
                     if stuckTimer > 3 then
@@ -1288,7 +1384,7 @@ function ENT:LaneBehaviour()
                     end
                 end
 
-                coroutine.yield()
+                coroutine.wait(0.03)
             end
         end
     end
@@ -1336,7 +1432,7 @@ function ENT:RunBehaviour()
                         break
                     end
 
-                    coroutine.yield()
+                    coroutine.wait(0.03)
                 end
 
                 self._cachedEnemy       = nil
@@ -1397,7 +1493,7 @@ function ENT:RunBehaviour()
                             end
                         end
 
-                        coroutine.yield()
+                        coroutine.wait(0.03)
                     end
 
                     self._cachedEnemy = nil
@@ -1430,6 +1526,7 @@ function ENT:UpdateActivity(act, speed)
     if (speed or 0) <= 0 then
         self._movingSpeed = 0
         self._movingDir   = nil
+        self._lastManualMoveTime = nil
         self:SetVelocity(Vector(0, 0, 0))
     end
 
@@ -1474,18 +1571,25 @@ if CLIENT then
         local emitter = ParticleEmitter(pos)
         if not emitter then return end
 
+        local now = CurTime()
         table.insert(deathBursts, {
-            pos     = pos,
-            endTime = CurTime() + 0.8,
-            emitter = emitter,
+            pos      = pos,
+            endTime  = now + 0.8,
+            nextEmit = now,
+            emitter  = emitter,
         })
     end)
 
     hook.Add("Think", "BookDota_CreepDeathFXThink", function()
+        local now = CurTime()
+
         for i = #deathBursts, 1, -1 do
             local burst = deathBursts[i]
 
-            if CurTime() < burst.endTime then
+            -- Emit particles at 20 Hz instead of every client frame.
+            if now < burst.endTime and now >= (burst.nextEmit or 0) then
+                burst.nextEmit = now + 0.05
+
                 for _ = 1, 2 do
                     local dir = VectorRand()
                     dir.z = math.abs(dir.z) + 0.3
@@ -1539,7 +1643,9 @@ if SERVER then
         "book_dota_creep_lane_catapult",
     }
 
-    hook.Add("Think", "BookDota_CreepDeathFallback", function()
+    -- A full class scan every server frame is unnecessary for death recovery.
+    -- Check at 10 Hz; normal damage handling still kills creeps immediately.
+    timer.Create("BookDota_CreepDeathFallback", 0.1, 0, function()
         for _, class in ipairs(CREEP_CLASSES) do
             for _, ent in ipairs(ents.FindByClass(class)) do
                 if IsValid(ent) and not ent._dying and ent.Health and ent:Health() <= 0 then

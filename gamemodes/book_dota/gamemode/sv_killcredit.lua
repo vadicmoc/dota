@@ -186,7 +186,7 @@ if not killer then
 
     killerData.kills     = (killerData.kills or 0) + 1
     killerData.lifeKills = (killerData.lifeKills or 0) + 1
-    killerData.gold      = (killerData.gold or 0) + gold
+    BOOK_DOTA:AddPlayerGold(killer, gold)
     if BOOK_DOTA.NotifyGoldGain then
         BOOK_DOTA:NotifyGoldGain(killer, gold)
     end

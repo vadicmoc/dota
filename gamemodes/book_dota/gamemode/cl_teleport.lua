@@ -12,6 +12,8 @@ local TP = {
 local CAST_TIME       = 3.0     -- для прогресс-бара (синхронизировано с сервером)
 local COOLDOWN_TIME   = 60.0
 
+BOOK_DOTA.TeleportStatus = TP
+
 -- =========================================================
 -- СЕТЬ
 -- =========================================================
@@ -139,6 +141,13 @@ local HUD_GAP       = 16
 local HUD_PORTRAIT  = 96
 local HUD_BOTTOM    = 20
 
+local function GetHUDPosition(id, defaultX, defaultY)
+    if BOOK_DOTA.HUDLayout and BOOK_DOTA.HUDLayout.GetPosition then
+        return BOOK_DOTA.HUDLayout.GetPosition(id, defaultX, defaultY)
+    end
+    return defaultX, defaultY
+end
+
 hook.Add("HUDPaint", "BookDota_Teleport_HUD", function()
     local ply = LocalPlayer()
     if not IsValid(ply) then return end
@@ -166,8 +175,9 @@ hook.Add("HUDPaint", "BookDota_Teleport_HUD", function()
     local portraitX = HUD_X + HUD_BAR_W + HUD_GAP
     local portraitY = ScrH() - HUD_BOTTOM - HUD_PORTRAIT
 
-    local bx = portraitX + HUD_PORTRAIT + HUD_GAP
-    local by = portraitY + (HUD_PORTRAIT - BOX_SIZE) / 2
+    local defaultBX = portraitX + HUD_PORTRAIT + HUD_GAP
+    local defaultBY = portraitY + (HUD_PORTRAIT - BOX_SIZE) / 2
+    local bx, by = GetHUDPosition("teleport", defaultBX, defaultBY)
 
     -- Тень + рамка
     draw.RoundedBox(4, bx - 3, by - 3, BOX_SIZE + 6, BOX_SIZE + 6, Color(0, 0, 0, 180))
@@ -328,8 +338,7 @@ local manaFrac = math.Clamp(mana / manaMax, 0, 1)
     local MANA_GAP = 15
 
     -- Позиция: слева от кнопки TP
-    local mx = bx - MANA_W - MANA_GAP
-    local my = by
+    local mx, my = GetHUDPosition("mana", defaultBX - MANA_W - MANA_GAP, defaultBY)
 
     -- Цвета (светло-голубой)
     local manaBase = Color(60, 160, 255, 245)
@@ -413,6 +422,109 @@ hook.Add("PlayerBindPress", "BookDota_Teleport_BlockWeaponKeys", function(ply, b
         return true
     end
 end)
+
+-- =========================================================
+-- TELEPORT DESTINATION HOLOGRAMS
+-- Blue translucent copy of the channeling player, visible to everyone.
+-- =========================================================
+local teleportGhosts = {}
+local ghostMaterial = Material("models/debug/debugwhite")
+
+local function RemoveTeleportGhost(casterIndex)
+    local ghost = teleportGhosts[casterIndex]
+    if not ghost then return end
+    if IsValid(ghost.model) then ghost.model:Remove() end
+    teleportGhosts[casterIndex] = nil
+end
+
+net.Receive("BookDota_Teleport_Ghost", function()
+    local enabled = net.ReadBool()
+    local casterIndex = net.ReadUInt(16)
+
+    if not enabled then
+        RemoveTeleportGhost(casterIndex)
+        return
+    end
+
+    local targetIndex = net.ReadUInt(16)
+    local targetPos = net.ReadVector()
+    local caster = Entity(casterIndex)
+    if not IsValid(caster) then return end
+
+    RemoveTeleportGhost(casterIndex)
+
+    local modelPath = caster:GetModel()
+    if not modelPath or modelPath == "" then return end
+
+    local ghostModel = ClientsideModel(modelPath, RENDERGROUP_TRANSLUCENT)
+    if not IsValid(ghostModel) then return end
+
+    ghostModel:SetNoDraw(true)
+    ghostModel:SetSkin(caster:GetSkin() or 0)
+    for _, bodygroup in ipairs(caster:GetBodyGroups() or {}) do
+        ghostModel:SetBodygroup(bodygroup.id, caster:GetBodygroup(bodygroup.id))
+    end
+
+    teleportGhosts[casterIndex] = {
+        caster = caster,
+        targetIndex = targetIndex,
+        targetPos = targetPos,
+        model = ghostModel
+    }
+end)
+
+hook.Add("PostDrawTranslucentRenderables", "BookDota_Teleport_GhostRender", function()
+    for casterIndex, ghost in pairs(teleportGhosts) do
+        local caster = ghost.caster
+        local model = ghost.model
+
+        if not IsValid(caster) or not IsValid(model) then
+            RemoveTeleportGhost(casterIndex)
+            continue
+        end
+
+        local target = ghost.targetIndex > 0 and Entity(ghost.targetIndex) or nil
+        local basePos = IsValid(target) and target:GetPos() or ghost.targetPos
+        local topZ = 48
+
+        if IsValid(target) and target.OBBMaxs then
+            topZ = math.max(target:OBBMaxs().z, 24) + 10
+        end
+
+        local pos = basePos + Vector(0, 0, topZ)
+        model:SetPos(pos)
+        model:SetAngles(Angle(0, caster:EyeAngles().y, 0))
+        model:SetupBones()
+
+        render.SuppressEngineLighting(true)
+        render.MaterialOverride(ghostMaterial)
+        render.SetColorModulation(0.12, 0.72, 1)
+        render.SetBlend(0.34)
+        model:DrawModel()
+        render.SetBlend(1)
+        render.SetColorModulation(1, 1, 1)
+        render.MaterialOverride(nil)
+        render.SuppressEngineLighting(false)
+    end
+end)
+
+hook.Add("EntityRemoved", "BookDota_Teleport_GhostCleanup", function(ent)
+    local index = ent:EntIndex()
+    RemoveTeleportGhost(index)
+
+    for casterIndex, ghost in pairs(teleportGhosts) do
+        if ghost.targetIndex == index then
+            RemoveTeleportGhost(casterIndex)
+        end
+    end
+end)
+
+hook.Add("ShutDown", "BookDota_Teleport_GhostShutdown", function()
+    for casterIndex in pairs(teleportGhosts) do
+        RemoveTeleportGhost(casterIndex)
+    end
+end)
+
 -- =========================================================
 -- СБРОС ПРИ ЗАХОДЕ
 -- =========================================================

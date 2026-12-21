@@ -108,7 +108,7 @@ local function BuildMenuData(ply)
 
     return {
         stock = CopyStock(),
-        gold = data and (data.gold or 0) or 0,
+        gold = BOOK_DOTA:GetPlayerGold(ply),
         stockRemaining = math.max(0, (GMER.NextStockRefresh or CurTime()) - CurTime()),
         merchantRemaining = math.max(0, (GMER.NextMove or CurTime()) - CurTime()),
         soldOut = available == 0,
@@ -282,7 +282,7 @@ net.Receive("LOTB_GemMerchant_Buy", function(_, ply)
     end
 
     local price = tonumber(item.price) or GMER.PRICES[item.rarity] or 25
-    if (data.gold or 0) < price then
+    if BOOK_DOTA:GetPlayerGold(ply) < price then
         SendUpdate(ply, "Not enough gold.")
         return
     end
@@ -292,9 +292,14 @@ net.Receive("LOTB_GemMerchant_Buy", function(_, ply)
         return
     end
 
-    data.gold = (data.gold or 0) - price
+    local spent = BOOK_DOTA:SpendPlayerGold(ply, price)
+    if not spent then
+        SendUpdate(ply, "Not enough gold.")
+        return
+    end
+
     if not LOTB_GEMS.GiveGem(ply, item.color, item.rarity) then
-        data.gold = data.gold + price
+        BOOK_DOTA:AddPlayerGold(ply, price)
         SendUpdate(ply, "The purchase failed.")
         return
     end

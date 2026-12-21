@@ -24,6 +24,90 @@ BOOK_DOTA.State = BOOK_DOTA.State or {
 }
 
 local S = BOOK_DOTA.State
+S.teamGold = S.teamGold or { [2] = 0, [3] = 0 }
+
+-- =========================================================
+-- ОБЩАЯ ЭКОНОМИКА ДЛЯ РЕЖИМА 5
+-- =========================================================
+function BOOK_DOTA:IsSharedGoldMode()
+    return self.GAME_MODE == 5
+end
+
+function BOOK_DOTA:GetTeamGold(team)
+    if not team then return 0 end
+    S.teamGold = S.teamGold or { [2] = 0, [3] = 0 }
+    return math.max(0, tonumber(S.teamGold[team]) or 0)
+end
+
+function BOOK_DOTA:SetTeamGold(team, amount)
+    if team ~= 2 and team ~= 3 then return 0 end
+    S.teamGold = S.teamGold or { [2] = 0, [3] = 0 }
+    amount = math.max(0, math.floor(tonumber(amount) or 0))
+    S.teamGold[team] = amount
+
+    -- data.gold остаётся зеркалом общего счёта для старых HUD/таблиц.
+    for _, data in pairs(S.players or {}) do
+        if data and data.team == team then
+            data.gold = amount
+        end
+    end
+
+    return amount
+end
+
+function BOOK_DOTA:GetPlayerGold(ply)
+    if not IsValid(ply) then return 0 end
+    local data = S.players[ply:SteamID64()]
+    if not data then return 0 end
+
+    if self:IsSharedGoldMode() and data.team then
+        return self:GetTeamGold(data.team)
+    end
+
+    return math.max(0, tonumber(data.gold) or 0)
+end
+
+function BOOK_DOTA:AddTeamGold(team, amount)
+    if team ~= 2 and team ~= 3 then return 0 end
+    return self:SetTeamGold(team, self:GetTeamGold(team) + (tonumber(amount) or 0))
+end
+
+function BOOK_DOTA:AddPlayerGold(ply, amount)
+    if not IsValid(ply) then return 0 end
+    local data = S.players[ply:SteamID64()]
+    if not data then return 0 end
+
+    amount = math.floor(tonumber(amount) or 0)
+    if self:IsSharedGoldMode() and data.team then
+        return self:AddTeamGold(data.team, amount)
+    end
+
+    data.gold = math.max(0, (tonumber(data.gold) or 0) + amount)
+    return data.gold
+end
+
+function BOOK_DOTA:SpendPlayerGold(ply, amount)
+    amount = math.max(0, math.floor(tonumber(amount) or 0))
+    local balance = self:GetPlayerGold(ply)
+    if balance < amount then return false, balance end
+
+    self:AddPlayerGold(ply, -amount)
+    return true, self:GetPlayerGold(ply)
+end
+
+function BOOK_DOTA:GetTeamPlayerCount(team)
+    local count = 0
+    for _, data in pairs(S.players or {}) do
+        if data and data.team == team and data.role then
+            count = count + 1
+        end
+    end
+    return count
+end
+
+local function CountPlayersInGoldTeam(team)
+    return BOOK_DOTA:GetTeamPlayerCount(team)
+end
 
 -- =========================================================
 -- ЛОББИ
@@ -452,14 +536,20 @@ net.Receive("BookDota_PickTeam", function(_, ply)
     BOOK_DOTA:RemoveFromLobby(ply)
 -- в конце PickTeam, после RemoveFromLobby и спавна:
 BOOK_DOTA:PushUIFlow(ply, "game")
-    local baseGold = BOOK_DOTA.CONFIG.START_GOLD_BASE + (BOOK_DOTA.ROLE_GOLD[data.role] or 0)
-    
-    -- Если включен режим "Богатый", умножаем на 5
-    if BOOK_DOTA.GAME_MODE == 3 then
-        baseGold = baseGold * 5
+    local baseGold
+    if BOOK_DOTA:IsSharedGoldMode() then
+        -- Каждый вступивший игрок добавляет 100 золота в командную казну.
+        baseGold = BOOK_DOTA:AddTeamGold(team, 100)
+    else
+        baseGold = BOOK_DOTA.CONFIG.START_GOLD_BASE + (BOOK_DOTA.ROLE_GOLD[data.role] or 0)
+
+        -- Если включен режим "Богатый", умножаем на 5.
+        if BOOK_DOTA.GAME_MODE == 3 then
+            baseGold = baseGold * 5
+        end
+
+        data.gold = baseGold
     end
-    
-    data.gold = baseGold
 	data._hadFirstSpawn = false
     local model = BOOK_DOTA.GetRoleModel(team, data.role)
     if model then
@@ -469,7 +559,9 @@ BOOK_DOTA:PushUIFlow(ply, "game")
     ply:Spawn()
     ply:ChatPrint("You joined " .. team .. " as " .. BOOK_DOTA.ROLES[data.role].name)
 	ply:EmitSound("dota/ui_hero_picked.ogg", 75, 100)
-    ply:ChatPrint("Starting gold: " .. data.gold)
+    ply:ChatPrint(BOOK_DOTA:IsSharedGoldMode()
+        and ("Team starting gold: " .. BOOK_DOTA:GetPlayerGold(ply))
+        or ("Starting gold: " .. data.gold))
 	 BOOK_DOTA:FreezeAtSpawn(ply)
     timer.Simple(1, function()
         if IsValid(ply) then
@@ -907,10 +999,13 @@ function BOOK_DOTA:NextRoundOrMap()
         BOOK_DOTA:ChangeToRandomMap()
 
     elseif action == "vote" then
-        if BOOK_DOTA.StartMapVote then
-            BOOK_DOTA:StartMapVote()
+        if S.roundNumber < maxRounds then
+            S.roundNumber = S.roundNumber + 1
+            BOOK_DOTA:RestartRound()
+        elseif BOOK_DOTA.StartMapVote then
+            BOOK_DOTA.StartMapVote(false)
         else
-            print("[Dota] END_ACTION = 'vote', но BOOK_DOTA:StartMapVote не определён.")
+            print("[Dota] END_ACTION = 'vote', но BOOK_DOTA.StartMapVote не определён.")
         end
     end
 end
@@ -995,6 +1090,7 @@ function BOOK_DOTA:RestartRound()
     S.phase = "waiting"
     S.phaseEnd = 0
     S.matchStart = 0
+    S.teamGold = { [2] = 0, [3] = 0 }
     S.teamKills[BOOK_DOTA.CONFIG.TEAM_ATTACKER] = 0
     S.teamKills[BOOK_DOTA.CONFIG.TEAM_DEFENDER] = 0
     S.firstBlood = nil
@@ -1267,18 +1363,20 @@ function BOOK_DOTA:SyncScoreboard()
         }
     end
 
+    -- Пустой сервер/лобби: не рассылаем пустой scoreboard.
+    if #rows == 0 then return end
+
     net.Start("BookDota_Scoreboard")
         net.WriteTable(rows)
     net.Broadcast()
 end
 
 hook.Add("Think", "BookDota_ScoreboardThink", function()
-    if CurTime() < nextScoreboardSync then return end
-    nextScoreboardSync = CurTime() + 1.5
+    local now = CurTime()
+    if now < nextScoreboardSync then return end
+    nextScoreboardSync = now + 1.5
 
-    -- Не шлём, если в матче никого нет (лобби / пустой сервер)
-    if #BOOK_DOTA:GetPlayersInMatch() == 0 then return end
-
+    -- SyncScoreboard сам проверяет наличие игроков и делает только один проход.
     BOOK_DOTA:SyncScoreboard()
 end)
 -- =========================================================
@@ -1373,22 +1471,23 @@ hook.Add("PlayerDeath", "BookDota_Death", function(ply, inflictor, attacker)
     -- =========================================================
     -- КРАЖА ЗОЛОТА (GOLD STEAL)
     -- =========================================================
-    local victimGold = victimData.gold or 0
+    local victimGold = BOOK_DOTA:GetPlayerGold(ply)
     local stealAmount = 0
-    
+
     if victimGold > 0 then
-        -- Забираем 10% золота жертвы, но не более 50 монет
-        stealAmount = math.floor(victimGold * 0.10)
-        stealAmount = math.min(stealAmount, 50)
-        
-        -- Вычитаем у жертвы и добавляем убийце
-        victimData.gold = math.max(0, victimGold - stealAmount)
+        -- Забираем 10% баланса жертвы, но не более 50 монет.
+        stealAmount = math.min(math.floor(victimGold * 0.10), 50)
+        if BOOK_DOTA:IsSharedGoldMode() then
+            BOOK_DOTA:SpendPlayerGold(ply, stealAmount)
+        else
+            victimData.gold = math.max(0, victimGold - stealAmount)
+        end
         gold = gold + stealAmount
     end
 
     killerData.kills     = (killerData.kills or 0) + 1
     killerData.lifeKills = (killerData.lifeKills or 0) + 1
-    killerData.gold      = (killerData.gold or 0) + gold
+    BOOK_DOTA:AddPlayerGold(attacker, gold)
 	    BOOK_DOTA:NotifyGoldGain(attacker, gold)
     -- Анонс вызываем ОДИН раз (он же инкрементит _multikillCount)
     if BOOK_DOTA.ProcessKillAnnouncement then
@@ -1500,7 +1599,7 @@ hook.Add("PlayerDeath", "BookDota_Respawn", function(ply)
     -- =========================================================
     -- 1. ШТРАФ ЗА ЗОЛОТО (+1 сек за каждые 500g, макс +5 сек)
     -- =========================================================
-    local gold = data.gold or 0
+    local gold = BOOK_DOTA:GetPlayerGold(ply)
     local goldPenalty = math.min(math.floor(gold / 500), 5)
     
     -- =========================================================
@@ -1871,24 +1970,28 @@ local LANE_CREEP_CLASSES = {
 	 ["book_dota_creep_lane_catapult"] = true,
 }
 
-local function SpawnFromNode(node)
-    if not IsValid(node) then return end
-    if node._spawning then return end
+local function SpawnFromNode(node, forceSpawn)
+    if not IsValid(node) then return 0, "invalid node" end
+    if node._spawning then return 0, "node is already spawning" end
 
     node._spawning = true
-    local ok, err = pcall(RawSpawnFromNode, node)
+    local ok, result, reason = pcall(RawSpawnFromNode, node, forceSpawn == true)
     node._spawning = nil
 
     if not ok then
-        print("[Dota] SpawnFromNode error:", tostring(err))
+        print("[Dota] SpawnFromNode error:", tostring(result))
+        return 0, "Lua error: " .. tostring(result)
     end
+
+    return tonumber(result) or 0, reason
 end
 
-RawSpawnFromNode = function(node)
+-- Publish the node-spawn function as soon as the gamemode file is loaded.
+BOOK_DOTA.SpawnFromNode = SpawnFromNode
+
+RawSpawnFromNode = function(node, forceSpawn)
     local class = node:GetSpawnClass()
     if not class or class == "" then return end
-
-    BOOK_DOTA.SpawnFromNode = SpawnFromNode
 
     local timerName = "BookDota_NodeRespawn_" .. node:EntIndex()
 
@@ -1927,7 +2030,7 @@ RawSpawnFromNode = function(node)
     -- =========================================================
     if BOOK_DOTA.CREEPS and BOOK_DOTA.CREEPS[class] then
         local phase = BOOK_DOTA.State and BOOK_DOTA.State.phase
-        if phase ~= "battle" then
+        if phase ~= "battle" and not forceSpawn then
             ScheduleNext(1)
             return
         end
@@ -1989,9 +2092,16 @@ RawSpawnFromNode = function(node)
             return nil
         end
 
+        local spawnedCount = 0
+        local failedCount = 0
+
         for i = 1, count do
             local ent = ents.Create(class)
-            if not IsValid(ent) then continue end
+            if not IsValid(ent) then
+                failedCount = failedCount + 1
+                print("[Dota] SpawnFromNode: ents.Create failed for", class, "at node", node:EntIndex())
+                continue
+            end
 
             local pos = FindFreeSpawnPos(node:GetPos())
 
@@ -2040,7 +2150,13 @@ RawSpawnFromNode = function(node)
             ent.TeamIdAssign  = node:GetTeamId() or 0
 
             ent:Spawn()
+            if not IsValid(ent) then
+                failedCount = failedCount + 1
+                print("[Dota] SpawnFromNode: entity removed during Spawn for", class, "at node", node:EntIndex())
+                continue
+            end
             ent:Activate()
+            spawnedCount = spawnedCount + 1
 
             -- Прижать к полу через 0.05с (после инициализации физики)
             timer.Simple(0.05, function()
@@ -2072,7 +2188,7 @@ RawSpawnFromNode = function(node)
         end
 
         ScheduleNext(node:GetRespawnTime())
-        return
+        return spawnedCount, failedCount > 0 and (tostring(failedCount) .. " entity creation(s) failed") or nil
     end
 
     -- =========================================================
@@ -2372,12 +2488,7 @@ end)
         spawnNode._spawnedEnts = spawnNode._spawnedEnts or {}
         spawnNode._spawnedEnts[#spawnNode._spawnedEnts + 1] = ent
 
-        print(string.format(
-            "[Dota] Catapult spawned: lane=%s team=%d from node=%s (class=%s) at %s",
-            lane, team, tostring(spawnNode:EntIndex()),
-            spawnNode.GetSpawnClass and spawnNode:GetSpawnClass() or "?",
-            tostring(pos)
-        ))
+
     end
 end
 hook.Add("InitPostEntity", "BookDota_SpawnMapEntities", function()
@@ -2637,7 +2748,7 @@ concommand.Add("dota_gold", function(ply, cmd, args)
         return
     end
 
-    data.gold = math.max(0, (data.gold or 0) + amount)
+    local newBalance = BOOK_DOTA:AddPlayerGold(target, amount)
     if amount > 0 then
         BOOK_DOTA:NotifyGoldGain(target, amount)
     end
@@ -2646,7 +2757,7 @@ concommand.Add("dota_gold", function(ply, cmd, args)
 
     local sign = amount >= 0 and "+" or ""
     local line = string.format("[Dota] %s gold %s%d → %d",
-        target:Nick(), sign, amount, data.gold)
+        target:Nick(), sign, amount, newBalance)
 
     if IsValid(ply) then ply:ChatPrint(line) else print(line) end
     target:ChatPrint(line)
@@ -2675,26 +2786,31 @@ concommand.Add("dota_gold_all", function(ply, cmd, args)
     local sign = amount >= 0 and "+" or ""
     local affected = 0
 
-    -- 1) Раздаём золото всем, у кого есть запись в State.players
-    --    (в том числе тем, кто в лобби — как и в dota_gold)
+    -- В режиме 5 зачисляем сумму один раз на команду, а не каждому игроку отдельно.
+    local processedTeams = {}
     for _, p in ipairs(player.GetAll()) do
         if not IsValid(p) then continue end
         local data = BOOK_DOTA.State.players[p:SteamID64()]
         if not data then continue end
 
-        data.gold = math.max(0, (data.gold or 0) + amount)
-        affected = affected + 1
-        if amount > 0 then
-            BOOK_DOTA:NotifyGoldGain(p, amount)
+        local balance
+        if BOOK_DOTA:IsSharedGoldMode() and data.team then
+            if not processedTeams[data.team] then
+                balance = BOOK_DOTA:AddTeamGold(data.team, amount * BOOK_DOTA:GetTeamPlayerCount(data.team))
+                processedTeams[data.team] = true
+            else
+                balance = BOOK_DOTA:GetTeamGold(data.team)
+            end
+        else
+            balance = BOOK_DOTA:AddPlayerGold(p, amount)
         end
-        -- Каждому игроку — сообщение в чат
-        p:ChatPrint(string.format("[Dota] Gold %s%d → %d",
-            sign, amount, data.gold))
 
-        -- Админу (не себе) — строка в консоль, чтобы видеть, кому что ушло
+        affected = affected + 1
+        if amount > 0 then BOOK_DOTA:NotifyGoldGain(p, amount) end
+        p:ChatPrint(string.format("[Dota] Gold %s%d → %d", sign, amount, balance))
+
         if IsValid(ply) and ply ~= p then
-            print(string.format("[Dota] %s: gold %s%d → %d",
-                p:Nick(), sign, amount, data.gold))
+            print(string.format("[Dota] %s: gold %s%d → %d", p:Nick(), sign, amount, balance))
         end
     end
 
@@ -2734,16 +2850,31 @@ timer.Create("BookDota_PassiveGold", 3, 0, function()
     if not BOOK_DOTA.State then return end
     if BOOK_DOTA.State.phase ~= "battle" then return end
 
+    if BOOK_DOTA:IsSharedGoldMode() then
+        for _, team in ipairs({ 2, 3 }) do
+            local playerCount = CountPlayersInGoldTeam(team)
+            if playerCount <= 0 then continue end
+
+            -- 1 золото за каждого игрока команды за один трёхсекундный тик.
+            local balance = BOOK_DOTA:AddTeamGold(team, playerCount)
+            if balance >= 5000 and BOOK_DOTA.UnlockAchievement then
+                for _, ply in ipairs(player.GetAll()) do
+                    local data = BOOK_DOTA.State.players[ply:SteamID64()]
+                    if IsValid(ply) and data and data.team == team and data.role then
+                        BOOK_DOTA:UnlockAchievement(ply, "hoarder")
+                    end
+                end
+            end
+        end
+        return
+    end
+
     for _, ply in ipairs(player.GetAll()) do
         if not IsValid(ply) then continue end
-
         local data = BOOK_DOTA.State.players[ply:SteamID64()]
-        if not data then continue end
-        if not data.team or not data.role then continue end
+        if not data or not data.team or not data.role then continue end
 
-                data.gold = (data.gold or 0) + 1
-        
-        -- НОВОЕ: Проверка на Hoarder
+        data.gold = (data.gold or 0) + 1
         if data.gold >= 5000 and BOOK_DOTA.UnlockAchievement then
             BOOK_DOTA:UnlockAchievement(ply, "hoarder")
         end
@@ -2755,9 +2886,43 @@ concommand.Add("dota_mode", function(ply, cmd, args)
     
     local mode = tonumber(args[1])
     if not mode or not BOOK_DOTA.GAME_MODES[mode] then
-        local msg = "[Dota] Usage: dota_mode <1|2|3> (1=Default, 2=Thirdperson, 3=Rich)"
+        local msg = "[Dota] Usage: dota_mode <1-5> (1=Default, 2=Thirdperson, 3=Rich, 4=Defense, 5=Shared Gold)"
         if IsValid(ply) then ply:ChatPrint(msg) else print(msg) end
         return
+    end
+
+    local oldMode = BOOK_DOTA.GAME_MODE
+    if oldMode ~= mode then
+        if mode == 5 and oldMode ~= 5 then
+            -- При переключении в Shared Gold объединяем текущие личные балансы.
+            S.teamGold = { [2] = 0, [3] = 0 }
+            for _, data in pairs(S.players) do
+                if data and data.team then
+                    S.teamGold[data.team] = (S.teamGold[data.team] or 0) + (data.gold or 0)
+                end
+            end
+            for team, balance in pairs(S.teamGold) do
+                BOOK_DOTA:SetTeamGold(team, balance)
+            end
+        elseif oldMode == 5 and mode ~= 5 then
+            -- При выходе из режима делим командную казну поровну между игроками.
+            for _, team in ipairs({ 2, 3 }) do
+                local members = {}
+                for _, p in ipairs(player.GetAll()) do
+                    local data = S.players[p:SteamID64()]
+                    if IsValid(p) and data and data.team == team then
+                        members[#members + 1] = data
+                    end
+                end
+                local balance = BOOK_DOTA:GetTeamGold(team)
+                local share = #members > 0 and math.floor(balance / #members) or 0
+                local remainder = #members > 0 and (balance - share * #members) or 0
+                for i, data in ipairs(members) do
+                    data.gold = share + (i <= remainder and 1 or 0)
+                end
+            end
+            S.teamGold = { [2] = 0, [3] = 0 }
+        end
     end
 
     BOOK_DOTA.GAME_MODE = mode

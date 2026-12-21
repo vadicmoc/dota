@@ -7,11 +7,15 @@ BOOK_DOTA = BOOK_DOTA or {}
 local defaultTP      = KEY_T
 local defaultShop    = KEY_B
 local defaultPing    = KEY_F
+local defaultMapOverview = KEY_C
 local lastActiveUseTime     = 0
-local lastActiveCycleTime   = 0   -- ← новое (дебаунс смены активного предмета)
+local lastActiveCycleTime   = 0
+local lastTeleportKeyTime  = 0
+local TELEPORT_DOUBLE_TAP_WINDOW = 0.38
 local cvTP     = CreateClientConVar("bookdota_bind_tp",   tostring(defaultTP), true, false, "TP")
 local cvShop   = CreateClientConVar("bookdota_bind_shop", tostring(defaultShop), true, false, "Shop")
 local cvPing   = CreateClientConVar("bookdota_bind_ping", tostring(defaultPing), true, false, "Ping")
+local cvMapOverview = CreateClientConVar("bookdota_bind_map_overview", tostring(defaultMapOverview), true, false, "Map Overview")
 local cvActive = CreateClientConVar("bookdota_bind_active", tostring(KEY_R), true, false, "Active Item")
 local cvActivePrev = CreateClientConVar("bookdota_bind_active_prev", tostring(KEY_Z), true, false, "Previous Active Item")
 local cvActiveNext = CreateClientConVar("bookdota_bind_active_next", tostring(KEY_X), true, false, "Next Active Item")
@@ -23,6 +27,7 @@ BOOK_DOTA.BindActiveNext = cvActiveNext
 BOOK_DOTA.BindTP   = cvTP
 BOOK_DOTA.BindShop = cvShop
 BOOK_DOTA.BindPing = cvPing
+BOOK_DOTA.BindMapOverview = cvMapOverview
 BOOK_DOTA.BindActive = cvActive
 
 -- =========================================================
@@ -93,11 +98,27 @@ hook.Add("PlayerButtonDown", "BookDota_CustomBinds", function(ply, button)
         net.SendToServer()
         return
     end
-    -- Телепорт
+    -- Телепорт: одиночное нажатие открывает выбор на мини-карте,
+    -- двойное нажатие отправляет игрока на свой фонтан.
     if button == tpKey then
-        -- Логика телепорта (из cl_teleport.lua)
-        net.Start("BookDota_Teleport_Request")
-        net.SendToServer()
+        local now = CurTime()
+        if now - lastTeleportKeyTime < 0.12 then return end
+
+        local isDoubleTap = lastTeleportKeyTime > 0
+            and now - lastTeleportKeyTime <= TELEPORT_DOUBLE_TAP_WINDOW
+        lastTeleportKeyTime = isDoubleTap and 0 or now
+
+        if isDoubleTap then
+            if BOOK_DOTA.CancelTeleportSelection then
+                BOOK_DOTA.CancelTeleportSelection()
+            end
+            net.Start("BookDota_Teleport_Fountain")
+            net.SendToServer()
+        else
+            if BOOK_DOTA.BeginTeleportSelection then
+                BOOK_DOTA.BeginTeleportSelection()
+            end
+        end
         return
     end
 

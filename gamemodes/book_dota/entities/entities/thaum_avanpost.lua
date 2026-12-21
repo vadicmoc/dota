@@ -256,40 +256,7 @@ self._nextTeamXPTick = CurTime() + 60
     -- USE (нажатие E) — ТП
     ---------------------------------------------------------
     function ENT:Use(activator, caller)
-        if not IsValid(activator) or not activator:IsPlayer() then return end
-        if not activator:Alive() or activator:GetNWBool("InLobby", false) then return end
-
-        local myTeam = activator:Team()
-        if myTeam ~= 2 and myTeam ~= 3 then return end
-
-        -- ТП только если аванпост принадлежит игроку
-        if self:GetTeamId() ~= myTeam then
-            activator:ChatPrint("[Dota] This outpost does not belong to your team.")
-            return
-        end
-
-        local list = {}
-        -- Собираем список тауэров, фонтанов И аванпостов
-        for _, class in ipairs({ "thaum_tower", "thaum_fountain", "thaum_avanpost" }) do
-            for _, e in ipairs(ents.FindByClass(class)) do
-                if not IsValid(e) or e == self then continue end
-                if not e.GetTeamId then continue end
-                
-                -- Добавляем только свои и только живые
-                if e:GetTeamId() == myTeam and (not e.Health or e:Health() > 0) then
-                                       list[#list + 1] = {
-                        idx   = e:EntIndex(),
-                        class = e:GetClass(),
-                        pos   = { e:GetPos():Unpack() },
-                        label = e:GetNWString("BookDota_Label", ""),
-                    }
-                end
-            end
-        end
-
-        net.Start("BookDota_BuildingTP_OpenMenu")
-            net.WriteTable(list)
-        net.Send(activator)
+        -- Building interaction menu is temporarily disabled.
     end
 
     ---------------------------------------------------------

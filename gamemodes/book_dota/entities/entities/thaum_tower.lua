@@ -332,40 +332,7 @@ self:SetHealth(self:Health() - dmg)
     -- USE (нажатие E) — открыть GUI телепорта к союзной постройке
     -- =========================================================
     function ENT:Use(activator, caller)
-        if not IsValid(activator) or not activator:IsPlayer() then return end
-        if activator:GetNWBool("InLobby", false) then return end
-        if not activator:Alive() then return end
-
-        local myTeam = activator:Team()
-        if myTeam ~= 2 and myTeam ~= 3 then return end
-
-        local cls = self:GetClass()
-        if cls ~= "thaum_tower" and cls ~= "thaum_fountain" then return end
-
-        if not self.GetTeamId then return end
-        if self:GetTeamId() ~= myTeam then return end
-
-                local list = {}
-        for _, class in ipairs({ "thaum_tower", "thaum_fountain", "thaum_avanpost" }) do
-            for _, e in ipairs(ents.FindByClass(class)) do
-                if not IsValid(e) then continue end
-                if e == self then continue end
-                if not e.GetTeamId then continue end
-                if e:GetTeamId() ~= myTeam then continue end
-                if e.Health and e:Health() <= 0 then continue end
-
-                               list[#list + 1] = {
-                    idx   = e:EntIndex(),
-                    class = e:GetClass(),
-                    pos   = { e:GetPos():Unpack() },
-                    label = e:GetNWString("BookDota_Label", ""),
-                }
-            end
-        end
-
-        net.Start("BookDota_BuildingTP_OpenMenu")
-            net.WriteTable(list)
-        net.Send(activator)
+        -- Building interaction menu is temporarily disabled.
     end
     ---------------------------------------------------------
     -- Смерть тавера
@@ -450,7 +417,22 @@ self:SetHealth(self:Health() - dmg)
         -- =========================================================
         if killerTeam then
             local data = BOOK_DOTA and BOOK_DOTA.State and BOOK_DOTA.State.players
-            if data then
+            local teamGoldReward = 50
+            local lastHitGoldReward = 50
+            if BOOK_DOTA and BOOK_DOTA.IsSharedGoldMode and BOOK_DOTA:IsSharedGoldMode() then
+                -- Сохраняем прежнюю суммарную награду: по 50g за каждого игрока команды.
+                local teamMembers = 0
+                if data then
+                    for _, p in ipairs(player.GetAll()) do
+                        local pd = IsValid(p) and data[p:SteamID64()] or nil
+                        if pd and pd.team == killerTeam then
+                            teamMembers = teamMembers + 1
+                        end
+                    end
+                end
+                teamGoldReward = 50 * teamMembers
+                BOOK_DOTA:AddTeamGold(killerTeam, teamGoldReward)
+            elseif data then
                 for _, p in ipairs(player.GetAll()) do
                     if not IsValid(p) then continue end
                     local pd = data[p:SteamID64()]
@@ -463,10 +445,16 @@ self:SetHealth(self:Health() - dmg)
 
             -- Last hit bonus
             if IsValid(killer) and killer:IsPlayer() then
-                local kd = data[killer:SteamID64()]
+                local kd = data and data[killer:SteamID64()]
                 if kd then
-                    kd.gold = (kd.gold or 0) + 50
-                    killer:ChatPrint("[Tower] +50g (team +50g each) — tower destroyed!")
+                    if BOOK_DOTA:IsSharedGoldMode() then
+                        BOOK_DOTA:AddPlayerGold(killer, 50)
+                    else
+                        kd.gold = (kd.gold or 0) + 50
+                    end
+                    killer:ChatPrint(BOOK_DOTA:IsSharedGoldMode()
+                        and "[Tower] +50g per teammate and +50g last-hit bonus added to team treasury!"
+                        or "[Tower] +50g (team +50g each) — tower destroyed!")
                     killer:EmitSound("dota/ui_coins_big.ogg", 75, 100)
                 end
             end
@@ -479,8 +467,8 @@ self:SetHealth(self:Health() - dmg)
                 net.WriteUInt(killerTeam, 8)          -- команда-победитель
                 net.WriteUInt(myTeam or 0, 8)         -- чья башня была
                 net.WriteString(killer:Nick())
-                net.WriteUInt(50, 16)                 -- gold team
-                net.WriteUInt(50, 16)                 -- gold last hit
+                net.WriteUInt(math.min(teamGoldReward, 65535), 16) -- gold team
+                net.WriteUInt(lastHitGoldReward, 16) -- gold last hit
             net.Broadcast()
         else
             -- Никто не нанёс last hit (или команда не определилась) —

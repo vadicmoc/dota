@@ -54,7 +54,11 @@ BOOK_DOTA.GAME_MODES = {
 	[4] = {
     name = "Defense",
     desc = "Pure PvE. Survive endless waves of Dire creeps attacking your fountain.",
-},
+    },
+    [5] = {
+        name = "Shared Gold",
+        desc = "Each team shares one gold pool. Starting gold and passive income scale with team size.",
+    },
 }
 
 function BOOK_DOTA.GetCreepScalingMult(classname)
@@ -370,7 +374,7 @@ BOOK_DOTA.CREEPS = {
         damage      = 24,
         attackRange = 450,
         attackInterval = 1.4,
-        speed       = 90,
+        speed       = 98,
         detectRange = 300,
         bounty      = 19,
         hp_scale_per_minute  = 0.06,
@@ -381,7 +385,7 @@ BOOK_DOTA.CREEPS = {
             damage      = 24,
             attackRange = 450,
             attackInterval = 1.4,
-            speed       = 90,
+            speed       = 98,
             detectRange = 300,
             bounty      = 17,
             hp_scale_per_minute  = 0.06,
@@ -496,7 +500,7 @@ TEAM_COLORS = {
      ASSIST_WINDOW     = 30,    -- сек
     ASSIST_BASE_GOLD  = 10,     -- базовая награда
     ASSIST_GOLD_SHARE = 0.35,  -- доля 
-    START_GOLD_BASE     = 150,       -- базовое золото всем
+    START_GOLD_BASE     = 75,       -- базовое золото всем
 	    -- =========================================================
     --  ПОКУПКА БРОНИ
     -- =========================================================
@@ -510,12 +514,21 @@ TEAM_COLORS = {
     END_SLOWMO_TIME    = 2.0,      -- длительность замедления (сек)
     END_SLOWMO_SCALE   = 0.2,      -- множитель времени (0.2 = в 5 раз медленнее)
     END_DELAY          = 30.0,     -- пауза после конца матча до смены
-    END_ACTION         = "next_round",  -- "next_round" | "random_map" | "vote"
+    END_ACTION         = "vote",  -- "next_round" | "random_map" | "vote"
 	    -- Пул карт для random_map
     MAP_POOL = {
         "gm_construct",
         "gm_flatgrass",
-		
+    },
+    -- Настройки голосования за следующую карту
+    MAP_VOTE_DURATION = 30,
+    MAP_VOTE_POOL = {
+        "gm_construct",
+        "gm_flatgrass",
+        "cell_games_arena",
+        "zs_lunar_kingdom_v1c",
+        "gm_liminal_battleground_b_l",
+        "gm_dota_2_before_to_reborn",
     },
     -- Кол-во раундов на одной карте (для next_round)
     ROUNDS_PER_MAP     = 2,

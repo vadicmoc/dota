@@ -1068,8 +1068,11 @@ hook.Add("HUDPaint", "BookDota_ActiveItemHUD", function()
     local TP_BY = ScrH() - 20 - 96 + (96 - BOX) / 2
     local MANA_GAP = 40
 
-    local ax = TP_BX + BOX + MANA_GAP
-    local ay = TP_BY
+    local defaultAX = TP_BX + BOX + MANA_GAP
+    local ax, ay = defaultAX, TP_BY
+    if BOOK_DOTA.HUDLayout and BOOK_DOTA.HUDLayout.GetPosition then
+        ax, ay = BOOK_DOTA.HUDLayout.GetPosition("activeitem", defaultAX, TP_BY)
+    end
     local cx = ax + BOX / 2
     local cy = ay + BOX / 2
 
@@ -1199,7 +1202,13 @@ net.Receive("Equip_ApplyPush", function()
     print("[Push client] GOT vel =", tostring(vel))
 end)
 
+local nextRadianceParticle = 0
+
 hook.Add("Think", "Equip_RadianceFX", function()
+    local now = CurTime()
+    if now < nextRadianceParticle then return end
+    nextRadianceParticle = now + 0.05
+
     for _, ply in ipairs(player.GetAll()) do
         if not IsValid(ply) or not ply.Equipped then continue end
         local hasRadiance = false
@@ -1259,11 +1268,8 @@ end)
 
 net.Receive("Equip_SyncGold", function()
     EquipmentData.gold = net.ReadUInt(16)
-    if IsValid(EquipmentFrame) then
-        EquipmentFrame:Remove()
-        EquipmentFrame = nil
-        OpenEquipment()
-    end
+    -- Gold is drawn from EquipmentData inside the existing panel Paint;
+    -- don't destroy and rebuild the entire Q inventory every half-second.
 end)
 
 
@@ -1303,3 +1309,82 @@ hook.Add("HUDPaint", "BookDota_SilenceHUD", function()
         1, Color(0, 0, 0, 220)
     )
 end)
+
+-- =========================================================
+-- BLINK DAGGER: WORLD LANDING PREVIEW
+-- =========================================================
+local function GetBlinkPreviewPosition(ply)
+    local maxRange = math.max(ply:GetNWInt("BookDota_BlinkRange", 1200), 1)
+    local eyePos = ply:EyePos()
+    local aim = ply:GetAimVector()
+    if not isvector(aim) or aim:LengthSqr() < 0.001 then return nil end
+    aim:Normalize()
+
+    local lookTrace = util.TraceLine({
+        start = eyePos,
+        endpos = eyePos + aim * maxRange,
+        filter = ply,
+        mask = MASK_SHOT
+    })
+
+    local candidate = lookTrace.HitPos
+    if not lookTrace.Hit then
+        candidate = eyePos + aim * maxRange
+    else
+        candidate = candidate - aim * 18
+    end
+
+    local groundTrace = util.TraceHull({
+        start = candidate + Vector(0, 0, 256),
+        endpos = candidate - Vector(0, 0, 768),
+        mins = Vector(-16, -16, 0),
+        maxs = Vector(16, 16, 72),
+        filter = ply,
+        mask = MASK_PLAYERSOLID
+    })
+
+    if not groundTrace.Hit or groundTrace.HitSky
+        or not groundTrace.HitNormal or groundTrace.HitNormal.z < 0.65 then
+        return nil
+    end
+
+    local pos = groundTrace.HitPos + Vector(0, 0, 2)
+    if ply:GetPos():DistToSqr(pos) > (maxRange * maxRange) then return nil end
+
+    local clearTrace = util.TraceHull({
+        start = pos,
+        endpos = pos + Vector(0, 0, 1),
+        mins = Vector(-16, -16, 0),
+        maxs = Vector(16, 16, 72),
+        filter = ply,
+        mask = MASK_PLAYERSOLID
+    })
+    if clearTrace.StartSolid or clearTrace.AllSolid then return nil end
+    return pos
+end
+
+hook.Add("PostDrawTranslucentRenderables", "BookDota_BlinkSelectionMarker", function()
+    if not IsValid(LocalPlayer()) then return end
+    local ply = LocalPlayer()
+    if not ply:Alive() or not ply:GetNWBool("BookDota_BlinkSelecting", false) then return end
+
+    local pos = GetBlinkPreviewPosition(ply)
+    if not pos then return end
+
+    local pulse = 0.75 + math.sin(CurTime() * 6) * 0.2
+    local markerColor = Color(80, 190, 255, 220)
+    render.DrawWireframeSphere(pos + Vector(0, 0, 5), 22 * pulse, 16, 8, markerColor, true)
+    render.DrawWireframeSphere(pos + Vector(0, 0, 5), 12, 12, 6, Color(180, 235, 255, 180), true)
+
+    local ringPoints = 32
+    local radius = 30 * pulse
+    for i = 0, ringPoints - 1 do
+        local a1 = math.rad((i / ringPoints) * 360)
+        local a2 = math.rad(((i + 1) / ringPoints) * 360)
+        local p1 = pos + Vector(math.cos(a1) * radius, math.sin(a1) * radius, 3)
+        local p2 = pos + Vector(math.cos(a2) * radius, math.sin(a2) * radius, 3)
+        render.DrawBeam(p1, p2, 2, 0, 1, markerColor)
+    end
+end)
+
+

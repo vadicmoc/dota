@@ -165,6 +165,42 @@ hook.Add("PlayerButtonDown", "DotaSpawner_OpenMenu", function(ply, button)
 
     if vgui.CursorVisible() and IsValid(vgui.GetKeyboardFocus()) then return end
 
+    -- E acts contextually: inspect/edit a node or print creep route data.
+    -- Spawn nodes are non-solid, so EyeTrace cannot reliably hit them.
+    -- Search a narrow view cone instead, just like the spawner's delete tool.
+    local eyePos = ply:EyePos()
+    local aim = ply:GetAimVector()
+    local bestTarget
+    local bestDist = 450 * 450
+
+    for _, target in ipairs(ents.FindInSphere(eyePos, 450)) do
+        if not IsValid(target) then continue end
+
+        local class = target:GetClass()
+        local isNode = class == "ent_book_dota_spawn"
+            or class == "ent_book_dota_ent_spawn"
+            or class == "ent_book_dota_waypoint"
+            or class == "ent_book_dota_guard_spawn"
+        local isCreep = string.StartWith(class, "book_dota_creep_")
+            or target.CreepClass ~= nil
+
+        if not isNode and not isCreep then continue end
+
+        local toTarget = target:WorldSpaceCenter() - eyePos
+        local distSqr = toTarget:LengthSqr()
+        if distSqr < 1 or distSqr >= bestDist then continue end
+        if aim:Dot(toTarget:GetNormalized()) < 0.85 then continue end
+
+        bestTarget = target
+        bestDist = distSqr
+    end
+
+    if IsValid(bestTarget) then
+        net.Start("BookDota_NodeEditor_Request")
+        net.SendToServer()
+        return
+    end
+
     if IsValid(frame) then frame:Remove() end
 
     local defaults = {
@@ -775,6 +811,7 @@ hook.Add("PlayerButtonDown", "DotaSpawner_OpenMenu", function(ply, button)
     helpLabel:SetText(
         "LMB: place node\n" ..
         "RMB: remove node under crosshair\n" ..
+        "E: edit node / inspect creep route data\n" ..
         "R: save all nodes to data\n\n" ..
 
         "Waypoint mode:\n" ..

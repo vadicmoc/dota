@@ -596,6 +596,259 @@ for _, pair in ipairs(KEY_NAMES_MAP) do
     if value ~= nil then keyNames[value] = pair[2] end
 end
 
+local function BuildHUDLayout(parent)
+    local layout = BOOK_DOTA.HUDLayout
+    AddLine(parent, "HUD Presets", "BookDota_Info_Head", THEME.title, 8)
+    AddLine(parent, "Choose a built-in layout or manage your own saved layouts.", "BookDota_Info_Small", THEME.dim, 8)
+
+    if not layout or not layout.Elements then
+        AddLine(parent, "HUD layout module is not loaded.", "BookDota_Info_Body", THEME.dim, 6)
+        return
+    end
+
+    local selectedPreset = "default"
+    local presetCombo = vgui.Create("DComboBox", parent)
+    presetCombo:Dock(TOP)
+    presetCombo:SetTall(30)
+    presetCombo:DockMargin(0, 0, 0, 8)
+    presetCombo:SetValue("Default")
+
+    local sliders = {}
+    local function RefreshSliders()
+        for _, element in ipairs(layout.Elements) do
+            local controls = sliders[element.id]
+            if controls then
+                local x, y = layout.GetOffset(element.id)
+                if IsValid(controls.x) then controls.x:SetValue(x) end
+                if IsValid(controls.y) then controls.y:SetValue(y) end
+            end
+        end
+    end
+
+    local function RefreshPresetList(selectKey)
+        presetCombo:Clear()
+        presetCombo:AddChoice("Default", "default")
+        presetCombo:AddChoice("Dota 2", "dota2")
+
+        local custom = layout.GetCustomPresets()
+        local names = {}
+        for name in pairs(custom) do names[#names + 1] = name end
+        table.sort(names, function(a, b) return string.lower(a) < string.lower(b) end)
+
+        for _, name in ipairs(names) do
+            presetCombo:AddChoice(name, "custom:" .. name)
+        end
+
+        local wantedText = "Default"
+        if selectKey == "dota2" then
+            wantedText = "Dota 2"
+        elseif isstring(selectKey) and string.StartWith(selectKey, "custom:") then
+            wantedText = string.sub(selectKey, 8)
+        end
+        selectedPreset = selectKey or "default"
+        presetCombo:SetValue(wantedText)
+    end
+
+    local function ApplySelectedPreset(key)
+        if not isstring(key) or key == "" then return end
+        if string.StartWith(key, "custom:") then
+            layout.ApplyPreset(string.sub(key, 8))
+        else
+            layout.ApplyPreset(key)
+        end
+        selectedPreset = key
+        RefreshSliders()
+    end
+
+    presetCombo.OnSelect = function(_, _, _, data)
+        ApplySelectedPreset(data)
+    end
+
+    local presetButtons = vgui.Create("DPanel", parent)
+    presetButtons:Dock(TOP)
+    presetButtons:SetTall(34)
+    presetButtons:DockMargin(0, 0, 0, 10)
+    presetButtons.Paint = function() end
+
+    local presetName = vgui.Create("DTextEntry", presetButtons)
+    presetName:SetPlaceholderText("Enter preset name...")
+    presetName:SetUpdateOnType(true)
+
+    local saveButton = vgui.Create("DButton", presetButtons)
+    saveButton:SetText("Save Current")
+    saveButton:SetFont("DermaDefaultBold")
+    saveButton.DoClick = function()
+        local name = string.Trim(presetName:GetValue() or "")
+        local ok, err = layout.SavePreset(name)
+        if not ok then
+            notification.AddLegacy(err or "Could not save preset.", NOTIFY_ERROR, 3)
+            surface.PlaySound("buttons/button10.wav")
+            return
+        end
+        local key = "custom:" .. string.sub(name, 1, 32)
+        RefreshPresetList(key)
+        notification.AddLegacy("HUD preset saved: " .. string.sub(name, 1, 32), NOTIFY_GENERIC, 2)
+        surface.PlaySound("buttons/button14.wav")
+    end
+
+    local deleteButton = vgui.Create("DButton", presetButtons)
+    deleteButton:SetText("Delete")
+    deleteButton:SetFont("DermaDefaultBold")
+    deleteButton.DoClick = function()
+        if not string.StartWith(selectedPreset or "", "custom:") then
+            notification.AddLegacy("Select a custom preset to delete.", NOTIFY_ERROR, 3)
+            return
+        end
+        local name = string.sub(selectedPreset, 8)
+        if layout.DeletePreset(name) then
+            RefreshPresetList("default")
+            notification.AddLegacy("Preset deleted: " .. name, NOTIFY_GENERIC, 2)
+            surface.PlaySound("buttons/button14.wav")
+        end
+    end
+
+    presetButtons.PerformLayout = function(_, w, h)
+        presetName:SetPos(0, 2)
+        presetName:SetSize(math.max(120, w - 250), 30)
+        saveButton:SetPos(w - 242, 2)
+        saveButton:SetSize(150, 30)
+        deleteButton:SetPos(w - 84, 2)
+        deleteButton:SetSize(84, 30)
+    end
+
+    RefreshPresetList("default")
+
+    AddSeparator(parent)
+    AddLine(parent, "HUD Element Positions", "BookDota_Info_Head", THEME.title, 8)
+    AddLine(parent, "Adjust X and Y offsets in pixels. Positive X moves right; positive Y moves down. Changes apply immediately.", "BookDota_Info_Small", THEME.dim, 10)
+
+    for _, element in ipairs(layout.Elements) do
+        local row = vgui.Create("DPanel", parent)
+        row:SetTall(76)
+        row:Dock(TOP)
+        row:DockMargin(0, 0, 0, 8)
+        row.Paint = function(_, w, h)
+            draw.RoundedBox(4, 0, 0, w, h, THEME.panelAlt)
+            surface.SetDrawColor(THEME.frameOuter)
+            surface.DrawOutlinedRect(0, 0, w, h, 1)
+            draw.SimpleText(element.name, "BookDota_Info_Body", 10, 10, THEME.gold, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        end
+
+        local xSlider = vgui.Create("DNumSlider", row)
+        xSlider:SetText("X")
+        xSlider:SetMinMax(-ScrW(), ScrW())
+        xSlider:SetDecimals(0)
+        xSlider:SetDark(true)
+        local currentX, currentY = layout.GetOffset(element.id)
+        xSlider:SetValue(currentX)
+        xSlider.OnValueChanged = function(_, value)
+            RunConsoleCommand("bookdota_hud_" .. element.id .. "_x", tostring(math.Round(value)))
+        end
+
+        local ySlider = vgui.Create("DNumSlider", row)
+        ySlider:SetText("Y")
+        ySlider:SetMinMax(-ScrH(), ScrH())
+        ySlider:SetDecimals(0)
+        ySlider:SetDark(true)
+        ySlider:SetValue(currentY)
+        ySlider.OnValueChanged = function(_, value)
+            RunConsoleCommand("bookdota_hud_" .. element.id .. "_y", tostring(math.Round(value)))
+        end
+        sliders[element.id] = { x = xSlider, y = ySlider }
+
+        local reset = vgui.Create("DButton", row)
+        reset:SetText("Reset")
+        reset:SetFont("DermaDefaultBold")
+        reset.DoClick = function()
+            layout.Reset(element.id)
+            xSlider:SetValue(0)
+            ySlider:SetValue(0)
+        end
+
+        row.PerformLayout = function(_, w)
+            xSlider:SetPos(8, 24)
+            xSlider:SetSize(w - 118, 24)
+            ySlider:SetPos(8, 49)
+            ySlider:SetSize(w - 118, 24)
+            reset:SetPos(w - 98, 34)
+            reset:SetSize(88, 30)
+        end
+    end
+
+    local resetAll = vgui.Create("DButton", parent)
+    resetAll:Dock(TOP)
+    resetAll:SetTall(34)
+    resetAll:SetText("Reset All Positions")
+    resetAll:SetFont("DermaDefaultBold")
+    resetAll.DoClick = function()
+        layout.Reset()
+        RefreshSliders()
+        selectedPreset = "default"
+        presetCombo:SetValue("Default")
+    end
+end
+
+local function BuildMinimapSettings(parent)
+    AddLine(parent, "Minimap", "BookDota_Info_Head", THEME.title, 8)
+    AddLine(parent, "Customize the minimap display. Settings are saved locally.", "BookDota_Info_Small", THEME.dim, 10)
+
+    local function AddMinimapSlider(label, cvarName, minValue, maxValue, decimals, suffix)
+        local row = vgui.Create("DPanel", parent)
+        row:SetTall(54)
+        row:Dock(TOP)
+        row:DockMargin(0, 0, 0, 7)
+        local cv = GetConVar(cvarName)
+        local initial = cv and cv:GetFloat() or minValue
+        row.Paint = function(_, w, h)
+            draw.RoundedBox(4, 0, 0, w, h, THEME.panelAlt)
+            surface.SetDrawColor(THEME.frameOuter)
+            surface.DrawOutlinedRect(0, 0, w, h, 1)
+            local current = GetConVar(cvarName)
+            local value = current and current:GetFloat() or initial
+            local shown = decimals == 0 and tostring(math.floor(value + 0.5)) or tostring(math.Round(value, decimals))
+            draw.SimpleText(label .. ": " .. shown .. (suffix or ""), "BookDota_Info_Body", 12, 12, THEME.value, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        end
+
+        local slider = vgui.Create("DNumSlider", row)
+        slider:SetText("")
+        slider:SetMinMax(minValue, maxValue)
+        slider:SetDecimals(decimals)
+        slider:SetDark(true)
+        slider:SetValue(initial)
+        slider.OnValueChanged = function(_, value)
+            RunConsoleCommand(cvarName, tostring(math.Round(value, decimals)))
+        end
+        row.PerformLayout = function(_, w)
+            slider:SetPos(8, 24)
+            slider:SetSize(w - 16, 26)
+        end
+    end
+
+    AddMinimapSlider("Map Size", "bookdota_minimap_size", 160, 480, 0, " px")
+    AddMinimapSlider("Background Opacity (0–255)", "bookdota_minimap_background_alpha", 0, 255, 0, "")
+    AddMinimapSlider("Marker Opacity (0–255)", "bookdota_minimap_marker_alpha", 0, 255, 0, "")
+
+    AddSeparator(parent)
+    AddLine(parent, "Map Legend", "BookDota_Info_Head", THEME.title, 8)
+    AddLine(parent, "Your hero — bright green arrow", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Allied heroes — green arrows", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Enemy heroes — red arrows", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Allied buildings — green circles / rings", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Allied creeps — small green dots", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Allied wards — green eye", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Neutral camps — hollow orange triangles (gray after your visit)", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Trees — dark teal vertical strokes", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Rocks — dark teal squares", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Roshan — red triangle", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Portals — purple circles", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Healing altar — blue square", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Trade sanctum — orange square", "BookDota_Info_Body", THEME.value, 3)
+    AddLine(parent, "Outposts — team-colored rings; towers and fountains — team-colored dots", "BookDota_Info_Body", THEME.value, 3)
+
+    AddSeparator(parent)
+    AddLine(parent, "Background opacity changes only the map panel and grid. Marker opacity is controlled separately, so markers keep their brightness when you fade the background.", "BookDota_Info_Small", THEME.dim, 8)
+end
+
 local function BuildSettings(parent)
     AddLine(parent, "Settings", "BookDota_Info_Head", THEME.title, 10)
     AddLine(parent, "Client-side settings. Saved locally.", "BookDota_Info_Small", THEME.dim, 10)
@@ -687,6 +940,7 @@ local function BuildSettings(parent)
         { name = "Teleport (spawn)",     cvar = "bookdota_bind_tp",          default = tostring(KEY_T) },
         { name = "Shop",                 cvar = "bookdota_bind_shop",        default = tostring(KEY_B) },
         { name = "Ping",                 cvar = "bookdota_bind_ping",        default = tostring(KEY_F) },
+        { name = "Map Overview",          cvar = "bookdota_bind_map_overview", default = tostring(KEY_C) },
         { name = "Inventory / Equipment", cvar = "bookdota_bind_equip",       default = tostring(KEY_Q) },
         { name = "Gem Menu",             cvar = "bookdota_bind_gems",        default = tostring(KEY_I) },
         { name = "Active Item",          cvar = "bookdota_bind_active",      default = tostring(KEY_R) },
@@ -784,6 +1038,8 @@ end
 -- =========================================================
 local CATEGORIES = {
     { id = "settings",   name = "Settings",   build = BuildSettings   },  -- самый верх
+    { id = "hudlayout",  name = "HUD Layout", build = BuildHUDLayout },
+    { id = "minimap",    name = "Minimap",    build = BuildMinimapSettings },
     { id = "controls",   name = "Controls",   build = BuildControls   },  -- сразу под ним
     { id = "overview",   name = "Overview",   build = BuildOverview   },
     { id = "roles",      name = "Roles",      build = BuildRoles      },

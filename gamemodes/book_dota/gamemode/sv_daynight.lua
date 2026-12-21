@@ -138,6 +138,11 @@ end
 -- LightUpdate
 -- =========================================================
 local function LightUpdate()
+    if GetGlobalBool("BookDota_DarkMoon", false) then
+        LightStyle("a")
+        return
+    end
+
     local dawnMid = (C.TIME_DAWN_END + C.TIME_DAWN_START) / 2
     local duskMid = (C.TIME_DUSK_END + C.TIME_DUSK_START) / 2
     local t = dn.m_Time
@@ -160,6 +165,10 @@ end
 -- =========================================================
 local function SunUpdate()
     if not IsValid(dn.m_EnvSun) then return end
+    if GetGlobalBool("BookDota_DarkMoon", false) then
+        dn.m_EnvSun:Fire("TurnOff", "", 0)
+        return
+    end
     local t = dn.m_Time
 
     if t >= C.TIME_DAWN_START and t <= C.TIME_DUSK_END then
@@ -177,6 +186,22 @@ end
 -- =========================================================
 local function SkyPaintUpdate()
     if not IsValid(dn.m_EnvSkyPaint) then return end
+
+    if GetGlobalBool("BookDota_DarkMoon", false) then
+        dn.m_EnvSkyPaint:SetTopColor(Vector(0, 0, 0))
+        dn.m_EnvSkyPaint:SetBottomColor(Vector(0, 0, 0))
+        dn.m_EnvSkyPaint:SetSunColor(Vector(0, 0, 0))
+        dn.m_EnvSkyPaint:SetDuskColor(Vector(0, 0, 0))
+        dn.m_EnvSkyPaint:SetFadeBias(0.1)
+        dn.m_EnvSkyPaint:SetHDRScale(0)
+        dn.m_EnvSkyPaint:SetDuskScale(0)
+        dn.m_EnvSkyPaint:SetDuskIntensity(0)
+        dn.m_EnvSkyPaint:SetSunSize(0)
+        dn.m_EnvSkyPaint:SetStarFade(0)
+        dn.m_EnvSkyPaint:SetStarScale(0)
+        dn.m_EnvSkyPaint:SetStarSpeed(0)
+        return
+    end
 
     if IsValid(dn.m_EnvSun) then
         dn.m_EnvSkyPaint:SetSunNormal(dn.m_EnvSun:GetInternalVariable("m_vDirection"))
