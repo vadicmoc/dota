@@ -47,7 +47,7 @@ function EQUIPMENT.BuildForgeData(ply)
 
     local data = BOOK_DOTA.State and BOOK_DOTA.State.players
         and BOOK_DOTA.State.players[ply:SteamID64()]
-    local gold = (data and data.gold) or 0
+    local gold = BOOK_DOTA:GetPlayerGold(ply)
 
     return { gold = gold, recipes = recipes }
 end
@@ -131,12 +131,13 @@ net.Receive("BookDota_Forge_Craft", function(_, ply)
     end
 
     local goldCost = recipe.gold or 0
-    if (data.gold or 0) < goldCost then
+    local currentGold = BOOK_DOTA:GetPlayerGold(ply)
+    if currentGold < goldCost then
         net.Start("BookDota_Forge_CraftResult")
             net.WriteBool(false)
             net.WriteString(string.format(
                 "Not enough gold (need %dg, have %dg)",
-                goldCost, data.gold or 0))
+                goldCost, currentGold))
         net.Send(ply)
         return
     end
@@ -152,7 +153,14 @@ net.Receive("BookDota_Forge_Craft", function(_, ply)
         end
     end
 
-    data.gold = (data.gold or 0) - goldCost
+    local spent = BOOK_DOTA:SpendPlayerGold(ply, goldCost)
+    if not spent then
+        net.Start("BookDota_Forge_CraftResult")
+            net.WriteBool(false)
+            net.WriteString("Not enough gold.")
+        net.Send(ply)
+        return
+    end
 
     if not EQUIPMENT.GiveItem(ply, resultClass) then
         net.Start("BookDota_Forge_CraftResult")
