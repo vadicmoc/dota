@@ -151,7 +151,7 @@ local function ApplyEtherealSlow(target, duration)
     return true
 end
 
-local function SpawnEtherealProjectile(owner, target, duration)
+local function SpawnEtherealProjectile(owner, target, duration, launchSound, hitSound)
     if not IsValid(owner) or not IsValid(target) or not target:IsPlayer() then return false end
     local projectile = ents.Create("book_dota_ethereal_projectile")
     if not IsValid(projectile) then return false end
@@ -161,8 +161,11 @@ local function SpawnEtherealProjectile(owner, target, duration)
     projectile.EtherealTarget = target
     projectile.EtherealSpeed = 2200
     projectile.EtherealOnHit = function(proj, victim)
-        if not IsValid(owner) or not owner:Alive() then return end
         if not IsValid(victim) or not victim:IsPlayer() or not victim:Alive() then return end
+        if hitSound and hitSound ~= "" then
+            victim:EmitSound(hitSound, 75, 100)
+        end
+        if not IsValid(owner) or not owner:Alive() then return end
         if not ActivateGhostScepter(victim, duration) then return end
 
         if victim ~= owner and victim:Team() ~= owner:Team() then
@@ -179,6 +182,9 @@ local function SpawnEtherealProjectile(owner, target, duration)
     end
     projectile:Spawn()
     projectile:Activate()
+    if launchSound and launchSound ~= "" then
+        owner:EmitSound(launchSound, 75, 100)
+    end
     return true
 end
 
@@ -2679,7 +2685,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         local target = tr.Entity
         local success
         if IsValid(target) and target:IsPlayer() and target:Alive() then
-            success = SpawnEtherealProjectile(ply, target, duration)
+            success = SpawnEtherealProjectile(ply, target, duration, def.active.launch_sound, def.active.hit_sound)
         else
             success = ActivateGhostScepter(ply, duration)
         end
