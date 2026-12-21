@@ -39,7 +39,7 @@ net.Receive("BookDota_NodeEditor_Open", function()
         values[field.key] = entry
         y = y + 36
     end
-    scroll:SetCanvasSize("y", y + 8)
+    scroll:GetCanvas():SetTall(y + 8)
 
     local save = vgui.Create("DButton", frame)
     save:Dock(BOTTOM)
