@@ -333,7 +333,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         ply:SetEyeAngles(Angle(0, ply:EyeAngles().y, 0))
         ply:SetNWFloat("BookDota_BlinkInvulnerableUntil", now + 0.2)
         SetItemCooldown(ply, class, BLINK_COOLDOWN, false)
-        ply:EmitSound("dota/items_blink.ogg", 75, 100)
+        ply:EmitSound("dota/Items_force_staff.ogg", 75, 100)
         SyncActiveEquipment(ply)
         return
     end
@@ -370,7 +370,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
             cooldowns[class] = nil
             return
         end
-        ply:EmitSound("dota/items_euls_cyclone.ogg", 75, 100)
+        ply:EmitSound("dota/Items_rod_of_atos.ogg", 75, 100)
         SyncActiveEquipment(ply)
         return
     end
@@ -459,6 +459,7 @@ hook.Add("EntityTakeDamage", "BookDota_LOTBItemProtection", function(target, dmg
             local currentEnd = cooldowns.blink_dagger or 0
             if currentEnd < now + BLINK_DAMAGE_LOCK then
                 SetItemCooldown(target, "blink_dagger", BLINK_DAMAGE_LOCK, true)
+                SyncActiveEquipment(target)
             end
             break
         end
