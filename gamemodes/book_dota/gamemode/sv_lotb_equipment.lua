@@ -2033,17 +2033,39 @@ hook.Add("Think", "BookDota_EulsCycloneMotion", function()
             continue
         end
 
-        if now >= state.endTime then
-            EndEulsCyclone(target, true)
-            continue
-        end
-
         local elapsed = now - state.startTime
         local yaw = state.baseAngles.y + elapsed * 720
         local riseDuration = 0.65
         local riseProgress = math.Clamp(elapsed / riseDuration, 0, 1)
         riseProgress = riseProgress * riseProgress * (3 - 2 * riseProgress)
         local hover = 200 * riseProgress + math.sin(elapsed * 8) * 9 * riseProgress
+
+        if now >= state.endTime then
+            if not state.descendStart then
+                state.descendStart = now
+                state.descendDuration = 0.5
+                state.descendFromOffset = target:GetPos().z - state.basePos.z
+            end
+
+            local descendProgress = math.Clamp(
+                (now - state.descendStart) / state.descendDuration, 0, 1
+            )
+            local smoothDescend = descendProgress * descendProgress
+                * (3 - 2 * descendProgress)
+            local descendOffset = Lerp(
+                smoothDescend, state.descendFromOffset, 0
+            )
+
+            target:SetPos(state.basePos + Vector(0, 0, descendOffset))
+            target:SetAngles(Angle(0, yaw, 0))
+            target:SetEyeAngles(Angle(0, yaw, 0))
+
+            if descendProgress >= 1 then
+                EndEulsCyclone(target, true)
+            end
+            continue
+        end
+
         target:SetPos(state.basePos + Vector(0, 0, hover))
         target:SetAngles(Angle(0, yaw, 0))
         target:SetEyeAngles(Angle(0, yaw, 0))
