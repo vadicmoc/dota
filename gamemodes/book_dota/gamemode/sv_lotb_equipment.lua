@@ -2235,6 +2235,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
                 damage:SetAttacker(ply)
                 damage:SetInflictor(ply)
                 target:TakeDamageInfo(damage)
+                if not IsValid(target) then continue end
 
                 if target:IsPlayer() then
                     target._OverwhelmingBlinkSlowUntil = math.max(
