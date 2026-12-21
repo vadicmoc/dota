@@ -5028,26 +5028,69 @@ end)
 -- end)
 
 -- =========================================================
--- GHOST SCEPTER: physical immunity, magical/pure vulnerability
+-- GHOST SCEPTER: cannot deal physical damage; takes physical immunity
+-- and 30% increased magical/pure damage.
 -- =========================================================
 hook.Add("EntityTakeDamage", "BookDota_GhostScepterDamageFilter", function(target, dmg)
-    if not IsValid(target) or not target:IsPlayer() then return end
-    local untilTime = target._GhostScepterUntil or 0
-    if untilTime <= CurTime() then return end
-
     local damageType = BOOK_DOTA.GetDamageType(dmg)
 
-    -- Физический урон полностью игнорируется.
+    -- Resolve the player responsible for the damage. This also covers
+    -- owned projectiles and entities whose attacker is not set directly.
+    local function FindDamagePlayer(...)
+        local queue = { ... }
+        local seen = {}
+
+        while #queue > 0 do
+            local ent = table.remove(queue, 1)
+            if not IsValid(ent) or seen[ent] then continue end
+            seen[ent] = true
+
+            if ent:IsPlayer() then return ent end
+
+            local owner
+            if ent.GetOwner then owner = ent:GetOwner() end
+            if IsValid(owner) and owner ~= ent then queue[#queue + 1] = owner end
+
+            if IsValid(ent.Owner) and ent.Owner ~= ent then
+                queue[#queue + 1] = ent.Owner
+            end
+            if ent.GetCreator then
+                local creator = ent:GetCreator()
+                if IsValid(creator) and creator ~= ent then
+                    queue[#queue + 1] = creator
+                end
+            end
+        end
+
+        return nil
+    end
+
+    -- A player in Ghost Form cannot deal physical damage through
+    -- melee, ranged weapons, projectiles, or other owned damage entities.
+    if damageType == BOOK_DOTA.DAMAGE_TYPES.PHYSICAL then
+        local attacker = FindDamagePlayer(dmg:GetAttacker(), dmg:GetInflictor())
+        if IsValid(attacker) and (attacker._GhostScepterUntil or 0) > CurTime() then
+            dmg:SetDamage(0)
+            dmg:SetDamageForce(vector_origin)
+            return true
+        end
+    end
+
+    -- Incoming damage modifiers apply only while the victim is in Ghost Form.
+    if not IsValid(target) or not target:IsPlayer() then return end
+    if (target._GhostScepterUntil or 0) <= CurTime() then return end
+
+    -- Physical damage is fully ignored.
     if damageType == BOOK_DOTA.DAMAGE_TYPES.PHYSICAL then
         dmg:SetDamage(0)
         dmg:SetDamageForce(vector_origin)
         return true
     end
 
-    -- Магический и чистый урон проходят с увеличением на 30%.
+    -- Magical and pure damage pass through with 30% increased damage.
     if damageType == BOOK_DOTA.DAMAGE_TYPES.MAGICAL
         or damageType == BOOK_DOTA.DAMAGE_TYPES.PURE then
         dmg:SetDamage(dmg:GetDamage() * 1.3)
     end
-    -- Урон без указанного типа не изменяем.
+    -- Damage without an explicit mode type remains unchanged.
 end)
