@@ -46,6 +46,14 @@ ENT.CollisionMaxs = Vector( 16,  16, 72)
 ENT.HoverOffset         = 6
 ENT.HoverCheckInterval  = 0.05
 
+-- Anti-bug watchdog. Creeps that remain genuinely stuck are removed after
+-- this timeout; stationary creeps that are actively attacking are exempt.
+ENT.AntiBugCheckInterval = 2
+ENT.AntiBugStuckTime = 60
+ENT.AntiBugMoveThreshold = 24
+ENT.AntiBugGroundGrace = 2
+ENT.AntiBugMaxGroundDepth = 96
+
 if SERVER then
     util.AddNetworkString("BookDota_CreepDeathFX")
 
@@ -296,6 +304,89 @@ function ENT:SnapToGround()
     end
 end
 -- =========================================================
+-- ANTI-BUG WATCHDOG
+-- =========================================================
+function ENT:CheckAntiBug()
+    if not IsValid(self) or self._dying then return end
+
+    local now = CurTime()
+    local pos = self:GetPos()
+
+    -- Give freshly spawned creeps time to finish their initial placement.
+    if now < (self._SpawnCollisionGraceUntil or 0) then
+        self._antiBugLastPos = pos
+        self._antiBugLastCheck = now
+        self._antiBugStuckSince = nil
+        self._antiBugGroundBadSince = nil
+        return
+    end
+
+    -- Do not count time spent under hard control as AFK/stuck time.
+    if self._StunEnd and self._StunEnd > now then
+        self._antiBugLastPos = pos
+        self._antiBugLastCheck = now
+        self._antiBugStuckSince = nil
+        return
+    end
+
+    -- Detect a creep that has fallen below the map or become embedded in
+    -- world geometry. A short grace period avoids false positives on slopes.
+    local groundTrace = util.TraceLine({
+        start = pos + Vector(0, 0, 24),
+        endpos = pos - Vector(0, 0, 4096),
+        filter = self,
+        mask = MASK_PLAYERSOLID,
+    })
+
+    local groundBad = groundTrace.StartSolid
+        or not groundTrace.Hit
+        or (groundTrace.HitPos.z - pos.z) > (self.AntiBugMaxGroundDepth or 96)
+
+    if groundBad then
+        self._antiBugGroundBadSince = self._antiBugGroundBadSince or now
+        if now - self._antiBugGroundBadSince >= (self.AntiBugGroundGrace or 2) then
+            self:NodeLog("anti-bug: removed; invalid ground position pos=%s", tostring(pos))
+            self:Remove()
+            return
+        end
+    else
+        self._antiBugGroundBadSince = nil
+    end
+
+    local previousPos = self._antiBugLastPos
+    self._antiBugLastPos = pos
+
+    if not previousPos then
+        self._antiBugStuckSince = now
+        return
+    end
+
+    local moved = pos:DistToSqr(previousPos)
+        >= (self.AntiBugMoveThreshold or 24) ^ 2
+
+    if moved then
+        self._antiBugStuckSince = nil
+        return
+    end
+
+    -- A creep standing in attack range is not stuck: it is doing its job.
+    local enemy = self:GetEnemy()
+    if IsValid(enemy) and self:IsEnemyAlive(enemy) then
+        local attackDistance = (self.AttackRange or 80) + 56
+        if pos:DistToSqr(enemy:GetPos()) <= attackDistance * attackDistance then
+            self._antiBugStuckSince = nil
+            return
+        end
+    end
+
+    self._antiBugStuckSince = self._antiBugStuckSince or now
+    if now - self._antiBugStuckSince >= (self.AntiBugStuckTime or 60) then
+        self:NodeLog("anti-bug: removed; no movement for %.1f seconds", now - self._antiBugStuckSince)
+        self:Remove()
+    end
+end
+
+-- =========================================================
 -- Инициализация
 -- =========================================================
 function ENT:Initialize()
@@ -413,6 +504,10 @@ self:SetCollisionBounds(
     self._stuckCount      = 0
     self._nextSeparation  = 0
     self._nextHoverCheck  = 0
+    self._antiBugLastPos = self:GetPos()
+    self._antiBugLastCheck = CurTime()
+    self._antiBugStuckSince = nil
+    self._antiBugGroundBadSince = nil
 
     self._leashOutsideSince = nil
     self._forcedEnemy       = nil
@@ -1666,6 +1761,17 @@ if SERVER then
                     if ent.CheckPlayerBlock then
                         ent:CheckPlayerBlock()
                     end
+                end
+            end
+        end
+    end)
+
+    -- Run separately from the frequent separation pass to keep the watchdog cheap.
+    timer.Create("BookDota_CreepAntiBug", 2, 0, function()
+        for _, class in ipairs(CREEP_CLASSES) do
+            for _, ent in ipairs(ents.FindByClass(class)) do
+                if IsValid(ent) and not ent._dying and ent.CheckAntiBug then
+                    ent:CheckAntiBug()
                 end
             end
         end
