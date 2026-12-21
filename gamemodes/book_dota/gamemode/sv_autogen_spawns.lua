@@ -598,15 +598,21 @@ local function FindPlacement(navAreas, center, angle, radius, occupied, minDista
     local baseX = center.x + math.cos(radians) * radius
     local baseY = center.y + math.sin(radians) * radius
 
-    local offsets = { 0, 180, -180, 360, -360, 540, -540, 720, -720, 900, -900 }
-    for _, offset in ipairs(offsets) do
-        local x = baseX + math.cos(radians) * offset
-        local y = baseY + math.sin(radians) * offset
-        local pos = FindGroundPosition(navAreas, x, y, zHint, zHint and 260 or nil)
+    local angleOffsets = { 0, 45, -45, 90, -90, 135, -135, 180 }
+    local radiusOffsets = { 0, 160, -160, 320, -320, 480, -480 }
 
-        if pos and IsFarEnough(pos, occupied, minDistance) then
-            occupied[#occupied + 1] = pos
-            return pos
+    for _, angleOffset in ipairs(angleOffsets) do
+        local candidateAngle = math.rad(angle + angleOffset)
+        for _, radiusOffset in ipairs(radiusOffsets) do
+            local candidateRadius = math.max(100, radius + radiusOffset)
+            local x = center.x + math.cos(candidateAngle) * candidateRadius
+            local y = center.y + math.sin(candidateAngle) * candidateRadius
+            local pos = FindGroundPosition(navAreas, x, y, zHint, zHint and 260 or nil)
+
+            if pos and IsFarEnough(pos, occupied, minDistance) then
+                occupied[#occupied + 1] = pos
+                return pos
+            end
         end
     end
 
@@ -803,7 +809,7 @@ function BOOK_DOTA:BuildFallbackSpawns()
             180
         ) or (basePos + baseSide * 125)
 
-        nodes[#nodes + 1] = MakeNode("ent_book_dota_spawn", playerPos, Angle(0, (baseDirection:Angle().y + 180) % 360, 0), {
+        nodes[#nodes + 1] = MakeNode("ent_book_dota_spawn", playerPos, Angle(0, baseDirection:Angle().y, 0), {
             team = team.id,
             role = "any",
             priority = 0,
