@@ -1956,6 +1956,34 @@ end
 
 local ActiveEulsCyclones = {}
 
+-- Для Wind Waker каждый тик определяем высоту поверхности прямо под игроком.
+-- TraceHull использует габариты игрока, чтобы учитывать склоны и неровности.
+local function GetWindWakerGroundPosition(target, fallbackZ)
+    if not IsValid(target) then return nil end
+
+    local pos = target:GetPos()
+    local mins, maxs = target:GetHull()
+    if not mins or not maxs then
+        mins = Vector(-16, -16, 0)
+        maxs = Vector(16, 16, 72)
+    end
+
+    local tr = util.TraceHull({
+        start = pos + Vector(0, 0, 128),
+        endpos = pos - Vector(0, 0, 2048),
+        mins = mins,
+        maxs = maxs,
+        filter = target,
+        mask = MASK_PLAYERSOLID
+    })
+
+    if tr.Hit and not tr.StartSolid and not tr.AllSolid then
+        return Vector(pos.x, pos.y, tr.HitPos.z)
+    end
+
+    return Vector(pos.x, pos.y, fallbackZ or pos.z)
+end
+
 local function EndEulsCyclone(target, applyLandingDamage)
     local state = ActiveEulsCyclones[target]
     if not state then return end
@@ -1969,7 +1997,7 @@ local function EndEulsCyclone(target, applyLandingDamage)
         target:SetVelocity(-target:GetVelocity())
         local landingPos = state.basePos
         if state.canMove then
-            landingPos = Vector(target:GetPos().x, target:GetPos().y, state.basePos.z)
+            landingPos = GetWindWakerGroundPosition(target, state.basePos.z) or state.basePos
         end
         target:SetPos(landingPos)
         target:SetAngles(state.baseAngles)
@@ -2062,7 +2090,9 @@ hook.Add("Think", "BookDota_EulsCycloneMotion", function()
             if not state.descendStart then
                 state.descendStart = now
                 state.descendDuration = 0.5
-                state.descendFromOffset = target:GetPos().z - state.basePos.z
+                local groundPos = GetWindWakerGroundPosition(target, state.basePos.z)
+                local groundZ = state.canMove and groundPos.z or state.basePos.z
+                state.descendFromOffset = target:GetPos().z - groundZ
             end
 
             local descendProgress = math.Clamp(
@@ -2076,7 +2106,7 @@ hook.Add("Think", "BookDota_EulsCycloneMotion", function()
 
             local horizontalPos = state.basePos
             if state.canMove then
-                horizontalPos = Vector(target:GetPos().x, target:GetPos().y, state.basePos.z)
+                horizontalPos = GetWindWakerGroundPosition(target, state.basePos.z) or state.basePos
             end
             target:SetPos(horizontalPos + Vector(0, 0, descendOffset))
             if not state.canMove then
@@ -2092,7 +2122,7 @@ hook.Add("Think", "BookDota_EulsCycloneMotion", function()
 
         local hoverBase = state.basePos
         if state.canMove then
-            hoverBase = Vector(target:GetPos().x, target:GetPos().y, state.basePos.z)
+            hoverBase = GetWindWakerGroundPosition(target, state.basePos.z) or state.basePos
         end
         target:SetPos(hoverBase + Vector(0, 0, hover))
         if not state.canMove then
