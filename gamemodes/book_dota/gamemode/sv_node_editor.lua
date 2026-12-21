@@ -290,6 +290,7 @@ net.Receive("BookDota_NodeEditor_Save", function(_, ply)
     if not ApplyNodeValues(ent, values) then return end
 
     if ent:GetClass() == "ent_book_dota_ent_spawn" then
+        timer.Remove("BookDota_NodeRespawn_" .. ent:EntIndex())
         for _, spawned in pairs(ent._spawnedEnts or {}) do
             if IsValid(spawned) then spawned:Remove() end
         end
