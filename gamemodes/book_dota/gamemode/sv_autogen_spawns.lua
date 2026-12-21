@@ -34,7 +34,11 @@ local CFG = {
 }
 
 local function GetMapFile()
-    return SPAWN_DIR .. string.lower(game.GetMap()) .. ".txt"
+    local mapName = string.lower(game.GetMap())
+    if BOOK_DOTA.GAME_MODE == 4 then
+        return SPAWN_DIR .. mapName .. "_defense.txt"
+    end
+    return SPAWN_DIR .. mapName .. ".txt"
 end
 
 local function EnsureDir()
@@ -1254,9 +1258,58 @@ concommand.Add("bookdota_regen_spawns", function(ply, cmd, args)
 
     file.Write(path, util.TableToJSON(nodes, true))
 
-    local message = string.format("[Dota] Generated %d nodes for '%s'", #nodes, game.GetMap())
-    if IsValid(ply) then ply:ChatPrint(message) else print(message) end
+    -- Remove entities created by the previous spawn nodes before replacing
+    -- those nodes. This prevents old towers/creeps/structures from remaining
+    -- beside the newly generated layout.
+    local function RemoveNodeSpawns(node)
+        if not IsValid(node) then return end
+
+        for _, spawned in ipairs(node._spawnedEnts or {}) do
+            if IsValid(spawned) then spawned:Remove() end
+        end
+
+        for _, spawned in ipairs(node._guardEnts or {}) do
+            if IsValid(spawned) then spawned:Remove() end
+        end
+
+        local nodeIndex = node:EntIndex()
+        for _, ent in ipairs(ents.GetAll()) do
+            if IsValid(ent) and ent.HomeNodeIndex == nodeIndex then
+                ent:Remove()
+            end
+        end
+    end
+
+    for _, class in ipairs({
+        "ent_book_dota_ent_spawn",
+        "ent_book_dota_guard_spawn",
+    }) do
+        for _, node in ipairs(ents.FindByClass(class)) do
+            RemoveNodeSpawns(node)
+        end
+    end
 
     if BOOK_DOTA.ClearSpawnNodes then BOOK_DOTA:ClearSpawnNodes() end
-    if BOOK_DOTA.LoadSpawns then BOOK_DOTA:LoadSpawns() end
+
+    local loaded = BOOK_DOTA.LoadSpawns and BOOK_DOTA:LoadSpawns() or 0
+
+    -- InitPostEntity has already fired by the time an admin runs this
+    -- command, so explicitly activate the new entity spawn nodes.
+    timer.Simple(0, function()
+        if not BOOK_DOTA.SpawnFromNode then return end
+        for _, node in ipairs(ents.FindByClass("ent_book_dota_ent_spawn")) do
+            if IsValid(node) then
+                BOOK_DOTA.SpawnFromNode(node)
+            end
+        end
+    end)
+
+    local message = string.format(
+        "[Dota] Generated %d nodes for '%s' (%d loaded, preset=%s)",
+        #nodes,
+        game.GetMap(),
+        loaded,
+        BOOK_DOTA.GAME_MODE == 4 and "defense" or "normal"
+    )
+    if IsValid(ply) then ply:ChatPrint(message) else print(message) end
 end)
