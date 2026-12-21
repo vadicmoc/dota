@@ -3,6 +3,7 @@ BOOK_DOTA = BOOK_DOTA or {}
 util.AddNetworkString("BookDota_Teleport_Status")
 util.AddNetworkString("BookDota_Teleport_Select")
 util.AddNetworkString("BookDota_Teleport_Fountain")
+util.AddNetworkString("BookDota_Teleport_Ghost")
 
 local TELEPORT_CAST_TIME = 3
 local TELEPORT_COOLDOWN = 60
@@ -100,10 +101,27 @@ local function CanTeleport(ply, allowTeleportFreeze)
     return true
 end
 
+local function BroadcastTeleportGhost(ply, tp, enabled)
+    if not IsValid(ply) then return end
+
+    net.Start("BookDota_Teleport_Ghost")
+        net.WriteBool(enabled)
+        net.WriteUInt(ply:EntIndex(), 16)
+
+        if enabled then
+            local target = IsValid(tp.target) and tp.target or NULL
+            net.WriteUInt(IsValid(target) and target:EntIndex() or 0, 16)
+            net.WriteVector(tp.targetPos or vector_origin)
+        end
+    net.Broadcast()
+end
+
 local function CancelCast(ply, reason)
     if not IsValid(ply) then return end
     local tp = GetTeleport(ply)
     if not tp or tp.state ~= "casting" then return end
+
+    BroadcastTeleportGhost(ply, tp, false)
 
     tp.state = "cooldown"
     tp.castEnd = 0
@@ -111,6 +129,8 @@ local function CancelCast(ply, reason)
     tp.target = nil
     tp.targetPos = nil
     tp.targetMode = nil
+
+    BroadcastTeleportGhost(ply, tp, false)
 
     ply:Freeze(false)
     ply:SetNWBool("BookDota_CastingTeleport", false)
@@ -148,6 +168,8 @@ local function StartTeleportCast(ply, targetMode, targetEnt, targetPos)
     tp.target = targetEnt
     tp.targetPos = targetPos
     tp.targetMode = targetMode
+
+    BroadcastTeleportGhost(ply, tp, true)
 
     ply:Freeze(true)
     ply:SetNWBool("BookDota_CastingTeleport", true)
