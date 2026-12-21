@@ -37,6 +37,9 @@ local CFG = {
     TOWER_MIN_DISTANCE = 180,
 }
 
+-- Expose the live settings table to the in-game Game Editor.
+BOOK_DOTA.AUTOGEN_CONFIG = CFG
+
 local function GetMapFile()
     local mapName = string.lower(game.GetMap())
     if BOOK_DOTA.GAME_MODE == 4 then
