@@ -2061,12 +2061,14 @@ end
 -- BLINK DAGGER / EUL'S SCEPTER
 -- Реализация встроена в штатный Equip_ActivateActive.
 -- =========================================================
-local function IsEquipmentControlLocked(ply)
+local function IsEquipmentControlLocked(ply, allowNormalRoot)
     if not IsValid(ply) or not ply:IsPlayer() then return true end
-    return (ply.IsFrozen and ply:IsFrozen())
+    local normalRootOnly = allowNormalRoot and ply._StunEnd
+        and not ply._StunStrong and ply:GetNWBool("BookDota_Stunned", false)
+    return ((ply.IsFrozen and ply:IsFrozen()) and not normalRootOnly)
         or ply:GetMoveType() == MOVETYPE_NONE
         or ply:GetNWBool("BookDota_ControlDisabled", false)
-        or ply:GetNWBool("BookDota_Stunned", false)
+        or (ply:GetNWBool("BookDota_Stunned", false) and not normalRootOnly)
         or ply:GetNWBool("BookDota_Frozen", false)
         or ply:GetNWBool("BookDota_EulCycloned", false)
         or ply:GetNWBool("BookDota_CastingTeleport", false)
@@ -2226,7 +2228,9 @@ local function StartEulsCyclone(caster, target, duration, canMove, soundPath)
         RejectBlackKingBarTarget(caster, target)
         return false
     end
-    if target ~= caster and IsEquipmentControlLocked(target) then
+    if target ~= caster and IsEquipmentControlLocked(
+        target, target:Team() == caster:Team()
+    ) then
         caster:ChatPrint("That target cannot be cycloned right now.")
         return false
     end
@@ -2424,7 +2428,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
     if not classname then return end
     local def = EQUIPMENT.Definitions[classname]
     if not def or not def.active then return end
-    if IsEquipmentControlLocked(ply) then return end
+    if IsEquipmentControlLocked(ply, def.active.euls_cyclone == true) then return end
 
     local now = CurTime()
 
