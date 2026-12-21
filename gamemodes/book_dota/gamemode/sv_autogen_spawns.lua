@@ -100,7 +100,7 @@ local function GetNavAreas()
 
     local result = {}
     for _, area in ipairs(areas) do
-        if IsValid(area) and area.GetCenter then
+        if area and area.GetCenter then
             local center = area:GetCenter()
             if isvector(center) then
                 result[#result + 1] = {
@@ -154,7 +154,7 @@ local function GetMapGeometry(navAreas)
 end
 
 local function GetAreaPoint(area, desired)
-    if not IsValid(area) then return nil end
+    if not area then return nil end
 
     if area.GetClosestPointOnArea then
         local ok, point = pcall(area.GetClosestPointOnArea, area, desired)
@@ -340,7 +340,7 @@ local function HeapPop(heap)
 end
 
 local function FindNavPath(startArea, goalArea, startPos, goalPos, laneOffset, mapRadius)
-    if not IsValid(startArea) or not IsValid(goalArea) then return nil end
+    if not startArea or not goalArea then return nil end
     if startArea == goalArea then return { startArea } end
 
     local forward = goalPos - startPos
@@ -403,7 +403,7 @@ local function FindNavPath(startArea, goalArea, startPos, goalPos, laneOffset, m
         local currentPos = current:GetCenter()
 
         for _, neighbor in ipairs(adjacent) do
-            if not IsValid(neighbor) or closed[neighbor] then continue end
+            if not neighbor or not neighbor.GetCenter or closed[neighbor] then continue end
 
             local neighborPos = neighbor:GetCenter()
             local dx = neighborPos.x - currentPos.x
@@ -873,6 +873,7 @@ function BOOK_DOTA:BuildFallbackSpawns()
                 if point then
                     if not lastWaypoint or lastWaypoint:DistToSqr(point) > 110 * 110 then
                         AddWaypoint(nodes, laneId, order, point)
+                        Reserve(point)
                         lastWaypoint = point
                     end
                 end
@@ -916,8 +917,8 @@ function BOOK_DOTA:BuildFallbackSpawns()
                 local towerOffset = team.id == 2 and 115 or -115
                 local towerPos = FindGroundPosition(
                     navAreas,
-                    centerPoint.x + teamSide.x * towerOffset,
-                    centerPoint.y + teamSide.y * towerOffset,
+                    centerPoint.x + side.x * towerOffset,
+                    centerPoint.y + side.y * towerOffset,
                     centerPoint.z,
                     180
                 )
