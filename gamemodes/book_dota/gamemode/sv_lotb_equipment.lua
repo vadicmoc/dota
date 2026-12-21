@@ -461,8 +461,11 @@ local function SyncPlayer(ply)
 
     -- Если активный слот больше не Blink Dagger, отменяем режим выбора точки.
     local selectedClass = ply.EquipActiveSlot and ply.Equipped[ply.EquipActiveSlot]
-    if ply:GetNWBool("BookDota_BlinkSelecting", false) and selectedClass ~= "blink_dagger" then
+    local selectedDef = selectedClass and EQUIPMENT.Definitions[selectedClass]
+    if ply:GetNWBool("BookDota_BlinkSelecting", false)
+        and not (selectedDef and selectedDef.active and selectedDef.active.blink_dagger) then
         ply:SetNWBool("BookDota_BlinkSelecting", false)
+        ply:SetNWInt("BookDota_BlinkRange", 0)
     end
 
     -- подтягиваем актуальное золото из BOOK_DOTA.State
@@ -1894,12 +1897,14 @@ end
 
 local function HasEquippedBlinkDagger(ply)
     for _, classname in pairs(ply.Equipped or {}) do
-        if classname == "blink_dagger" then return true end
+        local def = EQUIPMENT.Definitions[classname]
+        if def and def.active and def.active.blink_dagger then return true end
     end
     return false
 end
 
-local function GetBlinkDestination(ply)
+local function GetBlinkDestination(ply, maxRange)
+    maxRange = math.max(tonumber(maxRange) or 1200, 1)
     local eyePos = ply:EyePos()
     local aim = ply:GetAimVector()
     if not isvector(aim) or aim:LengthSqr() < 0.001 then return nil end
@@ -1907,14 +1912,14 @@ local function GetBlinkDestination(ply)
 
     local lookTrace = util.TraceLine({
         start = eyePos,
-        endpos = eyePos + aim * 1200,
+        endpos = eyePos + aim * maxRange,
         filter = ply,
         mask = MASK_SHOT
     })
 
     local candidate = lookTrace.HitPos
     if not lookTrace.Hit then
-        candidate = eyePos + aim * 1200
+        candidate = eyePos + aim * maxRange
     else
         candidate = candidate - aim * 18
     end
@@ -1934,7 +1939,7 @@ local function GetBlinkDestination(ply)
     end
 
     local destination = groundTrace.HitPos + Vector(0, 0, 2)
-    if ply:GetPos():DistToSqr(destination) > (1200 * 1200) then return nil end
+    if ply:GetPos():DistToSqr(destination) > (maxRange * maxRange) then return nil end
 
     local clearTrace = util.TraceHull({
         start = destination,
@@ -1962,10 +1967,16 @@ local function EndEulsCyclone(target, applyLandingDamage)
 
     if target:Alive() then
         target:SetVelocity(-target:GetVelocity())
-        target:SetPos(state.basePos)
+        local landingPos = state.basePos
+        if state.canMove then
+            landingPos = Vector(target:GetPos().x, target:GetPos().y, state.basePos.z)
+        end
+        target:SetPos(landingPos)
         target:SetAngles(state.baseAngles)
         target:SetEyeAngles(state.baseAngles)
     end
+    target._WindWakerCyclone = nil
+    if target:Alive() and EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
 
     local stillControlled = target:GetNWBool("BookDota_Stunned", false)
         or target:GetNWBool("BookDota_ControlDisabled", false)
@@ -1987,7 +1998,7 @@ local function EndEulsCyclone(target, applyLandingDamage)
     end
 end
 
-local function StartEulsCyclone(caster, target, duration)
+local function StartEulsCyclone(caster, target, duration, canMove)
     if not IsValid(caster) or not IsValid(target) or not target:IsPlayer()
         or not target:Alive() or ActiveEulsCyclones[target] then
         return false
@@ -2007,13 +2018,20 @@ local function StartEulsCyclone(caster, target, duration)
         basePos = target:GetPos(),
         baseAngles = target:EyeAngles(),
         wasFrozen = target.IsFrozen and target:IsFrozen() or false,
-        isEnemy = target ~= caster
+        isEnemy = target ~= caster and target:Team() ~= caster:Team(),
+        canMove = canMove == true
     }
 
     target:SetNWBool("BookDota_EulCycloned", true)
     target:SetNWFloat("BookDota_EulCycloneEnd", now + duration)
     target:SetVelocity(-target:GetVelocity())
-    target:Freeze(true)
+    if canMove then
+        target._WindWakerCyclone = true
+        target:Freeze(false)
+        if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
+    else
+        target:Freeze(true)
+    end
     target:EmitSound("dota/Items_rod_of_atos.ogg", 75, 110)
 
     local effect = EffectData()
@@ -2056,7 +2074,11 @@ hook.Add("Think", "BookDota_EulsCycloneMotion", function()
                 smoothDescend, state.descendFromOffset, 0
             )
 
-            target:SetPos(state.basePos + Vector(0, 0, descendOffset))
+            local horizontalPos = state.basePos
+            if state.canMove then
+                horizontalPos = Vector(target:GetPos().x, target:GetPos().y, state.basePos.z)
+            end
+            target:SetPos(horizontalPos + Vector(0, 0, descendOffset))
             target:SetAngles(Angle(0, yaw, 0))
             target:SetEyeAngles(Angle(0, yaw, 0))
 
@@ -2066,7 +2088,11 @@ hook.Add("Think", "BookDota_EulsCycloneMotion", function()
             continue
         end
 
-        target:SetPos(state.basePos + Vector(0, 0, hover))
+        local hoverBase = state.basePos
+        if state.canMove then
+            hoverBase = Vector(target:GetPos().x, target:GetPos().y, state.basePos.z)
+        end
+        target:SetPos(hoverBase + Vector(0, 0, hover))
         target:SetAngles(Angle(0, yaw, 0))
         target:SetEyeAngles(Angle(0, yaw, 0))
     end
@@ -2075,13 +2101,15 @@ end)
 hook.Add("StartCommand", "BookDota_EulsCycloneControl", function(ply, cmd)
     if not ply:GetNWBool("BookDota_EulCycloned", false) then return end
     cmd:ClearButtons()
-    cmd:ClearMovement()
+    local state = ActiveEulsCyclones[ply]
+    if not (state and state.canMove) then cmd:ClearMovement() end
 end)
 
 hook.Add("PlayerBindPress", "BookDota_EulsCycloneBindBlock", function(ply, bind, pressed)
-    if IsValid(ply) and ply:GetNWBool("BookDota_EulCycloned", false) then
-        return true
-    end
+    if not IsValid(ply) or not ply:GetNWBool("BookDota_EulCycloned", false) then return end
+    local state = ActiveEulsCyclones[ply]
+    if state and state.canMove then return end
+    return true
 end)
 
 hook.Add("PlayerSwitchWeapon", "BookDota_EulsCycloneWeaponBlock", function(ply)
@@ -2097,6 +2125,13 @@ hook.Add("PlayerShouldTakeDamage", "BookDota_BlinkEulsInvulnerability", function
         or ply:GetNWBool("BookDota_EulCycloned", false) then
         return false
     end
+end)
+
+hook.Add("EntityTakeDamage", "BookDota_SwiftBlinkDamage", function(target, dmg)
+    local attacker = dmg:GetAttacker()
+    if not IsValid(attacker) or not attacker:IsPlayer() then return end
+    if (attacker._SwiftBlinkDamageUntil or 0) <= CurTime() then return end
+    dmg:SetDamage(dmg:GetDamage() + 10)
 end)
 
 hook.Add("PostEntityTakeDamage", "BookDota_BlinkDamageInterrupt", function(target, dmg, tookDamage)
@@ -3032,6 +3067,18 @@ end
         ply._SpeedPadBonusPercent = nil
     end
 
+    if ply._SwiftBlinkUntil and now < ply._SwiftBlinkUntil then
+        totalPct = totalPct + 10
+    elseif ply._SwiftBlinkUntil then
+        ply._SwiftBlinkUntil = nil
+    end
+    if ply._OverwhelmingBlinkSlowUntil and now < ply._OverwhelmingBlinkSlowUntil then
+        totalPct = totalPct - (tonumber(ply._OverwhelmingBlinkSlowPercent) or 10)
+    elseif ply._OverwhelmingBlinkSlowUntil then
+        ply._OverwhelmingBlinkSlowUntil = nil
+        ply._OverwhelmingBlinkSlowPercent = nil
+    end
+
     local mult = 1 + totalPct / 100
     local moveSpeed = baseMoveSpeed * mult
 
@@ -3049,6 +3096,7 @@ end
     -- Collapse them into one shared delta so Shift can never change speed.
     local externalMoveBonus = ((ext.walk or 0) + (ext.run or 0)) * 0.5
     local finalMoveSpeed = math.max(1, moveSpeed + externalMoveBonus)
+    if ply._WindWakerCyclone then finalMoveSpeed = 300 end
 
     ply:SetWalkSpeed(finalMoveSpeed)
     ply:SetRunSpeed(finalMoveSpeed)
