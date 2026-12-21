@@ -219,21 +219,30 @@ local function BuildMenu()
     end
 end
 
+local pendingOpen = false
+
 net.Receive("BookDota_MapVote_Open", function()
-    voteActive = true
-    BuildMenu()
+    -- The server sends Open immediately before Update. Wait for the map
+    -- payload so BuildMenu never creates an empty full-screen window.
+    pendingOpen = true
+    menuDismissed = false
 end)
 
 net.Receive("BookDota_MapVote_Update", function()
-    local wasActive = voteActive
     maps = net.ReadTable() or {}
     secondsLeft = net.ReadFloat()
     isAdmin = net.ReadBool()
     voteActive = #maps > 0
+
     if voteActive then
-        if not wasActive then menuDismissed = false end
-        if not IsValid(frame) then BuildMenu() end
+        if pendingOpen then
+            pendingOpen = false
+            BuildMenu()
+        elseif not IsValid(frame) and not menuDismissed then
+            BuildMenu()
+        end
     else
+        pendingOpen = false
         menuDismissed = false
         if IsValid(frame) then frame:Remove() end
     end
