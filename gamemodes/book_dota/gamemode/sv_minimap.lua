@@ -425,6 +425,15 @@ local function SendMapToPlayer(ply, dynamicMarkers)
             if not IsValid(other) then continue end
             if other ~= ply and not other:Alive() then continue end
 
+            -- Enemy heroes are only revealed on this player's minimap
+            -- while they are inside the same visibility radius shown by the fog circle.
+            if other ~= ply and marker.team ~= ownTeam then
+                local visibilityRadius = tonumber(BOOK_DOTA.FogVisibilityRadius) or 1800
+                if ply:GetPos():DistToSqr(marker.pos) > visibilityRadius * visibilityRadius then
+                    continue
+                end
+            end
+
             markers[#markers + 1] = marker
         elseif marker.type == MARKER.WATCHER then
             -- Unlike ordinary wards, watchers are visible to both teams.
