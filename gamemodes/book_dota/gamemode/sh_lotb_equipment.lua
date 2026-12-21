@@ -27,6 +27,11 @@ EQUIPMENT.RightSlots = { "weapon", "offhand", "ring1", "ring2" }
 --   gold        = сколько золота списывается при крафте
 -- =========================================================
 EQUIPMENT.CraftRecipes = {
+    ["ethereal_blade"] = {
+        result = "ethereal_blade",
+        ingredients = { { class = "ghost_scepter", count = 1 } },
+        gold = 250,
+    },
     ["gleipnir"] = {
         result = "gleipnir",
         ingredients = {
@@ -795,6 +800,24 @@ regen_flat = 3,
         },
         rarity = "rare",
     },
+    ["ethereal_blade"] = {
+        name = "Ethereal Blade",
+        slot = "weapon",
+        desc = "+25 HP, +15 mana. Active: cast on yourself to enter Ghost Form, or launch a homing projectile at an ally/enemy. Enemy hit: Ghost Form, 50 magical damage and 50% slow for the duration. 600 range, 10 mana, 20s cooldown.",
+        buffs = { health = 25, mana = 15 },
+        active = {
+            ethereal_blade = true,
+            duration = 4,
+            cooldown = 20,
+            range = 600,
+            mana_cost = 10,
+            sound = "dota/custom_ghost_scepter.ogg",
+            launch_sound = "dota/items_ethereal_blade_cast.ogg",
+            hit_sound = "dota/items_item_ghost_etherealblade.ogg",
+        },
+        rarity = "legendary",
+        crafted = true,
+    },
 
     ["imp_claw"] = {
         name = "Imp Claw",
@@ -1186,11 +1209,11 @@ regen_flat = 3,
     ["rod_of_atos"] = {
         name = "Rod of Atos",
         slot = "weapon",
-        desc = "+3 damage, +16 max mana, +25 health. Active: Launches a fast homing projectile that roots the target for 1.8s on impact (range 600). 20s cooldown.",
+        desc = "+3 damage, +16 max mana, +25 health. Active: Launches a fast homing projectile that roots the target for 1.8s on impact (range 900). 20s cooldown.",
         buffs = { damage = 3, mana = 16, health = 25 },
         active = {
             cooldown = 20,
-            range = 600,
+            range = 900,
             mana_cost = 8,
             duration = 1.8,
             root_projectile = true,
@@ -1202,11 +1225,11 @@ regen_flat = 3,
 	    ["gleipnir"] = {
         name = "Gleipnir",
         slot = "weapon",
-        desc = "+5 damage, +20 max mana, +25 health, +15 armor. Active: Launches fast homing projectiles that root enemies for 2s on impact. If aimed at an enemy hero, targets them and allies within 100 units; if aimed at the ground, targets enemies within 100 units of the impact point (range 650). 20s cooldown.",
+        desc = "+5 damage, +20 max mana, +25 health, +15 armor. Active: Launches fast homing projectiles that root enemies for 2s on impact. If aimed at an enemy hero, targets them and allies within 100 units; if aimed at the ground, targets enemies within 100 units of the impact point (range 900). 20s cooldown.",
         buffs = { damage = 5, mana = 20, health = 25, armor = 15 },
         active = {
             cooldown = 20,
-            range = 650,
+            range = 900,
             duration = 2.0,
             gleipnir_aoe = true, -- Маркер для серверной логики
             mana_cost = 8,
@@ -1439,6 +1462,7 @@ EQUIPMENT.RARITY_COLORS = {
 -- МАГАЗИН: цены предметов
 -- =========================================================
 EQUIPMENT.ShopPrices = {
+    ["gleipnir"] = 450,
 	["arcane_boots"] = 100,
 	 ["arcane_ring"]       = 50,
     ["mekansm"]           = 150,
@@ -1470,6 +1494,7 @@ EQUIPMENT.ShopPrices = {
     ["octarine_core"] = 400,
     ["hand_of_midas"] = 250,
     ["ghost_scepter"] = 200,
+    ["ethereal_blade"] = 450,
     ["blink_dagger"]   = 250,
     ["euls_scepter_of_divinity"] = 250,
     ["wind_waker"] = 450,

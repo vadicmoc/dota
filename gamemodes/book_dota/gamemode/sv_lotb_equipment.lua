@@ -64,6 +64,29 @@ local function ApplyMagicalProcDamage(target, sourceDmg, amount, customFlag)
     target:TakeDamageInfo(procDmg)
 end
 
+-- Bridge to the Book addon status HUD; the base implementation is untouched.
+local function SetEquipmentStatus(ply, id, name, duration, color)
+    if not IsValid(ply) or not isfunction(ApplyBookEffect) then return end
+    ply._BookDotaStatusTokens = ply._BookDotaStatusTokens or {}
+    local token = {}
+    ply._BookDotaStatusTokens[id] = token
+    ApplyBookEffect(ply, "dota_" .. id, name, math.max(tonumber(duration) or 0.1, 0.1),
+        color or Color(100, 170, 255, 255))
+    if duration and duration > 0 then
+        timer.Simple(duration + 0.2, function()
+            if not IsValid(ply) or not ply._BookDotaStatusTokens
+                or ply._BookDotaStatusTokens[id] ~= token then return end
+            ply._BookDotaStatusTokens[id] = nil
+            if isfunction(RemoveBookEffect) then RemoveBookEffect(ply, "dota_" .. id) end
+        end)
+    end
+end
+
+local function ClearEquipmentStatus(ply, id)
+    if not IsValid(ply) then return end
+    if ply._BookDotaStatusTokens then ply._BookDotaStatusTokens[id] = nil end
+    if isfunction(RemoveBookEffect) then RemoveBookEffect(ply, "dota_" .. id) end
+end
 local function RestoreGhostScepter(ply)
     if not IsValid(ply) then return end
     local appearance = ply._GhostScepterOriginalAppearance
@@ -75,6 +98,7 @@ local function RestoreGhostScepter(ply)
     ply._GhostScepterOriginalAppearance = nil
     ply._GhostScepterUntil = nil
     ply:SetNWBool("BookDota_GhostScepterActive", false)
+    ClearEquipmentStatus(ply, "ghost_scepter")
 end
 
 local function ActivateGhostScepter(ply, duration)
@@ -91,6 +115,7 @@ local function ActivateGhostScepter(ply, duration)
     ply:SetColor(Color(65, 255, 85, 255))
     ply:SetRenderMode(RENDERMODE_NORMAL)
     ply:SetNWBool("BookDota_GhostScepterActive", true)
+    SetEquipmentStatus(ply, "ghost_scepter", "Ghost Form", duration, Color(100, 255, 130, 255))
 
     local expectedEnd = ply._GhostScepterUntil
     timer.Simple(math.max(tonumber(duration) or 4, 0.1) + 0.05, function()
@@ -99,6 +124,67 @@ local function ActivateGhostScepter(ply, duration)
             RestoreGhostScepter(ply)
         end
     end)
+    return true
+end
+
+local function ApplyEtherealSlow(target, duration)
+    if not IsValid(target) or not target:IsPlayer() then return false end
+    if target._EtherealSlowUntil and target._EtherealSlowUntil > CurTime() then return false end
+
+    local oldWalk = target:GetWalkSpeed()
+    local oldRun = target:GetRunSpeed()
+    local token = {}
+    target._EtherealSlowToken = token
+    target._EtherealSlowUntil = CurTime() + duration
+    target:SetWalkSpeed(oldWalk * 0.5)
+    target:SetRunSpeed(oldRun * 0.5)
+    SetEquipmentStatus(target, "ethereal_slow", "Ethereal Blade: Slow", duration, Color(100, 255, 130, 255))
+
+    timer.Simple(duration + 0.05, function()
+        if not IsValid(target) or target._EtherealSlowToken ~= token then return end
+        target._EtherealSlowToken = nil
+        target._EtherealSlowUntil = nil
+        target:SetWalkSpeed(oldWalk)
+        target:SetRunSpeed(oldRun)
+        ClearEquipmentStatus(target, "ethereal_slow")
+    end)
+    return true
+end
+
+local function SpawnEtherealProjectile(owner, target, duration, launchSound, hitSound)
+    if not IsValid(owner) or not IsValid(target) or not target:IsPlayer() then return false end
+    local projectile = ents.Create("book_dota_ethereal_projectile")
+    if not IsValid(projectile) then return false end
+
+    projectile:SetPos(owner:WorldSpaceCenter() + owner:GetAimVector() * 18)
+    projectile.EtherealOwner = owner
+    projectile.EtherealTarget = target
+    projectile.EtherealSpeed = 2200
+    projectile.EtherealOnHit = function(proj, victim)
+        if not IsValid(victim) or not victim:IsPlayer() or not victim:Alive() then return end
+        if hitSound and hitSound ~= "" then
+            victim:EmitSound(hitSound, 75, 100)
+        end
+        if not IsValid(owner) or not owner:Alive() then return end
+        if not ActivateGhostScepter(victim, duration) then return end
+
+        if victim ~= owner and victim:Team() ~= owner:Team() then
+            local damage = DamageInfo()
+            damage:SetDamage(50)
+            damage:SetDamageType(DMG_GENERIC)
+            damage:SetAttacker(owner)
+            damage:SetInflictor(proj)
+            damage:SetDamagePosition(victim:WorldSpaceCenter())
+            BOOK_DOTA.SetDamageType(damage, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
+            victim:TakeDamageInfo(damage)
+            if IsValid(victim) then ApplyEtherealSlow(victim, duration) end
+        end
+    end
+    projectile:Spawn()
+    projectile:Activate()
+    if launchSound and launchSound ~= "" then
+        owner:EmitSound(launchSound, 75, 100)
+    end
     return true
 end
 
@@ -248,47 +334,123 @@ end
 local function EnsureTimedBuffs(ply)
     if not ply._EquipTimedBuffs then ply._EquipTimedBuffs = {} end
 end
+
 -- =========================================================
--- СТАН: полный (freeze + блок атаки + блок свапа)
+-- DEBUFF SYSTEM
+-- Strong: cannot be dispelled and ignores BKB.
+-- Normal: dispellable and blocked by active BKB.
 -- =========================================================
-local function StunPlayer(ply, duration, stunSound)
+local function IsNormalDebuffBlocked(ply)
+    return IsValid(ply) and ply:IsPlayer()
+        and ply:GetNWBool("BookDota_BlackKingBarActive", false)
+end
+
+local function RegisterNormalDebuff(ply, id, removeFn)
+    if not IsValid(ply) or not ply:IsPlayer() then return end
+    ply._BookDotaNormalDebuffs = ply._BookDotaNormalDebuffs or {}
+    ply._BookDotaNormalDebuffs[id] = removeFn
+end
+
+local function UnregisterNormalDebuff(ply, id)
+    if not IsValid(ply) or not ply._BookDotaNormalDebuffs then return end
+    ply._BookDotaNormalDebuffs[id] = nil
+end
+
+local function DispelNormalDebuffs(ply)
+    if not IsValid(ply) or not ply:IsPlayer() then return end
+    local debuffs = ply._BookDotaNormalDebuffs
+    if debuffs then
+        local callbacks = {}
+        for id, removeFn in pairs(debuffs) do
+            callbacks[#callbacks + 1] = { id = id, fn = removeFn }
+        end
+        for _, entry in ipairs(callbacks) do
+            if debuffs[entry.id] == entry.fn then
+                debuffs[entry.id] = nil
+                if isfunction(entry.fn) then entry.fn() end
+            end
+        end
+    end
+
+    -- Root uses the shared stun controller, but is a normal debuff.
+    if ply._StunEnd and not ply._StunStrong then
+        ply._StunEnd = nil
+        timer.Remove("Equip_Stun_" .. ply:SteamID64())
+        ply:SetNWBool("BookDota_Stunned", false)
+        ClearEquipmentStatus(ply, "root")
+        local controlled = ply:GetNWBool("BookDota_ControlDisabled", false)
+            or ply:GetNWBool("BookDota_Frozen", false)
+            or ply:GetNWBool("BookDota_EulCycloned", false)
+        if not controlled then ply:Freeze(false) end
+    end
+end
+
+EQUIPMENT.DispelNormalDebuffs = DispelNormalDebuffs
+
+-- Public API for future equipment and status effects.
+EQUIPMENT.DEBUFF_TYPES = EQUIPMENT.DEBUFF_TYPES or {
+    NORMAL = "normal",
+    STRONG = "strong",
+}
+EQUIPMENT.IsNormalDebuffBlocked = IsNormalDebuffBlocked
+
+-- =========================================================
+-- STUN: strong Bash or normal Root.
+-- =========================================================
+local function StunPlayer(ply, duration, stunSound, isStrong)
     if not IsValid(ply) or not ply:Alive() then return end
-    if ply:HasGodMode() then return end  -- godmode = иммунитет к стану
+    if ply:HasGodMode() then return end
+    isStrong = isStrong == true
+    if not isStrong and IsNormalDebuffBlocked(ply) then return end
 
     duration = duration or 1.2
-
-    -- Продлеваем, если стан уже активен
-    if ply._StunEnd and ply._StunEnd > CurTime() then
-        ply._StunEnd = math.max(ply._StunEnd, CurTime() + duration)
+    local now = CurTime()
+    if ply._StunEnd and ply._StunEnd > now then
+        ply._StunEnd = math.max(ply._StunEnd, now + duration)
     else
-        ply._StunEnd = CurTime() + duration
+        ply._StunEnd = now + duration
+    end
+    if isStrong then ply._StunStrong = true end
+    if not ply._StunStrong then
+        RegisterNormalDebuff(ply, "root", function()
+            if not IsValid(ply) or ply._StunStrong then return end
+            ply._StunEnd = nil
+            timer.Remove("Equip_Stun_" .. ply:SteamID64())
+            ply:SetNWBool("BookDota_Stunned", false)
+            ClearEquipmentStatus(ply, "root")
+            local controlled = ply:GetNWBool("BookDota_ControlDisabled", false)
+                or ply:GetNWBool("BookDota_Frozen", false)
+                or ply:GetNWBool("BookDota_EulCycloned", false)
+            if not controlled then ply:Freeze(false) end
+        end)
+    else
+        UnregisterNormalDebuff(ply, "root")
     end
 
     ply:Freeze(true)
     ply:SetNWBool("BookDota_Stunned", true)
-
-    -- Звук стана
+    SetEquipmentStatus(ply, "root", isStrong and "Bash" or "Root", duration, Color(190, 90, 90, 255))
     ply:EmitSound(stunSound or "dota/Items_skull_basher.ogg", 100, 100)
 
-    -- Визуал
     local eff = EffectData()
     eff:SetOrigin(ply:WorldSpaceCenter())
     eff:SetScale(2)
     util.Effect("cball_explode", eff, true, true)
 
-    -- Проверяем, не истёк ли стан (по тикам)
     local sid = ply:SteamID64()
     local timerName = "Equip_Stun_" .. sid
     timer.Remove(timerName)
     timer.Create(timerName, 0.1, 0, function()
-        if not IsValid(ply) then
-            timer.Remove(timerName)
-            return
-        end
+        if not IsValid(ply) then timer.Remove(timerName) return end
         if not ply._StunEnd or CurTime() >= ply._StunEnd then
             ply._StunEnd = nil
-            ply:Freeze(false)
+            ply._StunStrong = nil
+            UnregisterNormalDebuff(ply, "root")
             ply:SetNWBool("BookDota_Stunned", false)
+            local controlled = ply:GetNWBool("BookDota_ControlDisabled", false)
+                or ply:GetNWBool("BookDota_Frozen", false)
+                or ply:GetNWBool("BookDota_EulCycloned", false)
+            if not controlled then ply:Freeze(false) end
             timer.Remove(timerName)
         end
     end)
@@ -315,7 +477,7 @@ local function SpawnRootProjectile(owner, target, duration, rootSound)
 
         -- BKB and Eul are checked at impact, not at cast time.
         -- This gives the target the projectile's travel time to react.
-        if victim:GetNWBool("BookDota_BlackKingBarActive", false)
+        if IsNormalDebuffBlocked(victim)
             or victim:GetNWBool("BookDota_EulCycloned", false) then
             return
         end
@@ -323,7 +485,7 @@ local function SpawnRootProjectile(owner, target, duration, rootSound)
         -- Linken Sphere also blocks the spell on impact.
         if TryLinkenBlock(victim, owner) then return end
 
-        StunPlayer(victim, duration, rootSound or "dota/Items_rod_of_atos.ogg")
+        StunPlayer(victim, duration, rootSound or "dota/Items_rod_of_atos.ogg", false)
     end
 
     projectile:Spawn()
@@ -344,6 +506,7 @@ local function BreakShadowBlade(ply, reason)
     ply:SetRenderMode(RENDERMODE_NORMAL)
     ply:SetColor(Color(255, 255, 255, 255))
     ply:SetNWBool("BookDota_ShadowBlade", false)
+    ClearEquipmentStatus(ply, "shadow_blade")
 
     local timerName = "Equip_ShadowBlade_" .. ply:SteamID64()
     timer.Remove(timerName)
@@ -989,9 +1152,11 @@ local function ApplyActiveEffect(ply, def, aimOverride)
 
         if ply._SabatonsActive then
             ply._SabatonsLastDrain = CurTime()
+            SetEquipmentStatus(ply, "sabatons", "Sabatons: Unholy Rage", nil, Color(210, 70, 70, 255))
             ply:EmitSound("dota/Items_armlet_activate.ogg", 100, 100)
         else
             ply._SabatonsLastDrain = 0
+            ClearEquipmentStatus(ply, "sabatons")
             ply:EmitSound("dota/Items_armlet_deactivate.ogg", 100, 100)
         end
 
@@ -1001,9 +1166,13 @@ local function ApplyActiveEffect(ply, def, aimOverride)
         if A.spell_lifesteal_active then
             ply._BloodstoneActiveUntil = CurTime() + A.duration
             ply._BloodstoneMultiplier  = A.multiplier or 4
+            SetEquipmentStatus(ply, "bloodstone", "Bloodstone: Spell Lifesteal", A.duration, Color(130, 90, 220, 255))
         else
+            -- Satanic activation applies a basic dispel.
+            DispelNormalDebuffs(ply)
             ply._SatanicActiveUntil = CurTime() + A.duration
             ply._SatanicMultiplier  = A.multiplier or 4
+            SetEquipmentStatus(ply, "satanic", "Satanic: Lifesteal", A.duration, Color(210, 65, 65, 255))
         end
 
         if A.sound then
@@ -1027,6 +1196,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
         ply:SetMaxHealth(newMax)
         ply:SetHealth(math.min(ply:Health() + bonusHp, newMax))
 
+        SetEquipmentStatus(ply, "essence_ring", "Essence Ring: Vitality", A.duration, Color(110, 220, 170, 255))
         local timerName = "Equip_EssenceRing_" .. ply:SteamID64()
         timer.Remove(timerName)
         timer.Create(timerName, A.duration, 1, function()
@@ -1080,6 +1250,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
             ply:SetRenderMode(RENDERMODE_TRANSALPHA)
             ply:SetColor(Color(255, 255, 255, 40))
             ply:SetNWBool("BookDota_ShadowBlade", true)
+            SetEquipmentStatus(ply, "shadow_blade", "Shadow Blade: Invisibility", A.duration, Color(120, 150, 210, 255))
             ply:EmitSound(A.sound or "weapons/glimmer.ogg", 100, 100)
 
             local sid = ply:SteamID64()
@@ -1094,6 +1265,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
                         ply:SetRenderMode(RENDERMODE_NORMAL)
                         ply:SetColor(Color(255, 255, 255, 255))
                         ply:SetNWBool("BookDota_ShadowBlade", false)
+                        ClearEquipmentStatus(ply, "shadow_blade")
                     end
                     timer.Remove(timerName)
                 end
@@ -1126,7 +1298,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
                     -- Успех для атакующего (мана и КД уже ушли)
                     return true
                 end
-                StunPlayer(ent, A.duration)
+                StunPlayer(ent, A.duration, nil, true)
                 return true
             else
                 ply:ChatPrint("Target is an ally.")
@@ -1229,10 +1401,12 @@ local function ApplyActiveEffect(ply, def, aimOverride)
             local oldGod = ply:HasGodMode()
             ply:GodEnable()
             ply._MantaInvuln = true
+            SetEquipmentStatus(ply, "manta_invulnerability", "Manta: Invulnerability", A.invulnTime, Color(150, 190, 255, 255))
             timer.Simple(A.invulnTime, function()
                 if not IsValid(ply) then return end
                 if not ply._MantaInvuln then return end
                 ply._MantaInvuln = nil
+                ClearEquipmentStatus(ply, "manta_invulnerability")
                 if not oldGod then ply:GodDisable() end
             end)
         end
@@ -1273,6 +1447,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
     -- =========================================================
     if A.reflect then
         ply._BladeMailActiveUntil = CurTime() + A.duration
+        SetEquipmentStatus(ply, "blade_mail", "Blade Mail: Damage Return", A.duration, Color(180, 180, 200, 255))
         ply:EmitSound(A.sound or "dota/Items_dota_item_blade_mail.ogg", 100, 100)
         return true
     end
@@ -1308,6 +1483,20 @@ local function ApplyActiveEffect(ply, def, aimOverride)
             target._SpeedExternal = target._SpeedExternal or { walk = 0, run = 0 }
             target._SpeedExternal.walk = target._SpeedExternal.walk + (oldWalk * mult - oldWalk)
             target._SpeedExternal.run = target._SpeedExternal.run + (oldRun * mult - oldRun)
+            SetEquipmentStatus(target, "diffusal_slow", "Diffusal Blade: Slow", A.duration, Color(100, 170, 255, 255))
+            local slowToken = {}
+            target._DiffusalSlowToken = slowToken
+            local slowWalkDelta = oldWalk * mult - oldWalk
+            local slowRunDelta = oldRun * mult - oldRun
+            RegisterNormalDebuff(target, "diffusal_slow", function()
+                if not IsValid(target) or target._DiffusalSlowToken ~= slowToken then return end
+                target._DiffusalSlowToken = nil
+                ClearEquipmentStatus(target, "diffusal_slow")
+                target._SpeedExternal = target._SpeedExternal or { walk = 0, run = 0 }
+                target._SpeedExternal.walk = target._SpeedExternal.walk - slowWalkDelta
+                target._SpeedExternal.run = target._SpeedExternal.run - slowRunDelta
+                if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
+            end)
 
             if A.self_speed_bonus then
                 local selfMult = 1 + A.self_speed_bonus
@@ -1335,13 +1524,14 @@ local function ApplyActiveEffect(ply, def, aimOverride)
             end
 
             timer.Simple(A.duration, function()
-                if IsValid(target) then
-                    -- При откате убираем дебафф из _SpeedExternal
-                    target._SpeedExternal.walk = target._SpeedExternal.walk - (oldWalk * mult - oldWalk)
-                    target._SpeedExternal.run = target._SpeedExternal.run - (oldRun * mult - oldRun)
-                    target:SetWalkSpeed(oldWalk)
-                    target:SetRunSpeed(oldRun)
-                end
+                if not IsValid(target) or target._DiffusalSlowToken ~= slowToken then return end
+                target._DiffusalSlowToken = nil
+                ClearEquipmentStatus(target, "diffusal_slow")
+                UnregisterNormalDebuff(target, "diffusal_slow")
+                target._SpeedExternal = target._SpeedExternal or { walk = 0, run = 0 }
+                target._SpeedExternal.walk = target._SpeedExternal.walk - slowWalkDelta
+                target._SpeedExternal.run = target._SpeedExternal.run - slowRunDelta
+                if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
             end)
             return true
         else
@@ -1440,9 +1630,19 @@ local function ApplyActiveEffect(ply, def, aimOverride)
             ply:EmitSound("dota/Items_bloodthorn.ogg", 100, 100)
             target:EmitSound("dota/Items_bloodthorn.ogg", 100, 100)
 target._SoulBurnDebuffUntil = CurTime() + A.duration
+            SetEquipmentStatus(target, "silence", def.name == "Bloodthorn" and "Bloodthorn: Silence" or "Orchid: Silence", A.duration, Color(190, 80, 190, 255))
 target._SoulBurnDamage = A.soul_burn_damage
 target._SoulBurnThreshold = A.soul_burn_threshold
-target:SetNWFloat("BookDota_SilenceEnd", target._SoulBurnDebuffUntil)   -- NEW
+target:SetNWFloat("BookDota_SilenceEnd", target._SoulBurnDebuffUntil)
+RegisterNormalDebuff(target, "soul_burn", function()
+    if not IsValid(target) then return end
+    target._SoulBurnDebuffUntil = nil
+    target._SoulBurnDamage = nil
+    target._SoulBurnThreshold = nil
+    target._BloodthornDebuffUntil = nil
+    target:SetNWFloat("BookDota_SilenceEnd", 0)
+    ClearEquipmentStatus(target, "silence")
+end)
 
 if def.name == "Bloodthorn" then
     target._BloodthornDebuffUntil = CurTime() + A.duration
@@ -1555,6 +1755,21 @@ local function IsArtifactWeapon(ent)
 
     return false
 end
+-- =========================================================
+-- GHOST FORM: block melee attack input for Artifacts and Ranged weapons.
+-- =========================================================
+hook.Add("PlayerBindPress", "BookDota_GhostFormBlockArtifactMelee", function(ply, bind, pressed)
+    if not pressed or bind ~= "+attack" then return end
+    if not IsValid(ply) or not ply:GetNWBool("BookDota_GhostScepterActive", false) then return end
+
+    local weapon = ply:GetActiveWeapon()
+    if not IsValid(weapon) then return end
+    local stored = weapons.GetStored(weapon:GetClass())
+    local category = stored and stored.SubCategory
+    if category == "Artifacts" or category == "Ranged" then
+        return true
+    end
+end)
 -- =========================================================
 -- BASH: суммарный шанс, мин.урон, длительность (лучший)
 -- =========================================================
@@ -1976,12 +2191,14 @@ end
 -- BLINK DAGGER / EUL'S SCEPTER
 -- Реализация встроена в штатный Equip_ActivateActive.
 -- =========================================================
-local function IsEquipmentControlLocked(ply)
+local function IsEquipmentControlLocked(ply, allowNormalRoot)
     if not IsValid(ply) or not ply:IsPlayer() then return true end
-    return (ply.IsFrozen and ply:IsFrozen())
+    local normalRootOnly = allowNormalRoot and ply._StunEnd
+        and not ply._StunStrong and ply:GetNWBool("BookDota_Stunned", false)
+    return ((ply.IsFrozen and ply:IsFrozen()) and not normalRootOnly)
         or ply:GetMoveType() == MOVETYPE_NONE
         or ply:GetNWBool("BookDota_ControlDisabled", false)
-        or ply:GetNWBool("BookDota_Stunned", false)
+        or (ply:GetNWBool("BookDota_Stunned", false) and not normalRootOnly)
         or ply:GetNWBool("BookDota_Frozen", false)
         or ply:GetNWBool("BookDota_EulCycloned", false)
         or ply:GetNWBool("BookDota_CastingTeleport", false)
@@ -2094,6 +2311,7 @@ local function EndEulsCyclone(target, applyLandingDamage)
 
     if not IsValid(target) then return end
     target:SetNWBool("BookDota_EulCycloned", false)
+    ClearEquipmentStatus(target, "euls_cyclone")
     target:SetNWFloat("BookDota_EulCycloneEnd", 0)
 
     if target:Alive() then
@@ -2141,13 +2359,21 @@ local function StartEulsCyclone(caster, target, duration, canMove, soundPath)
         RejectBlackKingBarTarget(caster, target)
         return false
     end
-    if target ~= caster and IsEquipmentControlLocked(target) then
+    if target ~= caster and IsEquipmentControlLocked(
+        target, target:Team() == caster:Team()
+    ) then
         caster:ChatPrint("That target cannot be cycloned right now.")
         return false
     end
 
     local now = CurTime()
     duration = math.max(tonumber(duration) or 2.5, 0.1)
+
+    -- Eul/Wind Waker dispels self and allied targets before cycloning.
+    if target == caster or target:Team() == caster:Team() then
+        DispelNormalDebuffs(target)
+    end
+
     ActiveEulsCyclones[target] = {
         caster = caster,
         endTime = now + duration,
@@ -2160,6 +2386,7 @@ local function StartEulsCyclone(caster, target, duration, canMove, soundPath)
     }
 
     target:SetNWBool("BookDota_EulCycloned", true)
+    SetEquipmentStatus(target, "euls_cyclone", canMove and "Wind Waker: Flight" or "Eul's: Cyclone", duration, Color(120, 190, 255, 255))
     target:SetNWFloat("BookDota_EulCycloneEnd", now + duration)
     target:SetVelocity(-target:GetVelocity())
     if canMove then
@@ -2305,6 +2532,7 @@ end)
 hook.Add("PlayerDeath", "BookDota_GhostScepterRestore", function(ply)
     RestoreGhostScepter(ply)
     ply._BlackKingBarUntil = nil
+    ClearEquipmentStatus(ply, "black_king_bar")
     ply:SetNWBool("BookDota_BlackKingBarActive", false)
     ply:SetNWFloat("BookDota_BlackKingBarEnd", 0)
 end)
@@ -2333,7 +2561,12 @@ net.Receive("Equip_ActivateActive", function(_, ply)
     if not classname then return end
     local def = EQUIPMENT.Definitions[classname]
     if not def or not def.active then return end
-    if IsEquipmentControlLocked(ply) then return end
+    -- Basic-dispel items must remain usable while the player is affected
+    -- by a normal Root; they still cannot be used through a strong Bash.
+    local canDispelNormalRoot = def.active.euls_cyclone == true
+        or def.active.black_king_bar == true
+        or def.name == "Satanic"
+    if IsEquipmentControlLocked(ply, canDispelNormalRoot) then return end
 
     local now = CurTime()
 
@@ -2430,6 +2663,50 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         return
     end
 
+    -- ETHEREAL BLADE: self-cast or launch a homing projectile at an ally/enemy.
+    if def.active.ethereal_blade then
+        if not ply._BookDotaWTF and now < (ply.EquipActiveCdEnd or 0) then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+        local manaCost = tonumber(def.active.mana_cost) or 10
+        if not ply._BookDotaWTF and ply:GetAmmoCount("book_mana") < manaCost then
+            ply:EmitSound("dota/Ui_deny_mana.ogg", 75, 100)
+            return
+        end
+
+        local duration = tonumber(def.active.duration) or 4
+        local tr = util.TraceLine({
+            start = ply:GetShootPos(),
+            endpos = ply:GetShootPos() + ply:GetAimVector() * (tonumber(def.active.range) or 600),
+            filter = ply,
+            mask = MASK_SHOT
+        })
+        local target = tr.Entity
+        local isProjectileCast = IsValid(target) and target:IsPlayer() and target:Alive()
+        local success
+        if isProjectileCast then
+            success = SpawnEtherealProjectile(ply, target, duration, def.active.launch_sound, def.active.hit_sound)
+        else
+            success = ActivateGhostScepter(ply, duration)
+        end
+        if not success then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+
+        if not ply._BookDotaWTF then
+            ply:SetAmmo(math.max(0, ply:GetAmmoCount("book_mana") - manaCost), "book_mana")
+        end
+        ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 20)
+            * (1 - GetEquipmentCooldownReduction(ply))
+        if not isProjectileCast then
+            ply:EmitSound(def.active.sound or "dota/custom_ghost_scepter.ogg", 75, 100)
+        end
+        SyncPlayer(ply)
+        return
+    end
+
     -- GHOST SCEPTER: temporary green ghost form with selective damage immunity.
     if def.active.ghost_scepter then
         if not ply._BookDotaWTF and now < (ply.EquipActiveCdEnd or 0) then
@@ -2452,14 +2729,20 @@ net.Receive("Equip_ActivateActive", function(_, ply)
             return
         end
         local duration = tonumber(def.active.duration) or 9
+        -- BKB activation applies a basic dispel before granting immunity.
+        DispelNormalDebuffs(ply)
         ply._BlackKingBarUntil = now + duration
+        SetEquipmentStatus(ply, "black_king_bar", "Black King Bar", duration, Color(245, 205, 70, 255))
         ply:SetNWBool("BookDota_BlackKingBarActive", true)
         ply:SetNWFloat("BookDota_BlackKingBarEnd", ply._BlackKingBarUntil)
         local timerName = "BookDota_BlackKingBar_" .. ply:SteamID64()
         timer.Remove(timerName)
         timer.Create(timerName, duration, 1, function()
             if not IsValid(ply) or (ply._BlackKingBarUntil or 0) > CurTime() then return end
+            -- BKB also dispels again when its duration ends.
+            DispelNormalDebuffs(ply)
             ply._BlackKingBarUntil = nil
+            ClearEquipmentStatus(ply, "black_king_bar")
             ply:SetNWBool("BookDota_BlackKingBarActive", false)
             ply:SetNWFloat("BookDota_BlackKingBarEnd", 0)
         end)
@@ -2509,6 +2792,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
         if def.active.swift_blink then
             ply._SwiftBlinkUntil = now + 6
+            SetEquipmentStatus(ply, "swift_blink", "Swift Blink: Haste", 6, Color(120, 210, 255, 255))
             ply._SwiftBlinkDamageUntil = now + 6
             if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(ply) end
         end
@@ -2541,16 +2825,26 @@ net.Receive("Equip_ActivateActive", function(_, ply)
                 if not IsValid(target) then continue end
 
                 if target:IsPlayer() then
+                    if IsNormalDebuffBlocked(target) then continue end
                     target._OverwhelmingBlinkSlowUntil = math.max(
                         target._OverwhelmingBlinkSlowUntil or 0, now + 5
                     )
                     target._OverwhelmingBlinkSlowPercent = 10
+                    SetEquipmentStatus(target, "overwhelming_blink_slow", "Overwhelming Blink: Slow", 5, Color(180, 120, 255, 255))
+                    RegisterNormalDebuff(target, "overwhelming_blink_slow", function()
+                        if not IsValid(target) then return end
+                        target._OverwhelmingBlinkSlowUntil = nil
+                        target._OverwhelmingBlinkSlowPercent = nil
+                        ClearEquipmentStatus(target, "overwhelming_blink_slow")
+                        if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
+                    end)
                     if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
                     timer.Simple(5.1, function()
                         if not IsValid(target) then return end
                         if CurTime() >= (target._OverwhelmingBlinkSlowUntil or 0) then
                             target._OverwhelmingBlinkSlowUntil = nil
                             target._OverwhelmingBlinkSlowPercent = nil
+                            ClearEquipmentStatus(target, "overwhelming_blink_slow")
                             if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
                         end
                     end)
@@ -3105,7 +3399,7 @@ end
             and finalDamage > (bash.minDamage or 18)
         then
             if math.Rand(0, 1) < (bash.chance or 0.15) then
-                StunPlayer(target, bash.duration or 1.2)
+                StunPlayer(target, bash.duration or 1.2, nil, true)
           --      attacker:ChatPrint("[Bash] Stunned " .. target:Nick())
                 bashHit = true
             end
@@ -4276,6 +4570,7 @@ end)
 -- =========================================================
 hook.Add("EntityTakeDamage", "Equip_OrbOfFrost", function(target, dmg)
     if not IsValid(target) or not target:IsPlayer() then return end
+    if IsNormalDebuffBlocked(target) then return end
     if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_MAGIC_PROC) then return end
     local attacker = dmg:GetAttacker()
     if not IsValid(attacker) or not attacker:IsPlayer() then return end
@@ -4313,6 +4608,18 @@ hook.Add("EntityTakeDamage", "Equip_OrbOfFrost", function(target, dmg)
     target._SpeedExternal = target._SpeedExternal or { walk = 0, run = 0 }
     target._SpeedExternal.walk = target._SpeedExternal.walk + (oldWalk * mult - oldWalk)
     target._SpeedExternal.run  = target._SpeedExternal.run  + (oldRun  * mult - oldRun)
+    local frostToken = {}
+    target._OrbFrostToken = frostToken
+    local frostWalkDelta = oldWalk * mult - oldWalk
+    local frostRunDelta = oldRun * mult - oldRun
+    RegisterNormalDebuff(target, "orb_frost_slow", function()
+        if not IsValid(target) or target._OrbFrostToken ~= frostToken then return end
+        target._OrbFrostToken = nil
+        target._SpeedExternal = target._SpeedExternal or { walk = 0, run = 0 }
+        target._SpeedExternal.walk = target._SpeedExternal.walk - frostWalkDelta
+        target._SpeedExternal.run = target._SpeedExternal.run - frostRunDelta
+        if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
+    end)
 
     target:EmitSound(frost.sound or "dota/Items_item_diffusalblade.ogg", 100, 100)
 
@@ -4324,11 +4631,13 @@ hook.Add("EntityTakeDamage", "Equip_OrbOfFrost", function(target, dmg)
     util.Effect("cball_explode", eff, true, true)
 
     timer.Simple(frost.duration or 3, function()
-        if not IsValid(target) then return end
-        target._SpeedExternal.walk = target._SpeedExternal.walk - (oldWalk * mult - oldWalk)
-        target._SpeedExternal.run  = target._SpeedExternal.run  - (oldRun  * mult - oldRun)
-        target:SetWalkSpeed(oldWalk)
-        target:SetRunSpeed(oldRun)
+        if not IsValid(target) or target._OrbFrostToken ~= frostToken then return end
+        target._OrbFrostToken = nil
+        UnregisterNormalDebuff(target, "orb_frost_slow")
+        target._SpeedExternal = target._SpeedExternal or { walk = 0, run = 0 }
+        target._SpeedExternal.walk = target._SpeedExternal.walk - frostWalkDelta
+        target._SpeedExternal.run = target._SpeedExternal.run - frostRunDelta
+        if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
     end)
 end)
 
@@ -4337,6 +4646,7 @@ end)
 -- =========================================================
 hook.Add("EntityTakeDamage", "Equip_OrbOfVenom", function(target, dmg)
     if not IsValid(target) or not target:IsPlayer() then return end
+    if IsNormalDebuffBlocked(target) then return end
     if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_MAGIC_PROC) then return end
     local attacker = dmg:GetAttacker()
     if not IsValid(attacker) or not attacker:IsPlayer() then return end
@@ -4368,6 +4678,15 @@ hook.Add("EntityTakeDamage", "Equip_OrbOfVenom", function(target, dmg)
     -- Не стакаем: если уже отравлен — продлеваем
     local timerName = "Equip_Venom_" .. target:SteamID64()
     timer.Remove(timerName)
+    local venomToken = {}
+    target._VenomToken = venomToken
+    SetEquipmentStatus(target, "venom", "Orb of Venom: Poison", dur, Color(100, 220, 90, 255))
+    RegisterNormalDebuff(target, "venom", function()
+        if not IsValid(target) or target._VenomToken ~= venomToken then return end
+        target._VenomToken = nil
+        ClearEquipmentStatus(target, "venom")
+        timer.Remove(timerName)
+    end)
 
     local tickFn = function()
         if not IsValid(target) or not target:Alive() then
@@ -4391,7 +4710,19 @@ hook.Add("EntityTakeDamage", "Equip_OrbOfVenom", function(target, dmg)
         util.Effect("cball_explode", eff, true, true)
     end
 
-    timer.Create(timerName, 1, ticks, tickFn)
+    timer.Create(timerName, 1, ticks, function()
+        if not IsValid(target) or target._VenomToken ~= venomToken then
+            timer.Remove(timerName)
+            return
+        end
+        tickFn()
+    end)
+    timer.Simple(dur + 0.1, function()
+        if not IsValid(target) or target._VenomToken ~= venomToken then return end
+        target._VenomToken = nil
+        ClearEquipmentStatus(target, "venom")
+        UnregisterNormalDebuff(target, "venom")
+    end)
     target:EmitSound(venom.sound or "dota/Items_item_diffusalblade.ogg", 100, 100)
 end)
 
