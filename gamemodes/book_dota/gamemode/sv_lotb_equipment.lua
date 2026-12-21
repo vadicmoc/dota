@@ -7,6 +7,7 @@ util.AddNetworkString("Equip_SellWeapon")
 util.AddNetworkString("Equip_SellEquipment")
 util.AddNetworkString("Equip_SellResult")
 util.AddNetworkString("BookDota_DamageFloater")
+util.AddNetworkString("BookDota_DagonBeam")
 util.AddNetworkString("Equip_RequestSetActive")
 util.AddNetworkString("Equip_ActivateActive")
 util.AddNetworkString("Equip_RequestGold")     -- уже был
@@ -2735,6 +2736,75 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 70)
             * (1 - GetEquipmentCooldownReduction(ply))
         ply:EmitSound(def.active.sound or "dota/ui_coins.ogg", 75, 100)
+        SyncPlayer(ply)
+        return
+    end
+
+    -- DAGON: instant magical beam. Creeps take double damage.
+    if def.active.dagon then
+        local active = def.active
+        if not ply._BookDotaWTF and now < (ply.EquipActiveCdEnd or 0) then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+
+        local manaCost = tonumber(active.mana_cost) or 0
+        if not ply._BookDotaWTF and ply:GetAmmoCount("book_mana") < manaCost then
+            ply:EmitSound("dota/Ui_deny_mana.ogg", 75, 100)
+            return
+        end
+
+        local castRange = tonumber(active.range) or 550
+        local tr = util.TraceLine({
+            start = ply:GetShootPos(),
+            endpos = ply:GetShootPos() + ply:GetAimVector() * castRange,
+            filter = ply,
+            mask = MASK_SHOT
+        })
+        local target = tr.Entity
+        if not IsValid(target) or target == ply then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+
+        local isCreep = target.CreepClass ~= nil
+        local isEnemyPlayer = target:IsPlayer() and target:Alive()
+            and target:Team() ~= ply:Team()
+        local isEnemyCreep = isCreep and not target._dying and target:Health() > 0
+            and (tonumber(target.TeamIdAssign) or 0) ~= ply:Team()
+        if not isEnemyPlayer and not isEnemyCreep then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+
+        local beamStart = ply:GetShootPos()
+        local beamEnd = target:WorldSpaceCenter()
+        net.Start("BookDota_DagonBeam")
+            net.WriteVector(beamStart)
+            net.WriteVector(beamEnd)
+        net.Broadcast()
+
+        local damageAmount = tonumber(active.damage) or 50
+        if isCreep then damageAmount = damageAmount * 2 end
+
+        local damage = DamageInfo()
+        damage:SetDamage(damageAmount)
+        damage:SetDamageType(DMG_GENERIC)
+        damage:SetAttacker(ply)
+        local weapon = ply:GetActiveWeapon()
+        damage:SetInflictor(IsValid(weapon) and weapon or ply)
+        damage:SetDamagePosition(beamEnd)
+        damage:SetDamageForce((beamEnd - beamStart):GetNormalized() * damageAmount * 20)
+        BOOK_DOTA.SetDamageType(damage, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
+        target:TakeDamageInfo(damage)
+
+        if not ply._BookDotaWTF then
+            ply:SetAmmo(math.max(0, ply:GetAmmoCount("book_mana") - manaCost), "book_mana")
+        end
+        ply.EquipActiveCdEnd = now + (tonumber(active.cooldown) or 27)
+            * (1 - GetEquipmentCooldownReduction(ply))
+        local castSound = active.sound or "dota/dagon_cast.ogg"
+        if castSound ~= "" then ply:EmitSound(castSound, 85, 100) end
         SyncPlayer(ply)
         return
     end
