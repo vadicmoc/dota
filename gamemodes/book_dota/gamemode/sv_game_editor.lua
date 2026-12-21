@@ -114,10 +114,11 @@ local function LoadOverrides()
     local decoded = util.JSONToTable(file.Read(CONFIG_FILE, "DATA") or "")
     if not istable(decoded) then return end
 
-    for path, raw in pairs(decoded) do
-        if isstring(path) and istable(raw) and isstring(raw.root) and isstring(raw.value) then
-            if ApplyOverride(raw.root, path, raw.value) then
-                OVERRIDES[path] = raw
+    for id, raw in pairs(decoded) do
+        if isstring(id) and istable(raw)
+            and isstring(raw.root) and isstring(raw.path) and isstring(raw.value) then
+            if ApplyOverride(raw.root, raw.path, raw.value) then
+                OVERRIDES[id] = raw
             end
         end
     end
@@ -163,7 +164,9 @@ local function BuildEditorData()
         autogen = autogen,
         mode = BOOK_DOTA.GAME_MODE == 4 and "Defense" or "Normal",
         maxLines = BOOK_DOTA.GAME_MODE == 4 and 4 or 3,
-        defaultLines = BOOK_DOTA.GAME_MODE == 4 and 4 or 3,
+        defaultLines = BOOK_DOTA.GAME_MODE == 4
+            and ((BOOK_DOTA.AUTOGEN_CONFIG and BOOK_DOTA.AUTOGEN_CONFIG.DEFAULT_LANE_COUNT_DEFENSE) or 4)
+            or ((BOOK_DOTA.AUTOGEN_CONFIG and BOOK_DOTA.AUTOGEN_CONFIG.DEFAULT_LANE_COUNT_NORMAL) or 3),
     }
 end
 
@@ -193,8 +196,9 @@ net.Receive("BookDota_GameEditor_SetValue", function(_, ply)
         return
     end
 
-    OVERRIDES[path] = {
+    OVERRIDES[rootName .. "|" .. path] = {
         root = rootName,
+        path = path,
         value = raw,
     }
     SaveOverrides()
