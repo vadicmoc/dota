@@ -35,6 +35,18 @@ function BOOK_DOTA.SetDamageType(dmgInfo, damageType)
     return true
 end
 
+function BOOK_DOTA.GetDamageType(dmgInfo)
+    if not dmgInfo then return nil end
+
+    local damageType = bit.band(dmgInfo:GetDamageCustom() or 0, DAMAGE_TYPE_MASK)
+    if damageType < BOOK_DOTA.DAMAGE_TYPES.PHYSICAL
+        or damageType > BOOK_DOTA.DAMAGE_TYPES.PURE then
+        return nil
+    end
+
+    return damageType
+end
+
 function BOOK_DOTA.AddDamageFlag(dmgInfo, flag)
     if not dmgInfo or not flag then return false end
 
