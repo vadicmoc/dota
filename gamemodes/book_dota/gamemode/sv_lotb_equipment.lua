@@ -2142,7 +2142,8 @@ local function StartEulsCyclone(caster, target, duration, canMove)
         return false
     end
 
-    if target ~= caster and IsBlackKingBarActive(target) then
+    if target ~= caster and target:Team() ~= caster:Team()
+        and IsBlackKingBarActive(target) then
         RejectBlackKingBarTarget(caster, target)
         return false
     end
