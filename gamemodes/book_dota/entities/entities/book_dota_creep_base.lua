@@ -349,9 +349,20 @@ function ENT:Initialize()
         end
     end)
 
-    -- Первые 10 секунд после появления волна не блокируется другими
-    -- крипами и постройками. Коллизия с геометрией карты остаётся активной.
+    -- Первые 10 секунд после появления отключаем физическую solid-коллизию
+    -- сущности. Ручное движение всё равно проверяет геометрию мира через
+    -- TraceHull в ManualMove/SnapToGround, поэтому крипы могут разойтись,
+    -- не блокируя друг друга и постройки.
     self._SpawnCollisionGraceUntil = CurTime() + 10
+    self:SetNotSolid(true)
+
+    timer.Simple(10, function()
+        if not IsValid(self) or self._dying then return end
+        self:SetNotSolid(false)
+        self:SetSolid(SOLID_BBOX)
+        self:SetCollisionGroup(COLLISION_GROUP_NPC)
+        self:SetCustomCollisionCheck(true)
+    end)
 
     -- Физика
 self:SetCollisionBounds(
