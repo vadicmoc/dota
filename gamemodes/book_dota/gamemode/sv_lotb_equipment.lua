@@ -2136,7 +2136,7 @@ local function EndEulsCyclone(target, applyLandingDamage)
     end
 end
 
-local function StartEulsCyclone(caster, target, duration, canMove)
+local function StartEulsCyclone(caster, target, duration, canMove, soundPath)
     if not IsValid(caster) or not IsValid(target) or not target:IsPlayer()
         or not target:Alive() or ActiveEulsCyclones[target] then
         return false
@@ -2175,7 +2175,7 @@ local function StartEulsCyclone(caster, target, duration, canMove)
     else
         target:Freeze(true)
     end
-    target:EmitSound("dota/Items_rod_of_atos.ogg", 75, 110)
+    target:EmitSound(soundPath or "dota/Items_rod_of_atos.ogg", 75, 110)
 
     local effect = EffectData()
     effect:SetOrigin(target:WorldSpaceCenter())
@@ -2614,7 +2614,8 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         else
             success = StartEulsCyclone(
                 ply, target, def.active.duration,
-                target == ply and def.active.wind_waker == true
+                target == ply and def.active.wind_waker == true,
+                def.active.sound
             )
         end
 
