@@ -2072,7 +2072,8 @@ hook.Add("PlayerShouldTakeDamage", "BookDota_BlinkEulsInvulnerability", function
     end
 end)
 
-hook.Add("EntityTakeDamage", "BookDota_BlinkDamageInterrupt", function(target, dmg)
+hook.Add("PostEntityTakeDamage", "BookDota_BlinkDamageInterrupt", function(target, dmg, tookDamage)
+    if tookDamage == false then return end
     if not IsValid(target) or not target:IsPlayer() or not HasEquippedBlinkDagger(target) then return end
     local attacker = dmg:GetAttacker()
     if not IsValid(attacker) or not attacker:IsPlayer() or attacker == target then return end
