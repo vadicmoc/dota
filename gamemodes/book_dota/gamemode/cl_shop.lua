@@ -124,7 +124,7 @@ net.Receive("BookDota_OpenShop", function()
             timer.Remove(goldRefreshTimer)
             return
         end
-        net.Start("BookDota_ShopGold_Request")
+        net.Start("Equip_RequestGold")
         net.SendToServer()
     end)
 
@@ -711,6 +711,15 @@ end
         empty:SetPos(20, 20)
         empty:SetSize(400, 30)
     end
+end)
+
+net.Receive("Equip_SyncGold", function()
+    local gold = net.ReadUInt(16)
+    if not IsValid(shopFrame) then return end
+    local value = math.max(0, math.floor(tonumber(gold) or 0))
+    local label = shopFrame._BookDotaGoldLabel
+    if IsValid(label) then label:SetText("Gold: " .. value) end
+    shopFrame._BookDotaCurrentGold = value
 end)
 
 net.Receive("BookDota_ShopGold_Sync", function()
