@@ -2364,7 +2364,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
             return
         end
 
-        tree:EmitSound("physics/wood/wood_plank_impact_hard1.wav", 75, 100)
+        tree:EmitSound(def.active.sound or "physics/wood/wood_plank_impact_hard1.wav", 75, 100)
         tree:_Destruct()
         ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 4)
             * (1 - GetEquipmentCooldownReduction(ply))
@@ -2497,8 +2497,12 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
         ply:SetNWBool("BookDota_BlinkSelecting", false)
         ply:SetNWInt("BookDota_BlinkRange", 0)
+        local departurePosition = ply:GetPos()
         ply:SetVelocity(-ply:GetVelocity())
         ply:SetPos(destination)
+        if def.active.departure_sound and def.active.departure_sound ~= "" then
+            sound.Play(def.active.departure_sound, departurePosition, 75, 100, 1)
+        end
         ply:SetNWFloat("BookDota_BlinkInvulnerableUntil", now + 0.2)
         ply.EquipActiveCdEnd = now + blinkCooldown * (1 - GetEquipmentCooldownReduction(ply))
 
@@ -2565,7 +2569,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
             end
         end
 
-        ply:EmitSound(def.active.sound or "dota/Ui_buttonclick.ogg", 75, 100)
+        sound.Play(def.active.sound or "dota/Ui_buttonclick.ogg", destination, 75, 100, 1)
         SyncPlayer(ply)
         return
     end
