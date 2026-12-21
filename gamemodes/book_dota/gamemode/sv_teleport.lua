@@ -130,8 +130,6 @@ local function CancelCast(ply, reason)
     tp.targetPos = nil
     tp.targetMode = nil
 
-    BroadcastTeleportGhost(ply, tp, false)
-
     ply:Freeze(false)
     ply:SetNWBool("BookDota_CastingTeleport", false)
     ply:StopSound("dota/ui_portal_loop_alt.ogg")
@@ -374,6 +372,8 @@ local function FinishTeleport(ply, tp, now)
     elseif IsValid(tp.target) then
         finalPos, finalAng = FindSafePositionNear(ply, tp.target)
     end
+
+    BroadcastTeleportGhost(ply, tp, false)
 
     ply:Freeze(false)
     ply:SetNWBool("BookDota_CastingTeleport", false)
