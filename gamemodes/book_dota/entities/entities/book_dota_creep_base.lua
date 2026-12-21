@@ -49,15 +49,65 @@ ENT.HoverCheckInterval  = 0.05
 if SERVER then
     util.AddNetworkString("BookDota_CreepDeathFX")
 
-    -- Allied lane creeps must be able to pass through their own Ancient.
-    -- Enemy creeps still collide with it normally.
-    hook.Add("ShouldCollide", "BookDota_CreepIgnoreAlliedAncient", function(entA, entB)
+    -- During the first 10 seconds after spawning, creeps pass through
+    -- other creeps and Dota buildings. World collision remains unchanged.
+    -- This gives a wave time to spread out before normal blocking resumes.
+    local function IsDotaCreep(ent)
+        return IsValid(ent) and ent.CreepClass ~= nil
+    end
+
+    local function IsDotaBuilding(ent)
+        if not IsValid(ent) then return false end
+        local class = ent:GetClass()
+        return string.StartWith(class, "thaum_")
+    end
+
+    local function EnableBuildingCustomCollision(ent)
+        if not IsValid(ent) or not IsDotaBuilding(ent) then return end
+        ent:SetCustomCollisionCheck(true)
+    end
+
+    hook.Add("InitPostEntity", "BookDota_CreepBuildingCollisionSetup", function()
+        for _, ent in ipairs(ents.GetAll()) do
+            EnableBuildingCustomCollision(ent)
+        end
+    end)
+
+    hook.Add("OnEntityCreated", "BookDota_CreepBuildingCollisionSetup", function(ent)
+        timer.Simple(0, function()
+            EnableBuildingCustomCollision(ent)
+        end)
+    end)
+
+    hook.Add("ShouldCollide", "BookDota_CreepSpawnCollisionGrace", function(entA, entB)
         if not IsValid(entA) or not IsValid(entB) then return end
 
+        local aCreep = IsDotaCreep(entA)
+        local bCreep = IsDotaCreep(entB)
+        local now = CurTime()
+
+        if aCreep and bCreep then
+            local aGrace = (entA._SpawnCollisionGraceUntil or 0) > now
+            local bGrace = (entB._SpawnCollisionGraceUntil or 0) > now
+            if aGrace or bGrace then return false end
+            return
+        end
+
+        if aCreep and (entA._SpawnCollisionGraceUntil or 0) > now
+            and IsDotaBuilding(entB) then
+            return false
+        end
+
+        if bCreep and (entB._SpawnCollisionGraceUntil or 0) > now
+            and IsDotaBuilding(entA) then
+            return false
+        end
+
+        -- Keep the existing rule: allied creeps can pass through their own Ancient.
         local creep, ancient
-        if entA.CreepClass ~= nil and entB:GetClass() == "thaum_fountain" then
+        if aCreep and entB:GetClass() == "thaum_fountain" then
             creep, ancient = entA, entB
-        elseif entB.CreepClass ~= nil and entA:GetClass() == "thaum_fountain" then
+        elseif bCreep and entA:GetClass() == "thaum_fountain" then
             creep, ancient = entB, entA
         else
             return
@@ -65,7 +115,6 @@ if SERVER then
 
         local creepTeam = tonumber(creep.TeamIdAssign) or 0
         local ancientTeam = ancient.GetTeamId and ancient:GetTeamId() or 0
-
         if creepTeam ~= 0 and creepTeam == ancientTeam then
             return false
         end
@@ -299,6 +348,10 @@ function ENT:Initialize()
             self:SetNWInt("BookDota_HP", self:Health())
         end
     end)
+
+    -- Первые 10 секунд после появления волна не блокируется другими
+    -- крипами и постройками. Коллизия с геометрией карты остаётся активной.
+    self._SpawnCollisionGraceUntil = CurTime() + 10
 
     -- Физика
 self:SetCollisionBounds(
