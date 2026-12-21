@@ -213,7 +213,7 @@ local function PrintCreepNodeData(ply, creep)
     local output = table.concat(lines, "\n")
     print(output)
     if IsValid(ply) then
-        ply:PrintMessage(HUD_PRINTCONSOLE, output .. "\\n")
+        ply:PrintMessage(HUD_PRINTCONSOLE, output .. "\n")
         ply:ChatPrint("[Dota] Creep node data printed to chat and console.")
         for _, line in ipairs(lines) do
             ply:ChatPrint(line)
