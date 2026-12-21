@@ -2345,7 +2345,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
     -- CHOP: Battle Fury / Quelling Blade instantly destroy the tree in front.
     if def.active.chop_tree then
-        if now < (ply.EquipActiveCdEnd or 0) then
+        if not ply._BookDotaWTF and now < (ply.EquipActiveCdEnd or 0) then
             ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
             return
         end
@@ -2374,7 +2374,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
     -- HAND OF MIDAS: only enemy or neutral normal creeps.
     if def.active.hand_of_midas then
-        if now < (ply.EquipActiveCdEnd or 0) then
+        if not ply._BookDotaWTF and now < (ply.EquipActiveCdEnd or 0) then
             ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
             return
         end
@@ -2438,7 +2438,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
     -- GHOST SCEPTER: temporary green ghost form with selective damage immunity.
     if def.active.ghost_scepter then
-        if now < (ply.EquipActiveCdEnd or 0) then
+        if not ply._BookDotaWTF and now < (ply.EquipActiveCdEnd or 0) then
             ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
             return
         end
@@ -2453,7 +2453,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
     -- BLACK KING BAR: temporary magical immunity.
     if def.active.black_king_bar then
-        if now < (ply.EquipActiveCdEnd or 0) then
+        if not ply._BookDotaWTF and now < (ply.EquipActiveCdEnd or 0) then
             ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
             return
         end
@@ -2480,7 +2480,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
     if def.active.blink_dagger then
         local blinkRange = tonumber(def.active.range) or 1200
         local blinkCooldown = tonumber(def.active.cooldown) or 12
-        if now < (ply.EquipActiveCdEnd or 0) then
+        if not ply._BookDotaWTF and now < (ply.EquipActiveCdEnd or 0) then
             ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
             return
         end
@@ -2576,13 +2576,13 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
     -- EUL'S SCEPTER: cyclone an enemy under the crosshair, otherwise self-cast.
     if def.active.euls_cyclone then
-        if now < (ply.EquipActiveCdEnd or 0) then
+        if not ply._BookDotaWTF and now < (ply.EquipActiveCdEnd or 0) then
             ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
             return
         end
 
         local manaCost = tonumber(def.active.mana_cost) or 6
-        if ply:GetAmmoCount("book_mana") < manaCost then
+        if not ply._BookDotaWTF and ply:GetAmmoCount("book_mana") < manaCost then
             ply:ChatPrint("Not enough mana for Eul's Scepter.")
             ply:EmitSound("dota/Ui_deny_mana.ogg", 75, 100)
             return
@@ -2621,7 +2621,9 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
         if not success then return end
 
-        ply:SetAmmo(math.max(0, ply:GetAmmoCount("book_mana") - manaCost), "book_mana")
+        if not ply._BookDotaWTF then
+            ply:SetAmmo(math.max(0, ply:GetAmmoCount("book_mana") - manaCost), "book_mana")
+        end
         ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 20)
             * (1 - GetEquipmentCooldownReduction(ply))
         SyncPlayer(ply)
@@ -2629,7 +2631,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
     end
 
     -- 1) Проверка КД
-    if now < (ply.EquipActiveCdEnd or 0) then
+    if not ply._BookDotaWTF and now < (ply.EquipActiveCdEnd or 0) then
         ply:ChatPrint(string.format("Active item on cooldown: %.0fs",
             ply.EquipActiveCdEnd - now))
         ply:EmitSound("dota/Ui_deny_cooldown.ogg", 100, 100)
@@ -2640,7 +2642,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
     local manaCost = def.active.mana_cost or 0
     if manaCost > 0 then
         local currentMana = ply:GetAmmoCount("book_mana")
-        if currentMana < manaCost then
+        if not ply._BookDotaWTF and currentMana < manaCost then
             ply:ChatPrint(string.format("Not enough mana!", def.name, manaCost))
             ply:EmitSound("dota/Ui_deny_mana.ogg", 100, 100)
             return
@@ -2655,7 +2657,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
     if success then
         -- Попал: списываем ману, полная перезарядка
-        if manaCost > 0 then
+        if manaCost > 0 and not ply._BookDotaWTF then
             ply:SetAmmo(ply:GetAmmoCount("book_mana") - manaCost, "book_mana")
         end
         local baseCooldown = def.active.cooldown or 30
