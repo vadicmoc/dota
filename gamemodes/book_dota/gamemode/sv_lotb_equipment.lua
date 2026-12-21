@@ -2590,6 +2590,13 @@ hook.Add("PostEntityTakeDamage", "BookDota_BlinkDamageInterrupt", function(targe
     SyncPlayer(target)
 end)
 
+hook.Add("PlayerDeath", "BookDota_NullifierClearOnDeath", function(ply)
+    if not IsValid(ply) then return end
+    ply._NullifierDebuffToken = nil
+    ply._NullifierDebuffUntil = nil
+    ClearEquipmentStatus(ply, "nullifier")
+end)
+
 hook.Add("PlayerDeath", "BookDota_GhostScepterRestore", function(ply)
     RestoreGhostScepter(ply)
     ply._BlackKingBarUntil = nil
