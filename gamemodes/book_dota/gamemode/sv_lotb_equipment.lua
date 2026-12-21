@@ -364,6 +364,8 @@ local function SyncActiveEquipment(ply)
     net.Send(ply)
 end
 
+local IsPlayerControlLocked
+
 -- Legacy LOTB active-item controls. Blink Dagger and Eul's are handled by
 -- BookDota_ActivateSpecialEquipment; all original active items use these nets.
 local function GetActiveTarget(ply, range)
@@ -562,7 +564,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
     SyncActiveEquipment(ply)
 end)
 
-local function IsPlayerControlLocked(ply)
+IsPlayerControlLocked = function(ply)
     if not IsValid(ply) or not ply:IsPlayer() then return true end
     return (ply.IsFrozen and ply:IsFrozen())
         or ply:InVehicle()
