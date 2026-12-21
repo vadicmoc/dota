@@ -1569,20 +1569,45 @@ end
 
 
 -- =========================================================
--- DAGON: short, crooked yellow-orange-red magical beam.
--- The server broadcasts only the two endpoints; each client
--- renders the beam locally for a brief instant.
+-- DAGON: randomized, continuously writhing yellow-orange-red beams.
+-- Every cast gets its own set of ray shapes and animation parameters.
 -- =========================================================
 do
     local dagonBeams = {}
     local dagonBeamMaterial = Material("cable/redlaser")
+    local DAGON_BEAM_LIFETIME = 0.32
 
     net.Receive("BookDota_DagonBeam", function()
+        local startPos = net.ReadVector()
+        local endPos = net.ReadVector()
+        local level = math.Clamp(net.ReadUInt(3), 1, 5)
+        local rayCount = level
+        local rays = {}
+
+        for ray = 1, rayCount do
+            -- Slightly randomized fan spread; each ray also gets a unique
+            -- curve, vibration frequency and animation phase per cast.
+            local baseSpread = (ray - (rayCount + 1) / 2) * 5
+            rays[ray] = {
+                spread = baseSpread + math.Rand(-3.5, 3.5),
+                phase = math.Rand(0, math.pi * 2),
+                phase2 = math.Rand(0, math.pi * 2),
+                waveFreq = math.Rand(3.5, 7.5),
+                detailFreq = math.Rand(8, 15),
+                amplitude = math.Rand(5, 13),
+                detailAmplitude = math.Rand(2, 5),
+                shakeAmplitude = math.Rand(1.5, 4.5),
+                shakeSpeed = math.Rand(18, 30),
+                animSpeed = math.Rand(5, 10),
+                verticalBias = math.Rand(-2.5, 2.5),
+            }
+        end
+
         dagonBeams[#dagonBeams + 1] = {
-            startPos = net.ReadVector(),
-            endPos = net.ReadVector(),
-            level = math.Clamp(net.ReadUInt(3), 1, 5),
-            dieTime = CurTime() + 0.18,
+            startPos = startPos,
+            endPos = endPos,
+            rays = rays,
+            dieTime = CurTime() + DAGON_BEAM_LIFETIME,
         }
     end)
 
@@ -1609,22 +1634,31 @@ do
                 and Vector(0, 1, 0) or Vector(0, 0, 1)
             local side = direction:Cross(reference):GetNormalized()
             local up = direction:Cross(side):GetNormalized()
-            local segments = 18
-            local fade = math.Clamp((beam.dieTime - now) / 0.18, 0, 1)
-            local rayCount = math.Clamp(beam.level or 1, 1, 5)
+            local segments = 24
+            local fade = math.Clamp((beam.dieTime - now) / DAGON_BEAM_LIFETIME, 0, 1)
 
-            -- Каждая ступень Dagon добавляет ещё один самостоятельный луч.
-            for ray = 1, rayCount do
-                local spread = (ray - (rayCount + 1) / 2) * 4
-                local phase = ray * 1.37
-
+            for rayIndex, ray in ipairs(beam.rays) do
                 local function BeamPoint(t)
-                    local wave = math.sin(t * math.pi * 5 + phase) * 9
-                        + math.sin(t * math.pi * 11 + 0.7 + phase) * 3
-                    local offset = side * (wave + spread)
-                        + up * (math.sin(t * math.pi * 7 + 0.4 + phase) * 5
-                            + spread * 0.35)
-                    return beam.startPos + delta * t + offset
+                    -- Large irregular bends form the main crooked path.
+                    local mainWave = math.sin(t * math.pi * ray.waveFreq
+                        + ray.phase + now * ray.animSpeed) * ray.amplitude
+                    local detailWave = math.sin(t * math.pi * ray.detailFreq
+                        + ray.phase2 - now * ray.animSpeed * 1.7) * ray.detailAmplitude
+
+                    -- Higher-frequency motion makes the beam visibly shake
+                    -- and writhe instead of keeping a static lightning shape.
+                    local shake = math.sin(t * math.pi * 19
+                        + now * ray.shakeSpeed + ray.phase2) * ray.shakeAmplitude
+                    local verticalWave = math.sin(t * math.pi * (ray.waveFreq + 2)
+                        - ray.phase + now * ray.animSpeed * 1.3) * ray.amplitude * 0.45
+
+                    local sideOffset = mainWave + detailWave + shake + ray.spread
+                    local upOffset = verticalWave + ray.verticalBias
+                        + math.cos(t * math.pi * 13 + ray.phase + now * ray.shakeSpeed * 0.7)
+                            * ray.shakeAmplitude * 0.65
+
+                    return beam.startPos + delta * t
+                        + side * sideOffset + up * upOffset
                 end
 
                 for segment = 0, segments - 1 do
@@ -1633,9 +1667,10 @@ do
                     local p1 = BeamPoint(t1)
                     local p2 = BeamPoint(t2)
 
-                    render.DrawBeam(p1, p2, 14, 0, 1, Color(220, 35, 10, 170 * fade))
-                    render.DrawBeam(p1, p2, 8, 0, 1, Color(255, 115, 15, 235 * fade))
-                    render.DrawBeam(p1, p2, 3, 0, 1, Color(255, 235, 95, 255 * fade))
+                    local outerWidth = math.Rand and (12 + rayIndex * 0.4) or 13
+                    render.DrawBeam(p1, p2, outerWidth, 0, 1, Color(220, 35, 10, 165 * fade))
+                    render.DrawBeam(p1, p2, 7, 0, 1, Color(255, 115, 15, 230 * fade))
+                    render.DrawBeam(p1, p2, 2.8, 0, 1, Color(255, 235, 95, 255 * fade))
                 end
             end
         end
