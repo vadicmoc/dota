@@ -127,6 +127,61 @@ local function ActivateGhostScepter(ply, duration)
     return true
 end
 
+local function ApplyEtherealSlow(target, duration)
+    if not IsValid(target) or not target:IsPlayer() then return false end
+    if target._EtherealSlowUntil and target._EtherealSlowUntil > CurTime() then return false end
+
+    local oldWalk = target:GetWalkSpeed()
+    local oldRun = target:GetRunSpeed()
+    local token = {}
+    target._EtherealSlowToken = token
+    target._EtherealSlowUntil = CurTime() + duration
+    target:SetWalkSpeed(oldWalk * 0.5)
+    target:SetRunSpeed(oldRun * 0.5)
+    SetEquipmentStatus(target, "ethereal_slow", "Ethereal Blade: Slow", duration, Color(100, 255, 130, 255))
+
+    timer.Simple(duration + 0.05, function()
+        if not IsValid(target) or target._EtherealSlowToken ~= token then return end
+        target._EtherealSlowToken = nil
+        target._EtherealSlowUntil = nil
+        target:SetWalkSpeed(oldWalk)
+        target:SetRunSpeed(oldRun)
+        ClearEquipmentStatus(target, "ethereal_slow")
+    end)
+    return true
+end
+
+local function SpawnEtherealProjectile(owner, target, duration)
+    if not IsValid(owner) or not IsValid(target) or not target:IsPlayer() then return false end
+    local projectile = ents.Create("book_dota_ethereal_projectile")
+    if not IsValid(projectile) then return false end
+
+    projectile:SetPos(owner:WorldSpaceCenter() + owner:GetAimVector() * 18)
+    projectile.EtherealOwner = owner
+    projectile.EtherealTarget = target
+    projectile.EtherealSpeed = 2200
+    projectile.EtherealOnHit = function(proj, victim)
+        if not IsValid(owner) or not owner:Alive() then return end
+        if not IsValid(victim) or not victim:IsPlayer() or not victim:Alive() then return end
+        if not ActivateGhostScepter(victim, duration) then return end
+
+        if victim ~= owner and victim:Team() ~= owner:Team() then
+            local damage = DamageInfo()
+            damage:SetDamage(50)
+            damage:SetDamageType(DMG_GENERIC)
+            damage:SetAttacker(owner)
+            damage:SetInflictor(proj)
+            damage:SetDamagePosition(victim:WorldSpaceCenter())
+            BOOK_DOTA.SetDamageType(damage, BOOK_DOTA.DAMAGE_TYPES.MAGICAL)
+            victim:TakeDamageInfo(damage)
+            if IsValid(victim) then ApplyEtherealSlow(victim, duration) end
+        end
+    end
+    projectile:Spawn()
+    projectile:Activate()
+    return true
+end
+
 local function EnsureData(ply)
     if not ply.EquipInventory then ply.EquipInventory = {} end
     if not ply.Equipped then ply.Equipped = {} end
@@ -1695,6 +1750,21 @@ local function IsArtifactWeapon(ent)
     return false
 end
 -- =========================================================
+-- GHOST FORM: block melee attack input for Artifacts and Ranged weapons.
+-- =========================================================
+hook.Add("PlayerBindPress", "BookDota_GhostFormBlockArtifactMelee", function(ply, bind, pressed)
+    if not pressed or bind ~= "+attack" then return end
+    if not IsValid(ply) or not ply:GetNWBool("BookDota_GhostScepterActive", false) then return end
+
+    local weapon = ply:GetActiveWeapon()
+    if not IsValid(weapon) then return end
+    local stored = weapons.GetStored(weapon:GetClass())
+    local category = stored and stored.SubCategory
+    if category == "Artifacts" or category == "Ranged" then
+        return true
+    end
+end)
+-- =========================================================
 -- BASH: суммарный шанс, мин.урон, длительность (лучший)
 -- =========================================================
 local function GetBashStats(ply)
@@ -2583,6 +2653,47 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 70)
             * (1 - GetEquipmentCooldownReduction(ply))
         ply:EmitSound(def.active.sound or "dota/ui_coins.ogg", 75, 100)
+        SyncPlayer(ply)
+        return
+    end
+
+    -- ETHEREAL BLADE: self-cast or launch a homing projectile at an ally/enemy.
+    if def.active.ethereal_blade then
+        if not ply._BookDotaWTF and now < (ply.EquipActiveCdEnd or 0) then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+        local manaCost = tonumber(def.active.mana_cost) or 10
+        if not ply._BookDotaWTF and ply:GetAmmoCount("book_mana") < manaCost then
+            ply:EmitSound("dota/Ui_deny_mana.ogg", 75, 100)
+            return
+        end
+
+        local duration = tonumber(def.active.duration) or 4
+        local tr = util.TraceLine({
+            start = ply:GetShootPos(),
+            endpos = ply:GetShootPos() + ply:GetAimVector() * (tonumber(def.active.range) or 600),
+            filter = ply,
+            mask = MASK_SHOT
+        })
+        local target = tr.Entity
+        local success
+        if IsValid(target) and target:IsPlayer() and target:Alive() then
+            success = SpawnEtherealProjectile(ply, target, duration)
+        else
+            success = ActivateGhostScepter(ply, duration)
+        end
+        if not success then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+
+        if not ply._BookDotaWTF then
+            ply:SetAmmo(math.max(0, ply:GetAmmoCount("book_mana") - manaCost), "book_mana")
+        end
+        ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 20)
+            * (1 - GetEquipmentCooldownReduction(ply))
+        ply:EmitSound(def.active.sound or "dota/custom_ghost_scepter.ogg", 75, 100)
         SyncPlayer(ply)
         return
     end
