@@ -1144,9 +1144,26 @@ hook.Add("HUDPaint", "BookDota_ActiveItemHUD", function()
     if manaCost > 0 then
         local currentMana = ply:GetAmmoCount("book_mana")
         local hasMana = currentMana >= manaCost
-        local manaCol = hasMana and Color(100, 200, 255, 240) or Color(255, 80, 80, 240)
-        draw.SimpleTextOutlined(manaCost, "BookDota_ActiveSmall", ax + BOX - 4, ay + 4,
-            manaCol, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP, 1, Color(0, 0, 0, 200))
+        local manaCol = hasMana and Color(100, 200, 255, 245) or Color(255, 80, 80, 245)
+
+        -- Стоимость маны отдельной плашкой над иконкой активного предмета.
+        local manaText = tostring(manaCost)
+        surface.SetFont("Equip_Small")
+        local textW, textH = surface.GetTextSize(manaText)
+        local badgeW = textW + 12
+        local badgeH = textH + 4
+        local badgeX = cx - badgeW / 2
+        local badgeY = ay - badgeH - 5
+
+        draw.RoundedBox(3, badgeX - 1, badgeY - 1, badgeW + 2, badgeH + 2,
+            Color(0, 0, 0, 210))
+        draw.RoundedBox(2, badgeX, badgeY, badgeW, badgeH,
+            Color(12, 18, 24, 245))
+        surface.SetDrawColor(manaCol.r, manaCol.g, manaCol.b, 230)
+        surface.DrawOutlinedRect(badgeX, badgeY, badgeW, badgeH, 1)
+        draw.SimpleTextOutlined(manaText, "Equip_Small",
+            cx, badgeY + badgeH / 2, manaCol,
+            TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, Color(0, 0, 0, 230))
     end
 
     if left > 0 then
