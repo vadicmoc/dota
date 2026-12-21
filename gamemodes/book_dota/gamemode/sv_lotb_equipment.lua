@@ -2251,6 +2251,11 @@ net.Receive("Equip_ActivateActive", function(_, ply)
                             if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
                         end
                     end)
+                elseif target.CreepClass then
+                    target._OverwhelmingBlinkSlowUntil = math.max(
+                        target._OverwhelmingBlinkSlowUntil or 0, now + 5
+                    )
+                    target._OverwhelmingBlinkSlowMultiplier = 0.9
                 end
             end
         end
