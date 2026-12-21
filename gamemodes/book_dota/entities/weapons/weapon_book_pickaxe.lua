@@ -116,10 +116,8 @@ function SWEP:DoPickaxeHit(range, damage)
     if not self:IsDamageableEntity(ent) then return end
 
     -- Shared melee pipeline for players/NPCs and other supported targets.
+    ply._BookDotaPickaxeLMBUntil = CurTime() + 0.15
     self:ApplyMeleeHit(tr, damage, 500, DMG_CLUB, true)
-
-    -- ApplyMeleeHit создаёт DamageInfo внутри базового SWEP.
-    -- Тип урона LMB будет установлен через флаг оружия перед вызовом.
 
 
     if ent:IsPlayer() then
@@ -145,3 +143,17 @@ function SWEP:Reload()
     end
 end
 
+
+
+if SERVER then
+    hook.Add("EntityTakeDamage", "BookDota_PickaxeLMBPhysical", function(target, dmg)
+        local attacker = dmg:GetAttacker()
+        if not IsValid(attacker) or not attacker:IsPlayer() then return end
+        if (attacker._BookDotaPickaxeLMBUntil or 0) < CurTime() then return end
+
+        local weapon = attacker:GetActiveWeapon()
+        if not IsValid(weapon) or weapon:GetClass() ~= "weapon_book_pickaxe" then return end
+
+        BOOK_DOTA.SetDamageType(dmg, BOOK_DOTA.DAMAGE_TYPES.PHYSICAL)
+    end)
+end
