@@ -1756,26 +1756,6 @@ local function IsArtifactWeapon(ent)
     return false
 end
 -- =========================================================
--- GHOST FORM: block primary attacks for EVERY weapon.
--- =========================================================
-hook.Add("PlayerBindPress", "BookDota_GhostFormBlockArtifactMelee", function(ply, bind, pressed)
-    if not pressed or bind ~= "+attack" then return end
-    if not IsValid(ply) or not ply:GetNWBool("BookDota_GhostScepterActive", false) then return end
-
-    return true
-end)
-
--- Server-side input guard: prevents primary attacks even if a SWEP
--- handles its attack before PlayerBindPress can consume the bind.
-hook.Add("SetupMove", "BookDota_GhostFormBlockAllPrimaryAttacks", function(ply, mv, cmd)
-    if not IsValid(ply) or not ply:GetNWBool("BookDota_GhostScepterActive", false) then return end
-
-    local buttons = mv:GetButtons()
-    if bit.band(buttons, IN_ATTACK) ~= 0 then
-        mv:SetButtons(bit.band(buttons, bit.bnot(IN_ATTACK)))
-    end
-end)
--- =========================================================
 -- BASH: суммарный шанс, мин.урон, длительность (лучший)
 -- =========================================================
 local function GetBashStats(ply)
