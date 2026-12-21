@@ -246,7 +246,7 @@ function BOOK_DOTA.PickaxeConsumeGems(wep)
             ply:SetArmor(math.min(maxArmor, ply:Armor() + totalArmor))
         end
 
-        data.gold = (data.gold or 0) + totalGold
+        BOOK_DOTA:AddPlayerGold(ply, totalGold)
         if BOOK_DOTA.NotifyGoldGain then BOOK_DOTA:NotifyGoldGain(ply, totalGold) end
         if BOOK_DOTA.SyncStateToAll then BOOK_DOTA:SyncStateToAll() end
         if BOOK_DOTA.SyncScoreboard then BOOK_DOTA:SyncScoreboard() end
