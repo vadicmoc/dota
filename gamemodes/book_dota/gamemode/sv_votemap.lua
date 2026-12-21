@@ -13,8 +13,6 @@ local function GetAllowedMaps()
     return (BOOK_DOTA.CONFIG and BOOK_DOTA.CONFIG.MAP_VOTE_POOL) or {}
 end
 
--- game.IsMapValid is not available in all Garry's Mod Lua environments.
--- Checking the BSP file directly works for installed maps on the server.
 local function IsInstalledMap(map)
     if not isstring(map) or map == "" then return false end
     if string.find(map, "[^%w_%-]") then return false end
@@ -45,24 +43,32 @@ local function BuildMapList()
     return out
 end
 
-local function CountVotes()
-    local counts = {}
-    for _, map in ipairs(VOTE.maps) do counts[map.name] = 0 end
-    for sid, map in pairs(VOTE.votes) do
-        if counts[map] ~= nil then counts[map] = counts[map] + 1
-        else VOTE.votes[sid] = nil end
+local function GetVoteData()
+    local counts, voters = {}, {}
+    for _, map in ipairs(VOTE.maps) do
+        counts[map.name] = 0
+        voters[map.name] = {}
     end
-    return counts
+    for sid, map in pairs(VOTE.votes) do
+        if counts[map] ~= nil then
+            counts[map] = counts[map] + 1
+            voters[map][#voters[map] + 1] = sid
+        else
+            VOTE.votes[sid] = nil
+        end
+    end
+    return counts, voters
 end
 
 local function SendState(target)
     if not VOTE.active then return end
-    local counts = CountVotes()
+    local counts, voters = GetVoteData()
     local payload = {}
     for _, map in ipairs(VOTE.maps) do
         payload[#payload + 1] = {
             name = map.name, nav = map.nav, normal = map.normal,
-            defense = map.defense, votes = counts[map.name] or 0
+            defense = map.defense, votes = counts[map.name] or 0,
+            voters = voters[map.name] or {}
         }
     end
     local function SendTo(ply)
@@ -99,7 +105,7 @@ end
 
 local function FinishVote()
     if not VOTE.active then return end
-    local counts = CountVotes()
+    local counts = GetVoteData()
     local highest, winners = -1, {}
     for _, map in ipairs(VOTE.maps) do
         local n = counts[map.name] or 0
