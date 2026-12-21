@@ -2142,15 +2142,16 @@ hook.Add("PostEntityTakeDamage", "BookDota_BlinkDamageInterrupt", function(targe
     if dmg:GetDamage() <= 2 then return end
 
     target:SetNWBool("BookDota_BlinkSelecting", false)
+    target:SetNWInt("BookDota_BlinkRange", 0)
     local minimumCooldown = CurTime() + 3
     target.EquipActiveCdEnd = math.max(target.EquipActiveCdEnd or 0, minimumCooldown)
-    target:ChatPrint("Blink Dagger interrupted by damage.")
     SyncPlayer(target)
 end)
 
 hook.Add("PlayerDeath", "BookDota_EulsCycloneDeath", function(ply)
     if ActiveEulsCyclones[ply] then EndEulsCyclone(ply, false) end
     ply:SetNWBool("BookDota_BlinkSelecting", false)
+    ply:SetNWInt("BookDota_BlinkRange", 0)
 end)
 
 hook.Add("PlayerDisconnected", "BookDota_EulsCycloneDisconnect", function(ply)
@@ -2176,6 +2177,8 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
     -- BLINK DAGGER: first press enters selection mode; second press teleports.
     if def.active.blink_dagger then
+        local blinkRange = tonumber(def.active.range) or 1200
+        local blinkCooldown = tonumber(def.active.cooldown) or 12
         if now < (ply.EquipActiveCdEnd or 0) then
             ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
             return
@@ -2183,22 +2186,75 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
         if not ply:GetNWBool("BookDota_BlinkSelecting", false) then
             ply:SetNWBool("BookDota_BlinkSelecting", true)
-            ply:ChatPrint("Blink Dagger: aim at a landing point and press the active-item key again.")
+            ply:SetNWInt("BookDota_BlinkRange", blinkRange)
             ply:EmitSound("dota/Ui_buttonrollover.ogg", 75, 100)
             return
         end
 
-        local destination = GetBlinkDestination(ply)
-        if not destination then
-            ply:ChatPrint("Blink Dagger: no safe landing point in range.")
-            return
-        end
+        local destination = GetBlinkDestination(ply, blinkRange)
+        if not destination then return end
 
         ply:SetNWBool("BookDota_BlinkSelecting", false)
+        ply:SetNWInt("BookDota_BlinkRange", 0)
         ply:SetVelocity(-ply:GetVelocity())
         ply:SetPos(destination)
         ply:SetNWFloat("BookDota_BlinkInvulnerableUntil", now + 0.2)
-        ply.EquipActiveCdEnd = now + 12 * (1 - GetEquipmentCooldownReduction(ply))
+        ply.EquipActiveCdEnd = now + blinkCooldown * (1 - GetEquipmentCooldownReduction(ply))
+
+        if def.active.arcane_blink then
+            local currentMana = ply:GetAmmoCount("book_mana")
+            local maxMana = ply:GetNWInt("BookDota_MaxMana", currentMana + 4)
+            ply:SetAmmo(math.min(currentMana + 4, maxMana), "book_mana")
+            ply:SetHealth(math.min(ply:Health() + 15, ply:GetMaxHealth()))
+        end
+
+        if def.active.swift_blink then
+            ply._SwiftBlinkUntil = now + 6
+            ply._SwiftBlinkDamageUntil = now + 6
+            if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(ply) end
+        end
+
+        if def.active.overwhelming_blink then
+            for _, target in ipairs(ents.FindInSphere(destination, 350)) do
+                if not IsValid(target) or target == ply then continue end
+                local targetTeam
+                if target:IsPlayer() then
+                    targetTeam = target:Team()
+                elseif target.TeamIdAssign ~= nil then
+                    targetTeam = target.TeamIdAssign
+                elseif target.GetTeamId then
+                    targetTeam = target:GetTeamId()
+                end
+                if targetTeam ~= 2 and targetTeam ~= 3 then continue end
+                if targetTeam == ply:Team() then continue end
+                if not target:IsPlayer() and not target.CreepClass
+                    and not target.TeamIdAssign and not target.GetTeamId then continue end
+
+                local damage = DamageInfo()
+                damage:SetDamage(25)
+                damage:SetDamageType(DMG_GENERIC)
+                damage:SetAttacker(ply)
+                damage:SetInflictor(ply)
+                target:TakeDamageInfo(damage)
+
+                if target:IsPlayer() then
+                    target._OverwhelmingBlinkSlowUntil = math.max(
+                        target._OverwhelmingBlinkSlowUntil or 0, now + 5
+                    )
+                    target._OverwhelmingBlinkSlowPercent = 10
+                    if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
+                    timer.Simple(5.1, function()
+                        if not IsValid(target) then return end
+                        if CurTime() >= (target._OverwhelmingBlinkSlowUntil or 0) then
+                            target._OverwhelmingBlinkSlowUntil = nil
+                            target._OverwhelmingBlinkSlowPercent = nil
+                            if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
+                        end
+                    end)
+                end
+            end
+        end
+
         ply:EmitSound("dota/Ui_buttonclick.ogg", 75, 100)
         SyncPlayer(ply)
         return
@@ -2229,14 +2285,20 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         local isEnemy = IsValid(target) and target:IsPlayer() and target ~= ply
             and target:Alive() and (target:Team() == 2 or target:Team() == 3)
             and target:Team() ~= ply:Team()
+        local isAlly = def.active.wind_waker and IsValid(target)
+            and target:IsPlayer() and target ~= ply and target:Alive()
+            and target:Team() == ply:Team()
 
-        if not isEnemy then target = ply end
+        if not isEnemy and not isAlly then target = ply end
 
         local success = false
         if isEnemy and TryLinkenBlock(target, ply) then
             success = true
         else
-            success = StartEulsCyclone(ply, target, def.active.duration)
+            success = StartEulsCyclone(
+                ply, target, def.active.duration,
+                target == ply and def.active.wind_waker == true
+            )
         end
 
         if not success then return end
