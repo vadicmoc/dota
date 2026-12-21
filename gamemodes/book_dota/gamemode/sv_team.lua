@@ -151,7 +151,11 @@ function BOOK_DOTA:ForceJoinTeam(ply, team, role)
     local data = BOOK_DOTA.State.players[sid]
     data.role = role
     data.team = team
-    data.gold = BOOK_DOTA.CONFIG.START_GOLD_BASE + (BOOK_DOTA.ROLE_GOLD[role] or 0)
+    if BOOK_DOTA:IsSharedGoldMode() then
+        data.gold = BOOK_DOTA:AddTeamGold(team, 100)
+    else
+        data.gold = BOOK_DOTA.CONFIG.START_GOLD_BASE + (BOOK_DOTA.ROLE_GOLD[role] or 0)
+    end
 
     ply:SetTeam(team)
     BOOK_DOTA:RemoveFromLobby(ply)
