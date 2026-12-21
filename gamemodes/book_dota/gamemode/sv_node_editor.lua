@@ -143,7 +143,7 @@ local function PrintCreepNodeData(ply, creep)
     local lines = {
         "===== DOTA CREEP NODE DATA =====",
         "Entity: " .. tostring(creep:GetClass()) .. " #" .. creep:EntIndex(),
-        "CreepClass: " .. tostring(creep.CreepClass),
+        "CreepClass: " .. tostring(creep.CreepClass or creep:GetClass()),
         "Team: " .. tostring(creep.TeamIdAssign),
         "LaneMode: " .. tostring(creep.LaneMode),
         "LaneId: " .. tostring(creep.LaneId),
@@ -213,7 +213,8 @@ local function PrintCreepNodeData(ply, creep)
     local output = table.concat(lines, "\n")
     print(output)
     if IsValid(ply) then
-        ply:ChatPrint("[Dota] Creep node data printed to server console.")
+        ply:PrintMessage(HUD_PRINTCONSOLE, output .. "\\n")
+        ply:ChatPrint("[Dota] Creep node data printed to chat and console.")
         for _, line in ipairs(lines) do
             ply:ChatPrint(line)
         end
