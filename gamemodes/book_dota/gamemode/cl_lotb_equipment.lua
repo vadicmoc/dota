@@ -1349,6 +1349,16 @@ local function GetBlinkPreviewPosition(ply)
 
     local pos = groundTrace.HitPos + Vector(0, 0, 2)
     if ply:GetPos():DistToSqr(pos) > (1200 * 1200) then return nil end
+
+    local clearTrace = util.TraceHull({
+        start = pos,
+        endpos = pos + Vector(0, 0, 1),
+        mins = Vector(-16, -16, 0),
+        maxs = Vector(16, 16, 72),
+        filter = ply,
+        mask = MASK_PLAYERSOLID
+    })
+    if clearTrace.StartSolid or clearTrace.AllSolid then return nil end
     return pos
 end
 
