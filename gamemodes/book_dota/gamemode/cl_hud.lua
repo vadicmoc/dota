@@ -29,6 +29,35 @@ local function GetHUDPosition(id, defaultX, defaultY)
     return defaultX, defaultY
 end
 
+-- Рост заполнения полос показываем плавно, потерю значения — мгновенно.
+local animatedBarFractions = {}
+local BAR_GAIN_ANIMATION_SPEED = 8
+
+local function GetGainAnimatedFraction(id, target)
+    target = math.Clamp(target or 0, 0, 1)
+
+    local now = CurTime()
+    local state = animatedBarFractions[id]
+
+    if not state then
+        state = { value = target, time = now }
+        animatedBarFractions[id] = state
+        return target
+    end
+
+    local dt = math.max(now - (state.time or now), 0)
+    state.time = now
+
+    if target <= state.value then
+        state.value = target
+    else
+        local blend = 1 - math.exp(-BAR_GAIN_ANIMATION_SPEED * dt)
+        state.value = Lerp(blend, state.value, target)
+    end
+
+    return state.value
+end
+
 -- =========================================================
 -- НЕЙТРАЛЬНАЯ ТЕМА
 -- =========================================================
@@ -402,11 +431,13 @@ hook.Add("HUDPaint", "BookDota_CustomHUD", function()
     local hp    = ply:Health()
     local maxHp = math.max(ply:GetMaxHealth(), 1)
     local hpFrac = math.Clamp(hp / maxHp, 0, 1)
+    hpFrac = GetGainAnimatedFraction("health", hpFrac)
 
     local armor = ply:Armor()
     local maxArmor = ply:GetMaxArmor()
     if not maxArmor or maxArmor <= 0 then maxArmor = 100 end
     local armorFrac = math.Clamp(armor / maxArmor, 0, 1)
+    armorFrac = GetGainAnimatedFraction("armor", armorFrac)
 
     -- =========================================================
     -- НЕЗАВИСИМЫЕ ПОЗИЦИИ ПОЛОС
