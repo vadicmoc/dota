@@ -108,6 +108,19 @@ hook.Add("PlayerSay", "BookDota_Chat_PlayerSay", function(ply, text, teamChat)
 
     -- Dark Moon phrases are handled here, before this chat hook can consume PlayerSay.
     -- This works for every player, including when the custom chat display is disabled.
+    local chatCommand = string.lower(string.Trim(tostring(text or "")))
+    if chatCommand == "/votemap" then
+        if (BOOK_DOTA.CONFIG.END_ACTION or "next_round") ~= "vote" then
+            ply:ChatPrint("[Dota] Map voting is disabled by the server configuration.")
+        elseif BOOK_DOTA.StartMapVote then
+            local ok, err = BOOK_DOTA.StartMapVote(false)
+            if not ok and err == "already_active" then
+                ply:ChatPrint("[Dota] Map voting is already active.")
+            end
+        end
+        return ""
+    end
+
     local darkMoonPhrase = string.lower(string.Trim(tostring(text or "")))
     if darkMoonPhrase == "this serves no purpose" then
         if BOOK_DOTA.SetDarkMoonState then
