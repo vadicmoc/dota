@@ -417,7 +417,10 @@ self:SetHealth(self:Health() - dmg)
         -- =========================================================
         if killerTeam then
             local data = BOOK_DOTA and BOOK_DOTA.State and BOOK_DOTA.State.players
-            if data then
+            if BOOK_DOTA and BOOK_DOTA.IsSharedGoldMode and BOOK_DOTA:IsSharedGoldMode() then
+                -- В режиме общих денег командная награда начисляется один раз.
+                BOOK_DOTA:AddTeamGold(killerTeam, 50)
+            elseif data then
                 for _, p in ipairs(player.GetAll()) do
                     if not IsValid(p) then continue end
                     local pd = data[p:SteamID64()]
@@ -430,10 +433,16 @@ self:SetHealth(self:Health() - dmg)
 
             -- Last hit bonus
             if IsValid(killer) and killer:IsPlayer() then
-                local kd = data[killer:SteamID64()]
+                local kd = data and data[killer:SteamID64()]
                 if kd then
-                    kd.gold = (kd.gold or 0) + 50
-                    killer:ChatPrint("[Tower] +50g (team +50g each) — tower destroyed!")
+                    if BOOK_DOTA:IsSharedGoldMode() then
+                        BOOK_DOTA:AddPlayerGold(killer, 50)
+                    else
+                        kd.gold = (kd.gold or 0) + 50
+                    end
+                    killer:ChatPrint(BOOK_DOTA:IsSharedGoldMode()
+                        and "[Tower] +100g to team treasury — tower destroyed!"
+                        or "[Tower] +50g (team +50g each) — tower destroyed!")
                     killer:EmitSound("dota/ui_coins_big.ogg", 75, 100)
                 end
             end
