@@ -32,11 +32,6 @@ EQUIPMENT.CraftRecipes = {
         ingredients = { { class = "ghost_scepter", count = 1 } },
         gold = 250,
     },
-    ["nullifier"] = {
-        result = "nullifier",
-        ingredients = {},
-        gold = 400,
-    },
     ["gleipnir"] = {
         result = "gleipnir",
         ingredients = {
