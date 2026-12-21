@@ -2295,7 +2295,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         local tree = tr.Entity
         if not IsValid(tree) or tree:GetClass() ~= "book_dota_tree"
             or not tree._alive or not tree._Destruct then
-            ply:EmitSound("dota/Ui_deny.ogg", 70, 100)
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 70, 100)
             return
         end
 
@@ -2325,7 +2325,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         if not IsValid(creep) or not creep.CreepClass
             or creep._dying or not creep.Die
             or creep:Health() <= 0 then
-            ply:EmitSound("dota/Ui_deny.ogg", 70, 100)
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 70, 100)
             return
         end
 
@@ -2333,14 +2333,14 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         if creepClass == "book_dota_creep_boss"
             or creepClass == "book_dota_creep_miniboss"
             or creepClass == "book_dota_creep_roshan" then
-            ply:EmitSound("dota/Ui_deny.ogg", 70, 100)
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 70, 100)
             ply:ChatPrint("Hand of Midas cannot target bosses, mini-bosses or Roshan.")
             return
         end
 
         local creepTeam = tonumber(creep.TeamIdAssign) or 0
         if creepTeam ~= 0 and creepTeam == ply:Team() then
-            ply:EmitSound("dota/Ui_deny.ogg", 70, 100)
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 70, 100)
             return
         end
 
@@ -4572,6 +4572,21 @@ local function IsGhostScepterDamageAllowed(dmg)
         return true
     end
 
+    local function IsEligibleBookWeapon(weapon)
+        if not IsValid(weapon) then return false end
+        local class = weapon:GetClass()
+        local stored = weapons.GetStored(class)
+        if not stored or stored.Category ~= "Library of the Banished" then
+            return false
+        end
+
+        local sub = string.lower(tostring(stored.SubCategory or ""))
+        local identity = string.lower(class .. " " .. tostring(stored.PrintName or ""))
+        local isStaff = sub == "staff" or sub == "staves"
+            or string.find(identity, "staff", 1, true) ~= nil
+        return sub ~= "artifacts" and (sub ~= "ranged" or isStaff)
+    end
+
     local cur = dmg:GetInflictor()
     local seen = {}
     while IsValid(cur) and not seen[cur] do
@@ -4581,17 +4596,12 @@ local function IsGhostScepterDamageAllowed(dmg)
         if EQUIPMENT.Definitions and EQUIPMENT.Definitions[class] then
             return true
         end
+        if IsEligibleBookWeapon(cur) then return true end
 
-        local stored = weapons.GetStored(class)
-        if stored and stored.Category == "Library of the Banished" then
-            local sub = string.lower(tostring(stored.SubCategory or ""))
-            local identity = string.lower(class .. " " .. tostring(stored.PrintName or ""))
-            local isStaff = sub == "staff" or sub == "staves"
-                or string.find(identity, "staff", 1, true) ~= nil
-            if sub ~= "artifacts" and (sub ~= "ranged" or isStaff) then
-                return true
-            end
-            return false
+        -- Some spell projectiles are owned by the player rather than the SWEP.
+        -- In that case, classify the owner's currently held spell book.
+        if cur:IsPlayer() then
+            return IsEligibleBookWeapon(cur:GetActiveWeapon())
         end
 
         local owner
