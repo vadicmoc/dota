@@ -1186,14 +1186,15 @@ regen_flat = 3,
     ["rod_of_atos"] = {
         name = "Rod of Atos",
         slot = "weapon",
-        desc = "+3 damage, +16 max mana, +25 health. Active: Root target for 1.8s (range 600). 20s cooldown.",
+        desc = "+3 damage, +16 max mana, +25 health. Active: Launches a fast homing projectile that roots the target for 1.8s on impact (range 600). 20s cooldown.",
         buffs = { damage = 3, mana = 16, health = 25 },
         active = {
             cooldown = 20,
             range = 600,
-			mana_cost = 8,
+            mana_cost = 8,
             duration = 1.8,
-            sound = "dota/Items_rod_of_atos.ogg", -- заменено
+            root_projectile = true,
+            sound = "dota/Items_rod_of_atos.ogg",
         },
         rarity = "epic",
         crafted = true,
@@ -1201,7 +1202,7 @@ regen_flat = 3,
 	    ["gleipnir"] = {
         name = "Gleipnir",
         slot = "weapon",
-        desc = "+5 damage, +20 max mana, +25 health, +15 armor. Active: Root enemies for 2s. If aimed at an enemy hero, roots them and allies within 100 units. If aimed at the ground, roots all enemies within 100 units of the impact point (range 650). 20s cooldown.",
+        desc = "+5 damage, +20 max mana, +25 health, +15 armor. Active: Launches fast homing projectiles that root enemies for 2s on impact. If aimed at an enemy hero, targets them and allies within 100 units; if aimed at the ground, targets enemies within 100 units of the impact point (range 650). 20s cooldown.",
         buffs = { damage = 5, mana = 20, health = 25, armor = 15 },
         active = {
             cooldown = 20,
