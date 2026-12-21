@@ -2194,6 +2194,16 @@ local function HasNullifierDebuff(ply)
     return IsValid(ply) and (ply._NullifierDebuffUntil or 0) > CurTime()
 end
 
+local function GetEquipmentCooldownReduction(ply)
+    local reduction = LOTB_GEMS and LOTB_GEMS.GetCooldownReduction
+        and LOTB_GEMS.GetCooldownReduction(ply) or 0
+    for _, classname in pairs(ply and ply.Equipped or {}) do
+        local def = EQUIPMENT.Definitions[classname]
+        reduction = reduction + (def and def.cooldown_reduction or 0)
+    end
+    return math.Clamp(tonumber(reduction) or 0, 0, 0.75)
+end
+
 -- A blocked positive buff still spends its mana and starts its normal cooldown.
 local function ConsumeNullifiedActive(ply, def, now)
     local active = def and def.active or {}
@@ -2205,16 +2215,6 @@ local function ConsumeNullifiedActive(ply, def, now)
         * (1 - GetEquipmentCooldownReduction(ply))
     ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
     SyncPlayer(ply)
-end
-
-local function GetEquipmentCooldownReduction(ply)
-    local reduction = LOTB_GEMS and LOTB_GEMS.GetCooldownReduction
-        and LOTB_GEMS.GetCooldownReduction(ply) or 0
-    for _, classname in pairs(ply and ply.Equipped or {}) do
-        local def = EQUIPMENT.Definitions[classname]
-        reduction = reduction + (def and def.cooldown_reduction or 0)
-    end
-    return math.Clamp(tonumber(reduction) or 0, 0, 0.75)
 end
 
 local function HasEquippedBlinkDagger(ply)
