@@ -340,8 +340,18 @@ local function OpenGemMenu(skipRequest)
         DrawPanelFrame(2, 2, w - 4, h - 4)
     end
 
+    -- The whole item detail area scrolls, so high-socket items (e.g. Dagon 5)
+    -- never push the gem list and filters outside the visible panel.
+    local rightScroll = vgui.Create("DScrollPanel", right)
+    rightScroll:SetPos(8, 8)
+    rightScroll:SetSize(right:GetWide() - 16, right:GetTall() - 16)
+
     local function RefreshRight()
+        local rightPanel = right
+        right = rightScroll:GetCanvas()
         right:Clear()
+        right:SetWide(rightScroll:GetWide() - 4)
+        right:SetTall(rightPanel:GetTall())
         if not SelectedItem then
             MakeLabel(right, "TOTAL GEM SUMMARY", 20, 16, right:GetWide() - 40, 28, "DermaLarge", THEME.gold)
             local totals = { damage=0, armor=0, health=0, speed=0, mana=0, armorRegen=0, healthRegen=0, manaRegen=0, life=0, spell=0, evasionLeft=1, cooldownLeft=1 }
@@ -524,7 +534,10 @@ local function OpenGemMenu(skipRequest)
 
         local gemsPanel = vgui.Create("DScrollPanel", right)
         gemsPanel:SetPos(22, socketY + 128)
-        gemsPanel:SetSize(right:GetWide() - 44, right:GetTall() - socketY - 142)
+        gemsPanel:SetSize(
+            right:GetWide() - 44,
+            math.max(180, rightPanel:GetTall() - socketY - 142)
+        )
 
         local shownGems = 0
         for _, gem in ipairs(GemData.gems or {}) do
@@ -558,6 +571,10 @@ local function OpenGemMenu(skipRequest)
         if shownGems == 0 then
             MakeLabel(gemsPanel, "No gems match the selected filters.", 4, 4, 300, 22)
         end
+
+        -- Extend the outer canvas only as far as its actual contents.
+        -- The inner gemsPanel remains independently scrollable.
+        right:SetTall(math.max(rightPanel:GetTall(), gemsPanel:GetY() + gemsPanel:GetTall() + 16))
     end
 
     local summaryButton = vgui.Create("DButton", left)
