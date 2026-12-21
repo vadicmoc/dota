@@ -837,26 +837,77 @@ end
 
 -- Preserve the equipment IDs while the existing death/respawn code moves
 -- all equipped items into EquipInventory and later restores EquipSnapshot.
+-- Rebuild the inventory map instead of filling only empty indices: stale indices
+-- or duplicate item classes must never cause a socketed item record to be replaced.
 hook.Add("PlayerDeath", "LOTB_Gems_TrackEquipmentDeath", function(ply)
     if not IsValid(ply) then return end
+
     timer.Simple(0, function()
         if not IsValid(ply) then return end
+
         local data = EnsureData(ply)
+        if not data then return end
+
         local map = data.equipmentMap
+        map.inventory = istable(map.inventory) and map.inventory or {}
+        map.equipped = istable(map.equipped) and map.equipped or {}
+
+        -- Keep the records belonging to items that were already in inventory.
+        local oldInventory = map.inventory
+        local used = {}
+        local rebuilt = {}
+
+        -- Socketed equipment is moved to the end of EquipInventory by
+        -- Equip_StripOnDeath. Match it by its original equipment slot.
+        local equippedByClass = {}
         for slot, snapshotClass in pairs(ply.EquipSnapshot or {}) do
-            local old = map.equipped[slot]
-            if old and old.class == snapshotClass then
-                for i = #ply.EquipInventory, 1, -1 do
-                    if ply.EquipInventory[i] == snapshotClass and not map.inventory[tostring(i)] then
-                        map.inventory[tostring(i)] = old
+            local entry = map.equipped[slot]
+            if istable(entry) and entry.class == snapshotClass then
+                equippedByClass[snapshotClass] = equippedByClass[snapshotClass] or {}
+                equippedByClass[snapshotClass][#equippedByClass[snapshotClass] + 1] = entry
+            end
+        end
+
+        for i, classname in ipairs(ply.EquipInventory or {}) do
+            local entry = oldInventory[tostring(i)]
+
+            -- First preserve the exact record at this index.
+            if istable(entry) and entry.class == classname and not used[entry.id] then
+                rebuilt[tostring(i)] = entry
+                used[entry.id] = true
+            else
+                -- If indices shifted, recover an unused old inventory record
+                -- of the same class before assigning an equipped-item record.
+                for oldIndex, oldEntry in pairs(oldInventory) do
+                    if not used[oldEntry.id] and oldEntry.class == classname then
+                        rebuilt[tostring(i)] = oldEntry
+                        used[oldEntry.id] = true
+                        break
+                    end
+                end
+            end
+
+            if not rebuilt[tostring(i)] then
+                local queue = equippedByClass[classname]
+                while queue and #queue > 0 do
+                    local candidate = table.remove(queue, 1)
+                    if candidate and not used[candidate.id] then
+                        rebuilt[tostring(i)] = candidate
+                        used[candidate.id] = true
                         break
                     end
                 end
             end
         end
+
+        map.inventory = rebuilt
         map.equipped = {}
+
+        -- Create records only for genuinely new items; existing socket data in
+        -- data.items remains untouched.
         EnsureEquipmentIDs(ply)
         SavePlayer(ply)
+        SendSync(ply)
     end)
 end)
 
