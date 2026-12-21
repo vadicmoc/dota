@@ -148,3 +148,12 @@ end)
 net.Receive("BookDota_GameEditor_Data", function()
     OpenGameEditor(net.ReadTable() or {})
 end)
+
+
+net.Receive("BookDota_GameConfigSync", function()
+    local config = net.ReadTable()
+    if istable(config) then
+        BOOK_DOTA = BOOK_DOTA or {}
+        BOOK_DOTA.CONFIG = config
+    end
+end)
