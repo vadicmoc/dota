@@ -11,7 +11,7 @@ util.AddNetworkString("BookDota_MapVote_Admin")
 
 local function GetAllowedMaps()
     return (BOOK_DOTA.CONFIG and BOOK_DOTA.CONFIG.MAP_VOTE_POOL) or {}
-}
+end
 
 local function IsAdmin(ply)
     return IsValid(ply) and ply:IsPlayer() and ply:IsAdmin()
