@@ -325,7 +325,7 @@ EQUIPMENT.Definitions = {
         slot = "offhand",
         desc = "+15 HP, +15 armor, +3 damage. Active: gain 100% magical damage resistance and become empowered for 9s. 90s cooldown.",
         buffs = { health = 15, armor = 15, damage = 3 },
-        active = { cooldown = 90, duration = 9, black_king_bar = true, sound = "dota/ui_magic_immune.ogg" },
+        active = { cooldown = 90, duration = 9, black_king_bar = true, sound = "dota/Items_black_king_bar.mp3" },
         rarity = "epic",
     },
 
