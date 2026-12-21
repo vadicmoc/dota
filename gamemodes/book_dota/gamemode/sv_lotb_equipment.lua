@@ -2040,7 +2040,7 @@ hook.Add("Think", "BookDota_EulsCycloneMotion", function()
 
         local elapsed = now - state.startTime
         local yaw = state.baseAngles.y + elapsed * 720
-        local hover = 16 + math.sin(elapsed * 8) * 9
+        local hover = 400 + math.sin(elapsed * 8) * 9
         target:SetPos(state.basePos + Vector(0, 0, hover))
         target:SetAngles(Angle(0, yaw, 0))
         target:SetEyeAngles(Angle(0, yaw, 0))
