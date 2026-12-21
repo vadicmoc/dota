@@ -75,6 +75,7 @@ local function RestoreGhostScepter(ply)
     ply._GhostScepterOriginalAppearance = nil
     ply._GhostScepterUntil = nil
     ply:SetNWBool("BookDota_GhostScepterActive", false)
+    ClearEquipmentStatus(ply, "ghost_scepter")
 end
 
 local function ActivateGhostScepter(ply, duration)
@@ -91,6 +92,7 @@ local function ActivateGhostScepter(ply, duration)
     ply:SetColor(Color(65, 255, 85, 255))
     ply:SetRenderMode(RENDERMODE_NORMAL)
     ply:SetNWBool("BookDota_GhostScepterActive", true)
+    SetEquipmentStatus(ply, "ghost_scepter", "Ghost Form", duration, Color(100, 255, 130, 255))
 
     local expectedEnd = ply._GhostScepterUntil
     timer.Simple(math.max(tonumber(duration) or 4, 0.1) + 0.05, function()
@@ -248,6 +250,30 @@ end
 local function EnsureTimedBuffs(ply)
     if not ply._EquipTimedBuffs then ply._EquipTimedBuffs = {} end
 end
+
+-- Bridge to the Book addon status HUD; the base implementation is untouched.
+local function SetEquipmentStatus(ply, id, name, duration, color)
+    if not IsValid(ply) or not isfunction(ApplyBookEffect) then return end
+    ply._BookDotaStatusTokens = ply._BookDotaStatusTokens or {}
+    local token = {}
+    ply._BookDotaStatusTokens[id] = token
+    ApplyBookEffect(ply, "dota_" .. id, name, math.max(tonumber(duration) or 0.1, 0.1),
+        color or Color(100, 170, 255, 255))
+    if duration and duration > 0 then
+        timer.Simple(duration + 0.2, function()
+            if not IsValid(ply) or not ply._BookDotaStatusTokens
+                or ply._BookDotaStatusTokens[id] ~= token then return end
+            ply._BookDotaStatusTokens[id] = nil
+            if isfunction(RemoveBookEffect) then RemoveBookEffect(ply, "dota_" .. id) end
+        end)
+    end
+end
+
+local function ClearEquipmentStatus(ply, id)
+    if not IsValid(ply) then return end
+    if ply._BookDotaStatusTokens then ply._BookDotaStatusTokens[id] = nil end
+    if isfunction(RemoveBookEffect) then RemoveBookEffect(ply, "dota_" .. id) end
+end
 -- =========================================================
 -- DEBUFF SYSTEM
 -- Strong: cannot be dispelled and ignores BKB.
@@ -290,6 +316,7 @@ local function DispelNormalDebuffs(ply)
         ply._StunEnd = nil
         timer.Remove("Equip_Stun_" .. ply:SteamID64())
         ply:SetNWBool("BookDota_Stunned", false)
+        ClearEquipmentStatus(ply, "root")
         local controlled = ply:GetNWBool("BookDota_ControlDisabled", false)
             or ply:GetNWBool("BookDota_Frozen", false)
             or ply:GetNWBool("BookDota_EulCycloned", false)
@@ -329,6 +356,7 @@ local function StunPlayer(ply, duration, stunSound, isStrong)
             ply._StunEnd = nil
             timer.Remove("Equip_Stun_" .. ply:SteamID64())
             ply:SetNWBool("BookDota_Stunned", false)
+            ClearEquipmentStatus(ply, "root")
             local controlled = ply:GetNWBool("BookDota_ControlDisabled", false)
                 or ply:GetNWBool("BookDota_Frozen", false)
                 or ply:GetNWBool("BookDota_EulCycloned", false)
@@ -340,6 +368,7 @@ local function StunPlayer(ply, duration, stunSound, isStrong)
 
     ply:Freeze(true)
     ply:SetNWBool("BookDota_Stunned", true)
+    SetEquipmentStatus(ply, "root", isStrong and "Bash" or "Root", duration, Color(190, 90, 90, 255))
     ply:EmitSound(stunSound or "dota/Items_skull_basher.ogg", 100, 100)
 
     local eff = EffectData()
@@ -1073,11 +1102,13 @@ local function ApplyActiveEffect(ply, def, aimOverride)
         if A.spell_lifesteal_active then
             ply._BloodstoneActiveUntil = CurTime() + A.duration
             ply._BloodstoneMultiplier  = A.multiplier or 4
+            SetEquipmentStatus(ply, "bloodstone", "Bloodstone: Spell Lifesteal", A.duration, Color(130, 90, 220, 255))
         else
             -- Satanic activation applies a basic dispel.
             DispelNormalDebuffs(ply)
             ply._SatanicActiveUntil = CurTime() + A.duration
             ply._SatanicMultiplier  = A.multiplier or 4
+            SetEquipmentStatus(ply, "satanic", "Satanic: Lifesteal", A.duration, Color(210, 65, 65, 255))
         end
 
         if A.sound then
@@ -1347,6 +1378,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
     -- =========================================================
     if A.reflect then
         ply._BladeMailActiveUntil = CurTime() + A.duration
+        SetEquipmentStatus(ply, "blade_mail", "Blade Mail: Damage Return", A.duration, Color(180, 180, 200, 255))
         ply:EmitSound(A.sound or "dota/Items_dota_item_blade_mail.ogg", 100, 100)
         return true
     end
@@ -1382,6 +1414,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
             target._SpeedExternal = target._SpeedExternal or { walk = 0, run = 0 }
             target._SpeedExternal.walk = target._SpeedExternal.walk + (oldWalk * mult - oldWalk)
             target._SpeedExternal.run = target._SpeedExternal.run + (oldRun * mult - oldRun)
+            SetEquipmentStatus(target, "diffusal_slow", "Diffusal Blade: Slow", A.duration, Color(100, 170, 255, 255))
             local slowToken = {}
             target._DiffusalSlowToken = slowToken
             local slowWalkDelta = oldWalk * mult - oldWalk
@@ -1389,6 +1422,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
             RegisterNormalDebuff(target, "diffusal_slow", function()
                 if not IsValid(target) or target._DiffusalSlowToken ~= slowToken then return end
                 target._DiffusalSlowToken = nil
+                ClearEquipmentStatus(target, "diffusal_slow")
                 target._SpeedExternal = target._SpeedExternal or { walk = 0, run = 0 }
                 target._SpeedExternal.walk = target._SpeedExternal.walk - slowWalkDelta
                 target._SpeedExternal.run = target._SpeedExternal.run - slowRunDelta
@@ -1423,6 +1457,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
             timer.Simple(A.duration, function()
                 if not IsValid(target) or target._DiffusalSlowToken ~= slowToken then return end
                 target._DiffusalSlowToken = nil
+                ClearEquipmentStatus(target, "diffusal_slow")
                 UnregisterNormalDebuff(target, "diffusal_slow")
                 target._SpeedExternal = target._SpeedExternal or { walk = 0, run = 0 }
                 target._SpeedExternal.walk = target._SpeedExternal.walk - slowWalkDelta
@@ -1526,6 +1561,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
             ply:EmitSound("dota/Items_bloodthorn.ogg", 100, 100)
             target:EmitSound("dota/Items_bloodthorn.ogg", 100, 100)
 target._SoulBurnDebuffUntil = CurTime() + A.duration
+            SetEquipmentStatus(target, "silence", def.name == "Bloodthorn" and "Bloodthorn: Silence" or "Orchid: Silence", A.duration, Color(190, 80, 190, 255))
 target._SoulBurnDamage = A.soul_burn_damage
 target._SoulBurnThreshold = A.soul_burn_threshold
 target:SetNWFloat("BookDota_SilenceEnd", target._SoulBurnDebuffUntil)
@@ -1536,6 +1572,7 @@ RegisterNormalDebuff(target, "soul_burn", function()
     target._SoulBurnThreshold = nil
     target._BloodthornDebuffUntil = nil
     target:SetNWFloat("BookDota_SilenceEnd", 0)
+    ClearEquipmentStatus(target, "silence")
 end)
 
 if def.name == "Bloodthorn" then
@@ -2190,6 +2227,7 @@ local function EndEulsCyclone(target, applyLandingDamage)
 
     if not IsValid(target) then return end
     target:SetNWBool("BookDota_EulCycloned", false)
+    ClearEquipmentStatus(target, "euls_cyclone")
     target:SetNWFloat("BookDota_EulCycloneEnd", 0)
 
     if target:Alive() then
@@ -2264,6 +2302,7 @@ local function StartEulsCyclone(caster, target, duration, canMove, soundPath)
     }
 
     target:SetNWBool("BookDota_EulCycloned", true)
+    SetEquipmentStatus(target, "euls_cyclone", canMove and "Wind Waker: Flight" or "Eul's: Cyclone", duration, Color(120, 190, 255, 255))
     target:SetNWFloat("BookDota_EulCycloneEnd", now + duration)
     target:SetVelocity(-target:GetVelocity())
     if canMove then
@@ -2409,6 +2448,7 @@ end)
 hook.Add("PlayerDeath", "BookDota_GhostScepterRestore", function(ply)
     RestoreGhostScepter(ply)
     ply._BlackKingBarUntil = nil
+    ClearEquipmentStatus(ply, "black_king_bar")
     ply:SetNWBool("BookDota_BlackKingBarActive", false)
     ply:SetNWFloat("BookDota_BlackKingBarEnd", 0)
 end)
@@ -2564,6 +2604,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         -- BKB activation applies a basic dispel before granting immunity.
         DispelNormalDebuffs(ply)
         ply._BlackKingBarUntil = now + duration
+        SetEquipmentStatus(ply, "black_king_bar", "Black King Bar", duration, Color(245, 205, 70, 255))
         ply:SetNWBool("BookDota_BlackKingBarActive", true)
         ply:SetNWFloat("BookDota_BlackKingBarEnd", ply._BlackKingBarUntil)
         local timerName = "BookDota_BlackKingBar_" .. ply:SteamID64()
@@ -2573,6 +2614,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
             -- BKB also dispels again when its duration ends.
             DispelNormalDebuffs(ply)
             ply._BlackKingBarUntil = nil
+            ClearEquipmentStatus(ply, "black_king_bar")
             ply:SetNWBool("BookDota_BlackKingBarActive", false)
             ply:SetNWFloat("BookDota_BlackKingBarEnd", 0)
         end)
@@ -2622,6 +2664,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
 
         if def.active.swift_blink then
             ply._SwiftBlinkUntil = now + 6
+            SetEquipmentStatus(ply, "swift_blink", "Swift Blink: Haste", 6, Color(120, 210, 255, 255))
             ply._SwiftBlinkDamageUntil = now + 6
             if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(ply) end
         end
@@ -2659,10 +2702,12 @@ net.Receive("Equip_ActivateActive", function(_, ply)
                         target._OverwhelmingBlinkSlowUntil or 0, now + 5
                     )
                     target._OverwhelmingBlinkSlowPercent = 10
+                    SetEquipmentStatus(target, "overwhelming_blink_slow", "Overwhelming Blink: Slow", 5, Color(180, 120, 255, 255))
                     RegisterNormalDebuff(target, "overwhelming_blink_slow", function()
                         if not IsValid(target) then return end
                         target._OverwhelmingBlinkSlowUntil = nil
                         target._OverwhelmingBlinkSlowPercent = nil
+                        ClearEquipmentStatus(target, "overwhelming_blink_slow")
                         if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
                     end)
                     if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
@@ -2671,6 +2716,7 @@ net.Receive("Equip_ActivateActive", function(_, ply)
                         if CurTime() >= (target._OverwhelmingBlinkSlowUntil or 0) then
                             target._OverwhelmingBlinkSlowUntil = nil
                             target._OverwhelmingBlinkSlowPercent = nil
+                            ClearEquipmentStatus(target, "overwhelming_blink_slow")
                             if EQUIPMENT.RecomputeSpeed then EQUIPMENT.RecomputeSpeed(target) end
                         end
                     end)
@@ -4506,9 +4552,11 @@ hook.Add("EntityTakeDamage", "Equip_OrbOfVenom", function(target, dmg)
     timer.Remove(timerName)
     local venomToken = {}
     target._VenomToken = venomToken
+    SetEquipmentStatus(target, "venom", "Orb of Venom: Poison", dur, Color(100, 220, 90, 255))
     RegisterNormalDebuff(target, "venom", function()
         if not IsValid(target) or target._VenomToken ~= venomToken then return end
         target._VenomToken = nil
+        ClearEquipmentStatus(target, "venom")
         timer.Remove(timerName)
     end)
 
@@ -4544,6 +4592,7 @@ hook.Add("EntityTakeDamage", "Equip_OrbOfVenom", function(target, dmg)
     timer.Simple(dur + 0.1, function()
         if not IsValid(target) or target._VenomToken ~= venomToken then return end
         target._VenomToken = nil
+        ClearEquipmentStatus(target, "venom")
         UnregisterNormalDebuff(target, "venom")
     end)
     target:EmitSound(venom.sound or "dota/Items_item_diffusalblade.ogg", 100, 100)
