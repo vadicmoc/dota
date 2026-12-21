@@ -165,6 +165,25 @@ hook.Add("PlayerButtonDown", "DotaSpawner_OpenMenu", function(ply, button)
 
     if vgui.CursorVisible() and IsValid(vgui.GetKeyboardFocus()) then return end
 
+    -- E acts contextually: inspect/edit a node or print creep route data.
+    local trace = ply:GetEyeTrace()
+    local target = trace and trace.Entity
+    if IsValid(target) then
+        local class = target:GetClass()
+        local isNode = class == "ent_book_dota_spawn"
+            or class == "ent_book_dota_ent_spawn"
+            or class == "ent_book_dota_waypoint"
+            or class == "ent_book_dota_guard_spawn"
+        local isCreep = string.StartWith(class, "book_dota_creep_")
+            or target.CreepClass ~= nil
+
+        if isNode or isCreep then
+            net.Start("BookDota_NodeEditor_Request")
+            net.SendToServer()
+            return
+        end
+    end
+
     if IsValid(frame) then frame:Remove() end
 
     local defaults = {
