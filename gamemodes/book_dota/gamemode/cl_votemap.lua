@@ -11,6 +11,7 @@ local secondsLeft = 0
 local isAdmin = false
 local selected = nil
 local voteActive = false
+local menuDismissed = false
 
 local C = {
     bg = Color(9,12,16,248), panel = Color(20,25,31,245),
@@ -56,7 +57,7 @@ end
 
 local function BuildMenu()
     if IsValid(frame) then frame:Remove() end
-    if not voteActive then return end
+    if not voteActive or menuDismissed then return end
 
     local sw, sh = ScrW(), ScrH()
     local fw, fh = math.min(1120, sw - 50), math.min(760, sh - 50)
@@ -77,7 +78,7 @@ local function BuildMenu()
     close:SetSize(28,28); close:SetPos(fw-38,fh- fh + 8); close:SetText("×")
     close:SetFont("DermaLarge"); close:SetTextColor(C.text)
     close.Paint = function(self,w,h) draw.RoundedBox(2,self:IsHovered() and C.red or C.panel2,0,0,w,h) end
-    close.DoClick = function() f:Remove() end
+    close.DoClick = function() menuDismissed = true f:Remove() end
 
     local margin, gap = 22, 12
     local cols = 3
@@ -133,16 +134,26 @@ local function BuildMenu()
     end
 
     if isAdmin then
-        local force = vgui.Create("DButton",f)
-        force:SetPos(margin,fh-48); force:SetSize(240,30); force:SetText("")
-        force.Paint = function(self,w,h)
+        local forceVote = vgui.Create("DButton",f)
+        forceVote:SetPos(margin,fh-48); forceVote:SetSize(220,30); forceVote:SetText("")
+        forceVote.Paint = function(self,w,h)
+            draw.RoundedBox(2,self:IsHovered() and Color(55,85,65) or Color(32,58,43),0,0,w,h)
+            surface.SetDrawColor(C.green); surface.DrawOutlinedRect(0,0,w,h,1)
+            draw.SimpleText("FORCE PLAYER VOTE","BookDota_MapVote_Info",w/2,h/2,C.text,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
+        end
+        forceVote.DoClick = function() AdminAction(3) end
+
+        local finish = vgui.Create("DButton",f)
+        finish:SetPos(margin+230,fh-48); finish:SetSize(190,30); finish:SetText("")
+        finish.Paint = function(self,w,h)
             draw.RoundedBox(2,self:IsHovered() and Color(105,65,45) or Color(65,45,34),0,0,w,h)
             surface.SetDrawColor(C.accent); surface.DrawOutlinedRect(0,0,w,h,1)
-            draw.SimpleText("FORCE END / APPLY WINNER","BookDota_MapVote_Info",w/2,h/2,C.text,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
+            draw.SimpleText("END VOTE NOW","BookDota_MapVote_Info",w/2,h/2,C.text,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
         end
-        force.DoClick = function() AdminAction(2) end
+        finish.DoClick = function() AdminAction(2) end
+
         local hint = vgui.Create("DLabel",f)
-        hint:SetPos(280,fh-48); hint:SetSize(fw-300,30)
+        hint:SetPos(440,fh-48); hint:SetSize(fw-460,30)
         hint:SetFont("BookDota_MapVote_Info"); hint:SetTextColor(C.muted)
         hint:SetText("RMB on a card: force this map  •  LMB: vote")
     end
@@ -154,14 +165,17 @@ net.Receive("BookDota_MapVote_Open", function()
 end)
 
 net.Receive("BookDota_MapVote_Update", function()
+    local wasActive = voteActive
     maps = net.ReadTable() or {}
     secondsLeft = net.ReadFloat()
     isAdmin = net.ReadBool()
     voteActive = #maps > 0
     if voteActive then
+        if not wasActive then menuDismissed = false end
         BuildMenu()
-    elseif IsValid(frame) then
-        frame:Remove()
+    else
+        menuDismissed = false
+        if IsValid(frame) then frame:Remove() end
     end
 end)
 
