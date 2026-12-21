@@ -445,6 +445,7 @@ local function BreakShadowBlade(ply, reason)
     ply:SetRenderMode(RENDERMODE_NORMAL)
     ply:SetColor(Color(255, 255, 255, 255))
     ply:SetNWBool("BookDota_ShadowBlade", false)
+    ClearEquipmentStatus(ply, "shadow_blade")
 
     local timerName = "Equip_ShadowBlade_" .. ply:SteamID64()
     timer.Remove(timerName)
