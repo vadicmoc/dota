@@ -941,6 +941,33 @@ function BOOK_DOTA:BuildFallbackSpawns()
                         laneId .. ":" .. tier
                     )
                     Reserve(towerPos)
+
+                    -- Defense mode uses guard spawn nodes to place allied
+                    -- defenders around the Radiant side's outer lane towers.
+                    if team.id == 3 and tier == 1 then
+                        local guardPos = FindGroundPosition(
+                            navAreas,
+                            towerPos.x + side.x * 190,
+                            towerPos.y + side.y * 190,
+                            towerPos.z,
+                            180
+                        )
+
+                        if guardPos then
+                            nodes[#nodes + 1] = MakeNode(
+                                "ent_book_dota_guard_spawn",
+                                guardPos,
+                                Angle(0, 0, 0),
+                                {
+                                    team = 3,
+                                    spawnclass = "book_dota_creep_lane_melee",
+                                    guard_count = 2,
+                                    radius = 100,
+                                }
+                            )
+                            Reserve(guardPos)
+                        end
+                    end
                 else
                     print(string.format(
                         "[BookDota] Autogen: no safe position for %s tier %d",
