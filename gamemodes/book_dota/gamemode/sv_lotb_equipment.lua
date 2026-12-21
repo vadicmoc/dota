@@ -161,6 +161,15 @@ end
 -- Keep equipped bonuses active after every respawn. sv_main.lua calls this
 -- after role stats have been initialized; this hook also covers late loads.
 hook.Add("PlayerSpawn", "BookDota_EquipmentReapplyAfterSpawn", function(ply)
+    -- sv_main.lua restores role base stats on spawn, so previous-life bonuses
+    -- must not be subtracted from the freshly initialized values.
+    ply._LOTBAppliedHealthBonus = 0
+    ply._LOTBAppliedArmorBonus = 0
+    ply._LOTBAppliedManaBonus = 0
+    ply._LOTBManaRegenFraction = 0
+    ply._LOTBHealthRegenFraction = 0
+    ply._LOTBArmorRegenFraction = 0
+
     timer.Simple(0.4, function()
         if IsValid(ply) then EQUIPMENT.ReapplyAfterRoleSpawn(ply) end
     end)
@@ -175,19 +184,35 @@ timer.Create("BookDota_EquipmentPassiveRegen", 0.5, 0, function()
 
         local hpRegen = tonumber(buffs.regen_flat) or 0
         if hpRegen > 0 and ply:Health() < ply:GetMaxHealth() then
-            ply:SetHealth(math.min(ply:GetMaxHealth(), ply:Health() + hpRegen * 0.5))
+            ply._LOTBHealthRegenFraction = (ply._LOTBHealthRegenFraction or 0) + hpRegen * 0.5
+            local whole = math.floor(ply._LOTBHealthRegenFraction)
+            if whole > 0 then
+                ply:SetHealth(math.min(ply:GetMaxHealth(), ply:Health() + whole))
+                ply._LOTBHealthRegenFraction = ply._LOTBHealthRegenFraction - whole
+            end
         end
 
         local armorRegen = tonumber(buffs.armor_regen) or 0
-        if armorRegen > 0 and ply:Armor() < (ply.GetMaxArmor and ply:GetMaxArmor() or 0) then
-            ply:SetArmor(math.min(ply:GetMaxArmor(), ply:Armor() + armorRegen * 0.5))
+        local maxArmor = ply.GetMaxArmor and ply:GetMaxArmor() or 0
+        if armorRegen > 0 and ply:Armor() < maxArmor then
+            ply._LOTBArmorRegenFraction = (ply._LOTBArmorRegenFraction or 0) + armorRegen * 0.5
+            local whole = math.floor(ply._LOTBArmorRegenFraction)
+            if whole > 0 then
+                ply:SetArmor(math.min(maxArmor, ply:Armor() + whole))
+                ply._LOTBArmorRegenFraction = ply._LOTBArmorRegenFraction - whole
+            end
         end
 
         local manaRegen = tonumber(buffs.mana_regen) or 0
         if manaRegen > 0 then
             local maxMana = ply:GetNWInt("BookDota_MaxMana", 0)
             if maxMana > 0 and ply:GetAmmoCount("book_mana") < maxMana then
-                ply:SetAmmo(math.min(maxMana, ply:GetAmmoCount("book_mana") + manaRegen * 0.5), "book_mana")
+                ply._LOTBManaRegenFraction = (ply._LOTBManaRegenFraction or 0) + manaRegen * 0.5
+                local whole = math.floor(ply._LOTBManaRegenFraction)
+                if whole > 0 then
+                    ply:SetAmmo(math.min(maxMana, ply:GetAmmoCount("book_mana") + whole), "book_mana")
+                    ply._LOTBManaRegenFraction = ply._LOTBManaRegenFraction - whole
+                end
             end
         end
     end
