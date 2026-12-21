@@ -382,7 +382,7 @@ local function TryRegisterULX()
             local balance
             if BOOK_DOTA:IsSharedGoldMode() and data.team then
                 if not processedTeams[data.team] then
-                    balance = BOOK_DOTA:AddTeamGold(data.team, amount)
+                    balance = BOOK_DOTA:AddTeamGold(data.team, amount * BOOK_DOTA:GetTeamPlayerCount(data.team))
                     processedTeams[data.team] = true
                 else
                     balance = BOOK_DOTA:GetTeamGold(data.team)
