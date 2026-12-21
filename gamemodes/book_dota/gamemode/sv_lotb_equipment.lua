@@ -297,6 +297,15 @@ local function DispelNormalDebuffs(ply)
     end
 end
 
+EQUIPMENT.DispelNormalDebuffs = DispelNormalDebuffs
+
+-- Public API for future equipment and status effects.
+EQUIPMENT.DEBUFF_TYPES = EQUIPMENT.DEBUFF_TYPES or {
+    NORMAL = "normal",
+    STRONG = "strong",
+}
+EQUIPMENT.IsNormalDebuffBlocked = IsNormalDebuffBlocked
+
 -- =========================================================
 -- STUN: strong Bash or normal Root.
 -- =========================================================
@@ -4526,12 +4535,11 @@ hook.Add("EntityTakeDamage", "Equip_OrbOfVenom", function(target, dmg)
             return
         end
         tickFn()
-        if not timer.Exists(timerName) or timer.RepsLeft(timerName) == 1 then
-            if IsValid(target) and target._VenomToken == venomToken then
-                target._VenomToken = nil
-                UnregisterNormalDebuff(target, "venom")
-            end
-        end
+    end)
+    timer.Simple(dur + 0.1, function()
+        if not IsValid(target) or target._VenomToken ~= venomToken then return end
+        target._VenomToken = nil
+        UnregisterNormalDebuff(target, "venom")
     end)
     target:EmitSound(venom.sound or "dota/Items_item_diffusalblade.ogg", 100, 100)
 end)
