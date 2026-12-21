@@ -183,6 +183,21 @@ local function IsValidUnitTarget(ply, target, targetMode)
     return false
 end
 
+local function IsValidBuildingTarget(ply, target)
+    if not IsValid(target) then return false end
+    local class = string.lower(target:GetClass() or "")
+    local isTower = class == "thaum_tower"
+    local isThrone = string.find(class, "throne", 1, true) ~= nil
+        or string.find(class, "ancient", 1, true) ~= nil
+    if not isTower and not isThrone then return false end
+
+    local team = target.GetTeamId and (tonumber(target:GetTeamId()) or 0) or 0
+    if team ~= 2 and team ~= 3 then
+        team = tonumber(target.TeamIdAssign) or team
+    end
+    return team == ply:Team()
+end
+
 local PLAYER_HULL_MINS = Vector(-16, -16, 0)
 local PLAYER_HULL_MAXS = Vector(16, 16, 72)
 
@@ -459,6 +474,12 @@ net.Receive("BookDota_Teleport_Select", function(_, ply)
             return
         end
         StartTeleportCast(ply, "player", target)
+    elseif mode == 3 then
+        if not IsValidBuildingTarget(ply, target) then
+            ply:ChatPrint("You can only teleport to allied towers or the throne.")
+            return
+        end
+        StartTeleportCast(ply, "building", target)
     end
 end)
 
@@ -491,13 +512,13 @@ function BOOK_DOTA:StartTeleportTo(ply, targetEnt)
     if not IsValid(ply) or not IsValid(targetEnt) then return false end
     if not CanTeleport(ply) then return false end
 
-    local class = targetEnt:GetClass()
-    if class ~= "thaum_tower" and class ~= "thaum_fountain"
-        and class ~= "thaum_avanpost" then
+    if not IsValidBuildingTarget(ply, targetEnt)
+        and targetEnt:GetClass() ~= "thaum_fountain" then
         return false
     end
 
-    if not targetEnt.GetTeamId or targetEnt:GetTeamId() ~= ply:Team() then
+    if targetEnt:GetClass() == "thaum_fountain"
+        and (not targetEnt.GetTeamId or targetEnt:GetTeamId() ~= ply:Team()) then
         return false
     end
 
