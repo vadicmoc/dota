@@ -1213,6 +1213,7 @@ function ENT:DoAttack(ent)
             dmg:SetAttacker(self)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
+            BOOK_DOTA.SetDamageType(dmg, BOOK_DOTA.DAMAGE_TYPES.PHYSICAL)
             dmg:SetDamagePosition(ent:WorldSpaceCenter())
             ent:TakeDamageInfo(dmg)
 
