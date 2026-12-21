@@ -104,6 +104,7 @@ function SWEP:DoPickaxeHit(range, damage)
         local dmgInfo = DamageInfo()
         dmgInfo:SetDamage(damage)
         dmgInfo:SetDamageType(DMG_CLUB)
+        BOOK_DOTA.SetDamageType(dmgInfo, BOOK_DOTA.DAMAGE_TYPES.PHYSICAL)
         dmgInfo:SetAttacker(ply)
         dmgInfo:SetInflictor(self)
         dmgInfo:SetDamageForce(ply:GetAimVector() * 500)
@@ -116,6 +117,10 @@ function SWEP:DoPickaxeHit(range, damage)
 
     -- Shared melee pipeline for players/NPCs and other supported targets.
     self:ApplyMeleeHit(tr, damage, 500, DMG_CLUB, true)
+
+    -- ApplyMeleeHit создаёт DamageInfo внутри базового SWEP.
+    -- Тип урона LMB будет установлен через флаг оружия перед вызовом.
+
 
     if ent:IsPlayer() then
         ent:ViewPunch(Angle(math.Rand(-12, 12), math.Rand(-10, 10), math.Rand(-10, 10)))
