@@ -20,6 +20,17 @@ local DMG_CUSTOM_REFLECT = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.REFLECT
 local DMG_CUSTOM_CLEAVE = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.CLEAVE
 local DMG_CUSTOM_MAGIC_PROC = BOOK_DOTA.DAMAGE_CUSTOM_FLAGS.MAGIC_PROC
 
+-- Black King Bar: 100% resistance to magical damage during its active window.
+-- Pure damage is intentionally unaffected.
+hook.Add("EntityTakeDamage", "BookDota_BlackKingBarMagicResistance", function(target, dmg)
+    if not IsValid(target) or not target:IsPlayer() or not target:Alive() then return end
+    if not target:GetNWBool("BookDota_BlackKingBarActive", false) then return end
+    if BOOK_DOTA.GetDamageType(dmg) ~= BOOK_DOTA.DAMAGE_TYPES.MAGICAL then return end
+    dmg:SetDamage(0)
+    dmg:SetDamageForce(vector_origin)
+    return true
+end)
+
 -- =========================================================
 -- Тег на флоутер урона (CRIT! / PIERCE! / SOULBURN!)
 -- =========================================================
@@ -891,6 +902,21 @@ local function NormalizeAim(aim, ply)
 end
 
 -- =========================================================
+-- Black King Bar protects its owner from hostile targeted equipment actives.
+local function IsBlackKingBarActive(target)
+    return IsValid(target) and target:IsPlayer()
+        and target:GetNWBool("BookDota_BlackKingBarActive", false)
+end
+
+local function RejectBlackKingBarTarget(caster, target)
+    if not IsBlackKingBarActive(target) then return false end
+    if IsValid(caster) then
+        caster:ChatPrint("That target is protected by Black King Bar.")
+        caster:EmitSound("dota/Ui_deny_mana.ogg", 75, 100)
+    end
+    return true
+end
+
 -- Применить эффект активного предмета
 --   aimOverride — вектор направления взгляда с клиента
 -- =========================================================
@@ -1222,6 +1248,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
         local target = tr.Entity
 
         if IsValid(target) and target:IsPlayer() and target ~= ply and target:Team() ~= ply:Team() then
+            if RejectBlackKingBarTarget(ply, target) then return false end
             -- Linken block
             if TryLinkenBlock(target, ply) then
                 return true
@@ -1294,6 +1321,9 @@ local function ApplyActiveEffect(ply, def, aimOverride)
         local target = tr.Entity
 
         if IsValid(target) and target:IsPlayer() and target ~= ply and target:Team() ~= ply:Team() then
+            if def.name ~= "Abyssal Blade" and RejectBlackKingBarTarget(ply, target) then
+                return false
+            end
             -- Linken block
             if TryLinkenBlock(target, ply) then
                 return true
@@ -1341,14 +1371,15 @@ local function ApplyActiveEffect(ply, def, aimOverride)
         -- 1. Если попали в игрока — рутим его и его союзников в радиусе 100
         if validHero then
             -- Linken block: только первичная цель
-            if not TryLinkenBlock(target, ply) then
+            if not IsBlackKingBarActive(target) and not TryLinkenBlock(target, ply) then
                 affected[target] = true
                 hitCount = hitCount + 1
             end
             
             for _, p in ipairs(player.GetAll()) do
                 if IsValid(p) and p:Alive() and p:Team() == target:Team() and p ~= ply then
-                    if p:GetPos():DistToSqr(rootPos) <= 100 * 100 then
+                    if p:GetPos():DistToSqr(rootPos) <= 100 * 100
+                        and not IsBlackKingBarActive(p) then
                         affected[p] = true
                         hitCount = hitCount + 1
                     end
@@ -1358,7 +1389,8 @@ local function ApplyActiveEffect(ply, def, aimOverride)
             -- 2. Если попали в землю/стену — ищем всех врагов в радиусе 100 от точки попадания
             for _, p in ipairs(player.GetAll()) do
                 if IsValid(p) and p:Alive() and p:Team() ~= ply:Team() and (p:Team() == 2 or p:Team() == 3) then
-                    if p:GetPos():DistToSqr(rootPos) <= 100 * 100 then
+                    if p:GetPos():DistToSqr(rootPos) <= 100 * 100
+                        and not IsBlackKingBarActive(p) then
                         affected[p] = true
                         hitCount = hitCount + 1
                     end
@@ -1406,6 +1438,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
         local target = tr.Entity
 
         if IsValid(target) and target:IsPlayer() and target ~= ply and target:Team() ~= ply:Team() then
+            if RejectBlackKingBarTarget(ply, target) then return false end
             if TryLinkenBlock(target, ply) then
                 return true
             end
@@ -2108,6 +2141,10 @@ local function StartEulsCyclone(caster, target, duration, canMove)
         return false
     end
 
+    if target ~= caster and IsBlackKingBarActive(target) then
+        RejectBlackKingBarTarget(caster, target)
+        return false
+    end
     if target ~= caster and IsEquipmentControlLocked(target) then
         caster:ChatPrint("That target cannot be cycloned right now.")
         return false
@@ -2271,6 +2308,9 @@ end)
 
 hook.Add("PlayerDeath", "BookDota_GhostScepterRestore", function(ply)
     RestoreGhostScepter(ply)
+    ply._BlackKingBarUntil = nil
+    ply:SetNWBool("BookDota_BlackKingBarActive", false)
+    ply:SetNWFloat("BookDota_BlackKingBarEnd", 0)
 end)
 
 hook.Add("PlayerDeath", "BookDota_EulsCycloneDeath", function(ply)
@@ -2281,6 +2321,7 @@ end)
 
 hook.Add("PlayerDisconnected", "BookDota_EulsCycloneDisconnect", function(ply)
     if ActiveEulsCyclones[ply] then EndEulsCyclone(ply, false) end
+    timer.Remove("BookDota_BlackKingBar_" .. ply:SteamID64())
 end)
 
 net.Receive("Equip_ActivateActive", function(_, ply)
@@ -2404,6 +2445,31 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 22)
             * (1 - GetEquipmentCooldownReduction(ply))
         ply:EmitSound("dota/Items_ghost_scepter.ogg", 75, 100)
+        SyncPlayer(ply)
+        return
+    end
+
+    -- BLACK KING BAR: temporary magical immunity.
+    if def.active.black_king_bar then
+        if now < (ply.EquipActiveCdEnd or 0) then
+            ply:EmitSound("dota/Ui_deny_cooldown.ogg", 75, 100)
+            return
+        end
+        local duration = tonumber(def.active.duration) or 9
+        ply._BlackKingBarUntil = now + duration
+        ply:SetNWBool("BookDota_BlackKingBarActive", true)
+        ply:SetNWFloat("BookDota_BlackKingBarEnd", ply._BlackKingBarUntil)
+        local timerName = "BookDota_BlackKingBar_" .. ply:SteamID64()
+        timer.Remove(timerName)
+        timer.Create(timerName, duration, 1, function()
+            if not IsValid(ply) or (ply._BlackKingBarUntil or 0) > CurTime() then return end
+            ply._BlackKingBarUntil = nil
+            ply:SetNWBool("BookDota_BlackKingBarActive", false)
+            ply:SetNWFloat("BookDota_BlackKingBarEnd", 0)
+        end)
+        ply.EquipActiveCdEnd = now + (tonumber(def.active.cooldown) or 90)
+            * (1 - GetEquipmentCooldownReduction(ply))
+        ply:EmitSound(def.active.sound or "dota/ui_magic_immune.ogg", 90, 100)
         SyncPlayer(ply)
         return
     end
@@ -2534,7 +2600,10 @@ net.Receive("Equip_ActivateActive", function(_, ply)
         if not isEnemy and not isAlly then target = ply end
 
         local success = false
-        if isEnemy and TryLinkenBlock(target, ply) then
+        if isEnemy and IsBlackKingBarActive(target) then
+            RejectBlackKingBarTarget(ply, target)
+            return
+        elseif isEnemy and TryLinkenBlock(target, ply) then
             success = true
         else
             success = StartEulsCyclone(
