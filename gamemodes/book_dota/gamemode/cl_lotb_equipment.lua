@@ -1388,3 +1388,50 @@ hook.Add("PostDrawTranslucentRenderables", "BookDota_BlinkSelectionMarker", func
 end)
 
 
+
+
+// =========================================================
+// BLACK KING BAR: visual-only 1.25x scale and golden glow
+// =========================================================
+hook.Add("PrePlayerDraw", "BookDota_BlackKingBarVisual", function(ply)
+    if not IsValid(ply) then return end
+    if not ply:GetNWBool("BookDota_BlackKingBarActive", false) then
+        if ply._BookDotaBKBMatrixApplied then
+            ply:DisableMatrix("RenderMultiply")
+            ply._BookDotaBKBMatrixApplied = nil
+        end
+        return
+    end
+
+    if not ply._BookDotaBKBMatrix then
+        local matrix = Matrix()
+        matrix:Scale(Vector(1.25, 1.25, 1.25))
+        ply._BookDotaBKBMatrix = matrix
+    end
+    if not ply._BookDotaBKBMatrixApplied then
+        ply:EnableMatrix("RenderMultiply", ply._BookDotaBKBMatrix)
+        ply._BookDotaBKBMatrixApplied = true
+    end
+    ply._BookDotaBKBColorApplied = true
+    render.SetColorModulation(1, 0.86, 0.28)
+end)
+
+hook.Add("PostPlayerDraw", "BookDota_BlackKingBarVisualReset", function(ply)
+    if not IsValid(ply) then return end
+    if ply._BookDotaBKBColorApplied then
+        render.SetColorModulation(1, 1, 1)
+        ply._BookDotaBKBColorApplied = nil
+    end
+end)
+
+hook.Add("PreDrawHalos", "BookDota_BlackKingBarGlow", function()
+    local affected = {}
+    for _, ply in ipairs(player.GetAll()) do
+        if IsValid(ply) and ply:GetNWBool("BookDota_BlackKingBarActive", false) then
+            affected[#affected + 1] = ply
+        end
+    end
+    if #affected > 0 then
+        halo.Add(affected, Color(255, 220, 65), 3, 3, 2, true, true)
+    end
+end)
