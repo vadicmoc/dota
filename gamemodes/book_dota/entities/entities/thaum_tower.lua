@@ -418,8 +418,17 @@ self:SetHealth(self:Health() - dmg)
         if killerTeam then
             local data = BOOK_DOTA and BOOK_DOTA.State and BOOK_DOTA.State.players
             if BOOK_DOTA and BOOK_DOTA.IsSharedGoldMode and BOOK_DOTA:IsSharedGoldMode() then
-                -- В режиме общих денег командная награда начисляется один раз.
-                BOOK_DOTA:AddTeamGold(killerTeam, 50)
+                -- Сохраняем прежнюю суммарную награду: по 50g за каждого игрока команды.
+                local teamMembers = 0
+                if data then
+                    for _, p in ipairs(player.GetAll()) do
+                        local pd = IsValid(p) and data[p:SteamID64()] or nil
+                        if pd and pd.team == killerTeam then
+                            teamMembers = teamMembers + 1
+                        end
+                    end
+                end
+                BOOK_DOTA:AddTeamGold(killerTeam, 50 * teamMembers)
             elseif data then
                 for _, p in ipairs(player.GetAll()) do
                     if not IsValid(p) then continue end
