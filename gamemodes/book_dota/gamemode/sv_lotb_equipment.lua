@@ -1467,15 +1467,16 @@ local function GetCritStats(ply)
     return bestChance, bestMulti
 end
 -- =========================================================
--- DESOLATOR: суммарный бонус к урону Artifacts-оружием
+-- PHYSICAL DAMAGE BONUS: лучший бонус к физическому урону
+-- Применяется независимо от категории оружия/источника урона.
 -- =========================================================
-local function GetArtifactsBonus(ply)
+local function GetPhysicalDamageBonus(ply)
     if not IsValid(ply) or not ply.Equipped then return 0 end
     local best = 0
     for _, classname in pairs(ply.Equipped) do
         local def = EQUIPMENT.Definitions[classname]
-        if def and def.artifacts_bonus and def.artifacts_bonus > best then
-            best = def.artifacts_bonus
+        if def and def.physical_damage_bonus and def.physical_damage_bonus > best then
+            best = def.physical_damage_bonus
         end
     end
     return best
@@ -2767,11 +2768,22 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
     if not IsValid(attacker) or not attacker:IsPlayer() then return end
     if not attacker.EquipBuffs then return end
 
-    -- Не обрабатываем наш собственный Soul Burn
-    if BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
+    -- Пользовательские отдельные удары не должны повторно получать
+    -- плоские бонусы, криты и проки. Но физический бонус предметов
+    -- распространяется на любой физический урон владельца, включая Cleave/Reflect.
+    local isCustomDamage =
+        BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_SOULBURN)
         or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_REFLECT)
         or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_CLEAVE)
-        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_MAGIC_PROC) then
+        or BOOK_DOTA.HasDamageFlag(dmg, DMG_CUSTOM_MAGIC_PROC)
+
+    if isCustomDamage then
+        if BOOK_DOTA.GetDamageType(dmg) == BOOK_DOTA.DAMAGE_TYPES.PHYSICAL then
+            local physicalBonus = GetPhysicalDamageBonus(attacker)
+            if physicalBonus > 0 then
+                dmg:SetDamage(dmg:GetDamage() * (1 + physicalBonus))
+            end
+        end
         return
     end
 
@@ -2883,17 +2895,15 @@ end
         end
     end
 
-    -- 4) DESOLATOR: +20% к урону от Artifacts-оружия
-    local artBonus = GetArtifactsBonus(attacker)
-    if artBonus > 0 then
-        local inflictor = dmg:GetInflictor()
-        if IsArtifactWeapon(inflictor) then
-            finalDamage = finalDamage * (1 + artBonus)
-            -- Жертва слышит звук дезолятора
-            target:EmitSound("dota/Items_deso_target.ogg", 100, 100)
-            attacker:EmitSound("dota/Items_deso_target.ogg", 75, 100)
+    -- 4) PHYSICAL DAMAGE BONUS: усиливает физический урон
+    -- независимо от категории оружия и конкретного источника.
+    local physicalBonus = GetPhysicalDamageBonus(attacker)
+    if physicalBonus > 0
+        and BOOK_DOTA.GetDamageType(dmg) == BOOK_DOTA.DAMAGE_TYPES.PHYSICAL then
+        finalDamage = finalDamage * (1 + physicalBonus)
 
-        end
+        target:EmitSound("dota/Items_deso_target.ogg", 100, 100)
+        attacker:EmitSound("dota/Items_deso_target.ogg", 75, 100)
     end
 
     -- 5) Mana Burn (Diffusal / Disperser)
