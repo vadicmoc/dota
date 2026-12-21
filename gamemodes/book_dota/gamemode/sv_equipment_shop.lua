@@ -4,6 +4,42 @@ util.AddNetworkString("BookDota_BuyEquipment")
 util.AddNetworkString("Equip_RequestGold")
 util.AddNetworkString("Equip_SyncGold")
 
+-- =========================================================
+-- Добавление предмета в инвентарь экипировки.
+-- Используется магазином и кузней.
+-- =========================================================
+function EQUIPMENT.GiveItem(ply, classname)
+    if not IsValid(ply) or not ply:IsPlayer() then return false end
+
+    local def = EQUIPMENT.Definitions and EQUIPMENT.Definitions[classname]
+    if not def then return false end
+
+    ply.EquipInventory = ply.EquipInventory or {}
+    if #ply.EquipInventory >= 10 then return false end
+
+    table.insert(ply.EquipInventory, classname)
+
+    ply.Equipped = ply.Equipped or {}
+    ply.EquipBuffs = EQUIPMENT.ComputeBuffs
+        and EQUIPMENT.ComputeBuffs(ply.Equipped) or (ply.EquipBuffs or {})
+
+    -- Синхронизируем инвентарь с клиентом, не пересоздавая серверные данные.
+    net.Start("Equip_SyncFull")
+        net.WriteTable({
+            inventory = ply.EquipInventory,
+            equipped = ply.Equipped,
+            buffs = ply.EquipBuffs,
+            activeSlot = ply.EquipActiveSlot or "",
+            activeCdEnd = ply.EquipActiveCdEnd or 0,
+            gold = BOOK_DOTA and BOOK_DOTA.GetPlayerGold
+                and BOOK_DOTA:GetPlayerGold(ply) or 0,
+        })
+    net.Send(ply)
+
+    return true
+end
+
+
 -- Клиент периодически запрашивает актуальное золото для окна экипировки.
 net.Receive("Equip_RequestGold", function(_, ply)
     if not IsValid(ply) then return end
