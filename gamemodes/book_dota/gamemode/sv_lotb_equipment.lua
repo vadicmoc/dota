@@ -2437,7 +2437,12 @@ net.Receive("Equip_ActivateActive", function(_, ply)
     if not classname then return end
     local def = EQUIPMENT.Definitions[classname]
     if not def or not def.active then return end
-    if IsEquipmentControlLocked(ply, def.active.euls_cyclone == true) then return end
+    -- Basic-dispel items must remain usable while the player is affected
+    -- by a normal Root; they still cannot be used through a strong Bash.
+    local canDispelNormalRoot = def.active.euls_cyclone == true
+        or def.active.black_king_bar == true
+        or def.name == "Satanic"
+    if IsEquipmentControlLocked(ply, canDispelNormalRoot) then return end
 
     local now = CurTime()
 
