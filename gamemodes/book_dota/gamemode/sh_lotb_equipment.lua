@@ -1584,6 +1584,10 @@ EQUIPMENT.RARITY_COLORS = {
 -- =========================================================
 EQUIPMENT.ShopPrices = {
     ["dagon"] = 300,
+	["dagon_2"] = 450,
+	["dagon_3"] = 600,
+	["dagon_4"] = 750,
+	["dagon_5"] = 900,
     ["gleipnir"] = 450,
 	["arcane_boots"] = 100,
 	 ["arcane_ring"]       = 50,
