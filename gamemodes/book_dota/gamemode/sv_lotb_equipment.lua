@@ -3375,6 +3375,11 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
 
     local rawDamage = dmg:GetDamage()
     if rawDamage <= 0 then return end
+
+    -- Бонусы к базовому урону от экипировки работают только
+    -- на физическом уроне. Магический и чистый урон не усиливаются.
+    local isPhysicalDamage =
+        BOOK_DOTA.GetDamageType(dmg) == BOOK_DOTA.DAMAGE_TYPES.PHYSICAL
     -- Если это friendly fire по своим крипам — не считаем ничего.
     -- Дружественный урон по крипам отсекается в book_dota_creep_base,
     -- но наши бонусы/вампиризм не должны срабатывать даже частично.
@@ -3405,37 +3410,43 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
         if rawDamage <= 10 and not dmg:IsBulletDamage() then return end
     end
 
-    -- 1) Плоский бонус
-    local bonus = attacker.EquipBuffs.damage or 0
+    -- 1) Бонусы к базовому урону от экипировки — только для физического урона.
+    local bonus = 0
+    if isPhysicalDamage then
+        bonus = attacker.EquipBuffs.damage or 0
 
-    -- ARMLET: +8 damage пока Unholy Rage активна
-    if attacker._ArmletActive then
-        local arm = GetArmletStats(attacker)
-        if arm and arm.damage_bonus then
-            bonus = bonus + arm.damage_bonus
+        -- ARMLET: +damage пока Unholy Rage активна
+        if attacker._ArmletActive then
+            local arm = GetArmletStats(attacker)
+            if arm and arm.damage_bonus then
+                bonus = bonus + arm.damage_bonus
+            end
+        end
+
+        -- SABATONS: +damage пока Unholy Rage активна
+        if attacker._SabatonsActive then
+            local sab = GetSabatonsStats(attacker)
+            if sab and sab.damage_bonus then
+                bonus = bonus + sab.damage_bonus
+            end
         end
     end
--- SABATONS: Unholy Rage
-if attacker._SabatonsActive then
-    local sab = GetSabatonsStats(attacker)
 
-    if sab and sab.damage_bonus then
-        bonus = bonus + sab.damage_bonus
-    end
-end
     local finalDamage = rawDamage + bonus
 
-    -- 1a) Штраф к урону (Imp Claw)
-    local penalty = GetDamagePenalty(attacker)
-    if penalty > 0 then
-        finalDamage = math.max(1, finalDamage - penalty)
-    end
+    -- Штраф Imp Claw и бонус против крипов — тоже модификаторы
+    -- физического урона, поэтому магический/чистый урон их не учитывает.
+    if isPhysicalDamage then
+        local penalty = GetDamagePenalty(attacker)
+        if penalty > 0 then
+            finalDamage = math.max(1, finalDamage - penalty)
+        end
 
-    -- 1b) Бонус по крипам
-    if IsCreepBookDota(target) then
-        local creepBonus = GetCreepBonus(attacker)
-        if creepBonus > 0 then
-            finalDamage = finalDamage + creepBonus
+        if IsCreepBookDota(target) then
+            local creepBonus = GetCreepBonus(attacker)
+            if creepBonus > 0 then
+                finalDamage = finalDamage + creepBonus
+            end
         end
     end
 	 -- : Double Damage (Rune)
