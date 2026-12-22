@@ -110,7 +110,8 @@ net.Receive("BookDota_OpenShop", function()
     shopFrame = frame
     _G.BookDotaShopFrame = frame
 
-    frame:SetSize(math.min(1000, ScrW() * 0.85), math.min(700, ScrH() * 0.85))
+    -- A wider/taller shop gives item cards room for real descriptions and stat lines.
+    frame:SetSize(math.min(1360, ScrW() * 0.94), math.min(860, ScrH() * 0.94))
     frame:Center()
     frame:SetTitle("")
     frame:ShowCloseButton(false)
@@ -353,12 +354,81 @@ end
     searchEntry:SetPlaceholderText("Search items...")
     searchEntry:SetFont("Equip_Item")
 
+    local tagFilterPanel = vgui.Create("DPanel", rightPanel)
+    tagFilterPanel:Dock(TOP)
+    tagFilterPanel:SetTall(0)
+    tagFilterPanel:DockMargin(10, 4, 10, 0)
+    tagFilterPanel.Paint = function() end
+
     local rightScroll = vgui.Create("DScrollPanel", rightPanel)
     rightScroll:Dock(FILL)
     rightScroll:DockMargin(8, 8, 8, 8)
     rightScroll.Paint = function() end
 
     local categoryButtons = {}
+    local LAST_WEAPON_TAG = nil
+
+    local function RebuildTagFilters(sub, sourceList)
+        if not IsValid(tagFilterPanel) then return end
+        tagFilterPanel:Clear()
+        if sub == "Equipment" or sub == "Gems" then
+            tagFilterPanel:SetTall(0)
+            return
+        end
+
+        local tags, seen = {}, {}
+        for _, entry in ipairs(sourceList or {}) do
+            for _, tag in ipairs(entry.tags or {}) do
+                local key = string.lower(tostring(tag))
+                if not seen[key] then
+                    seen[key] = true
+                    tags[#tags + 1] = tag
+                end
+            end
+        end
+        table.sort(tags)
+        if #tags == 0 then
+            tagFilterPanel:SetTall(0)
+            LAST_WEAPON_TAG = nil
+            return
+        end
+
+        tagFilterPanel:SetTall(30)
+        local all = vgui.Create("DButton", tagFilterPanel)
+        all:Dock(LEFT)
+        all:DockMargin(0, 0, 5, 0)
+        all:SetWide(58)
+        all:SetText("")
+        all.Paint = function(self2, w, h)
+            local selected = LAST_WEAPON_TAG == nil
+            draw.RoundedBox(3, 0, 0, w, h, selected and THEME.catSel or (self2:IsHovered() and THEME.catHover or THEME.catIdle))
+            draw.SimpleText("ALL", "Equip_Small", w / 2, h / 2, THEME.value, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        end
+        all.DoClick = function()
+            LAST_WEAPON_TAG = nil
+            ShowCategory(sub)
+        end
+
+        for _, tag in ipairs(tags) do
+            local btn = vgui.Create("DButton", tagFilterPanel)
+            btn:Dock(LEFT)
+            btn:DockMargin(0, 0, 5, 0)
+            btn:SetWide(math.Clamp(surface.GetTextSize and 0 or 0, 80, 150))
+            surface.SetFont("Equip_Small")
+            local tw = surface.GetTextSize(tag)
+            btn:SetWide(math.Clamp(tw + 18, 82, 170))
+            btn:SetText("")
+            btn.Paint = function(self2, w, h)
+                local selected = LAST_WEAPON_TAG == tag
+                draw.RoundedBox(3, 0, 0, w, h, selected and THEME.catSel or (self2:IsHovered() and THEME.catHover or THEME.catIdle))
+                draw.SimpleText(tag, "Equip_Small", w / 2, h / 2, selected and THEME.value or THEME.dim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            end
+            btn.DoClick = function()
+                LAST_WEAPON_TAG = (LAST_WEAPON_TAG == tag) and nil or tag
+                ShowCategory(sub)
+            end
+        end
+    end
 
     local function ShowCategory(sub)
         LAST_CATEGORY = sub
@@ -381,8 +451,12 @@ end
                 if kind == "equip" then
                     descStr = string.lower(item.desc or "")
                 else
-                    -- у оружия поле "описание" называется purpose
-                    descStr = string.lower(item.purpose or "")
+                    descStr = string.lower(table.concat({
+                        tostring(item.purpose or ""),
+                        tostring(item.instruction or ""),
+                        table.concat(item.tags or {}, " "),
+                        tostring(item.subcategory or ""),
+                    }, " "))
                 end
                 if descStr ~= "" and string.find(descStr, query, 1, true) then return true end
 
@@ -443,19 +517,66 @@ end
             return
         end
 
-        local ROW_HEIGHT = 84
         local ROW_MARGIN = 8
+        local sourceForTags = (query == "" and (groups[sub] or {}) or {})
+        RebuildTagFilters(sub, sourceForTags)
+
+        if LAST_WEAPON_TAG and sub ~= "Equipment" and sub ~= "Gems" then
+            local filtered = {}
+            for _, entry in ipairs(list) do
+                for _, tag in ipairs(entry.tags or {}) do
+                    if tag == LAST_WEAPON_TAG then
+                        filtered[#filtered + 1] = entry
+                        break
+                    end
+                end
+            end
+            list = filtered
+        end
+
+        local STAT_ORDER = {
+            { key = "health", label = "Health", suffix = "" },
+            { key = "armor", label = "Armor", suffix = "" },
+            { key = "damage", label = "Damage", suffix = "" },
+            { key = "speed", label = "Movement speed", suffix = "%" },
+            { key = "mana", label = "Mana", suffix = "" },
+        }
+
+        local function WrapShopText(font, text, maxWidth)
+            local lines = {}
+            text = tostring(text or "")
+            if text == "" then return lines end
+            surface.SetFont(font)
+            for paragraph in string.gmatch(text .. "\n", "(.-)\n") do
+                if paragraph == "" then
+                    lines[#lines + 1] = ""
+                else
+                    local current = ""
+                    for word in string.gmatch(paragraph, "%S+") do
+                        local candidate = current == "" and word or (current .. " " .. word)
+                        local width = surface.GetTextSize(candidate)
+                        if current ~= "" and width > maxWidth then
+                            lines[#lines + 1] = current
+                            current = word
+                        else
+                            current = candidate
+                        end
+                    end
+                    if current ~= "" then lines[#lines + 1] = current end
+                end
+            end
+            return lines
+        end
 
         for _, item in ipairs(list) do
             local isEquip = item._isEquip
+            local isGemTool = item._isGemTool
             local rarityCol = THEME.frameOuter
 
             if isEquip then
                 local RARITY = (EQUIPMENT and EQUIPMENT.RARITY_COLORS) or {
-                    common    = Color(200, 200, 200),
-                    uncommon  = Color(80, 200, 80),
-                    rare      = Color(80, 150, 255),
-                    epic      = Color(200, 100, 255),
+                    common = Color(200, 200, 200), uncommon = Color(80, 200, 80),
+                    rare = Color(80, 150, 255), epic = Color(200, 100, 255),
                     legendary = Color(255, 180, 50),
                 }
                 rarityCol = RARITY[item.rarity or "common"] or Color(200, 200, 200)
@@ -464,20 +585,10 @@ end
             local row = vgui.Create("DPanel", rightScroll)
             row:Dock(TOP)
             row:DockMargin(0, 0, 0, ROW_MARGIN)
-            row:SetTall(ROW_HEIGHT)
-            row.Paint = function(_, w, h)
-                draw.RoundedBox(4, 0, 0, w, h, THEME.panelAlt)
-                surface.SetDrawColor(rarityCol.r, rarityCol.g, rarityCol.b, 160)
-                surface.DrawOutlinedRect(0, 0, w, h, 1)
-                surface.SetDrawColor(THEME.cornerTop)
-                surface.DrawRect(2, 2, w - 4, 1)
-                surface.SetDrawColor(THEME.cornerBot)
-                surface.DrawRect(2, h - 3, w - 4, 1)
-            end
 
             local iconPanel = vgui.Create("DPanel", row)
-            iconPanel:SetPos(8, 8)
-            iconPanel:SetSize(68, 68)
+            iconPanel:SetPos(10, 10)
+            iconPanel:SetSize(76, 76)
             iconPanel.Paint = function(_, w, h)
                 draw.RoundedBox(3, 0, 0, w, h, Color(10, 12, 14, 255))
                 surface.SetDrawColor(rarityCol.r, rarityCol.g, rarityCol.b, 200)
@@ -488,71 +599,44 @@ end
                     surface.SetDrawColor(255, 255, 255, 255)
                     surface.DrawTexturedRect(4, 4, w - 8, h - 8)
                 else
-                    draw.SimpleText(
-                        isEquip and string.sub(item.slot or "?", 1, 1):upper() or "?",
-                        "BookDota_HUD_Value",
-                        w / 2, h / 2,
-                        rarityCol,
-                        TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER
-                    )
+                    draw.SimpleText(isEquip and string.sub(item.slot or "?", 1, 1):upper() or "?", "BookDota_HUD_Value",
+                        w / 2, h / 2, rarityCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
                 end
             end
 
             local nameLabel = vgui.Create("DLabel", row)
-            nameLabel:SetPos(88, 8)
-            nameLabel:SetSize(row:GetWide() - 320, 24)
-            nameLabel:SetText(item.name or item.class)
             nameLabel:SetFont("Equip_Item")
+            nameLabel:SetText(item.name or item.class)
             nameLabel:SetTextColor(isEquip and rarityCol or THEME.value)
-
-            local descLabel = vgui.Create("DLabel", row)
-            descLabel:SetPos(88, 34)
-            descLabel:SetSize(row:GetWide() - 320, 42)
-            if isEquip then
-                descLabel:SetText(string.upper(item.slot or "?") .. "  —  " .. (item.desc or ""))
-            elseif item._isGemTool then
-                descLabel:SetText(item.desc or "")
-            else
-                descLabel:SetText(item.purpose or "")
-            end
-            descLabel:SetFont("Equip_Small")
-            descLabel:SetTextColor(THEME.dim)
-            descLabel:SetWrap(true)
+            nameLabel:SetPos(98, 10)
+            nameLabel:SetSize(300, 24)
 
             local priceLabel = vgui.Create("DLabel", row)
-            priceLabel:SetSize(100, 24)
+            priceLabel:SetSize(140, 24)
             priceLabel:SetText(tostring(item.price or 0))
             priceLabel:SetFont("BookDota_HUD_Value")
             priceLabel:SetTextColor(THEME.gold)
             priceLabel:SetContentAlignment(6)
 
             local priceIcon = vgui.Create("DImage", row)
-            priceIcon:SetSize(16, 16)
+            priceIcon:SetSize(18, 18)
             priceIcon:SetImage("dota/gold.png")
 
             local buyBtn = vgui.Create("DButton", row)
-            buyBtn:SetPos(row:GetWide() - 220, 42)
-            buyBtn:SetSize(200, 32)
+            buyBtn:SetSize(190, 34)
             buyBtn:SetText("")
             buyBtn.Paint = function(self2, w, h)
                 local liveGold = IsValid(frame) and (frame._BookDotaCurrentGold or currentGold) or currentGold
                 local canAfford = liveGold >= (item.price or 0)
-                local bg = canAfford
-                    and (self2:IsHovered() and THEME.btnHover or THEME.btn)
-                    or THEME.btnDeny
+                local bg = canAfford and (self2:IsHovered() and THEME.btnHover or THEME.btn) or THEME.btnDeny
                 draw.RoundedBox(4, 0, 0, w, h, bg)
                 surface.SetDrawColor(THEME.frameOuter)
                 surface.DrawOutlinedRect(0, 0, w, h, 1)
-                draw.SimpleText(
-                    canAfford and "BUY" or "NOT ENOUGH GOLD",
-                    "Equip_Item",
-                    w / 2, h / 2,
-                    THEME.value,
-                    TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER
-                )
+                draw.SimpleText(canAfford and "BUY" or "NOT ENOUGH GOLD", "Equip_Item",
+                    w / 2, h / 2, THEME.value, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             end
             buyBtn.DoClick = function()
-                if item._isGemTool then
+                if isGemTool then
                     net.Start("BookDota_BuyGemTool")
                         net.WriteString(item.id)
                     net.SendToServer()
@@ -563,15 +647,79 @@ end
                 end
             end
 
-            row.PerformLayout = function(_, w, h)
-                nameLabel:SetWide(w - 320)
-                descLabel:SetWide(w - 320)
-                priceLabel:SetPos(w - 215, 10)
-                priceIcon:SetPos(w - 50, 14)
-                priceLabel:SetWide(160)
-                buyBtn:SetPos(w - 220, 42)
+            local detailRows = {}
+            if isEquip then
+                detailRows[#detailRows + 1] = { text = "Slot: " .. string.upper(item.slot or "?"), color = THEME.gold, font = "Equip_Small" }
+                if item.desc and item.desc ~= "" then
+                    detailRows[#detailRows + 1] = { text = "Description: " .. item.desc, color = THEME.dim, font = "Equip_Small" }
+                end
+                for _, stat in ipairs(STAT_ORDER) do
+                    local value = item.stats and tonumber(item.stats[stat.key])
+                    if value and value ~= 0 then
+                        local sign = value > 0 and "+" or ""
+                        detailRows[#detailRows + 1] = {
+                            text = stat.label .. ": " .. sign .. tostring(value) .. stat.suffix,
+                            color = THEME.value, font = "Equip_Small"
+                        }
+                    end
+                end
+            elseif isGemTool then
+                detailRows[#detailRows + 1] = { text = item.desc or "", color = THEME.dim, font = "Equip_Small" }
+            else
+                detailRows[#detailRows + 1] = { text = "Category: " .. tostring(item.subcategory or "Misc"), color = THEME.gold, font = "Equip_Small" }
+                if item.purpose and item.purpose ~= "" then
+                    detailRows[#detailRows + 1] = { text = "Purpose: " .. item.purpose, color = THEME.dim, font = "Equip_Small" }
+                end
+                if item.instruction and item.instruction ~= "" then
+                    detailRows[#detailRows + 1] = { text = "Instruction: " .. item.instruction, color = THEME.dim, font = "Equip_Small" }
+                end
+                if item.tags and #item.tags > 0 then
+                    detailRows[#detailRows + 1] = { text = "Tags: " .. table.concat(item.tags, "  •  "), color = Color(160, 190, 220), font = "Equip_Small" }
+                end
             end
+
+            local function ReflowCard(w)
+                local textWidth = math.max(180, w - 340)
+                local y = 39
+                local linesForPaint = {}
+                for _, detail in ipairs(detailRows) do
+                    local wrapped = WrapShopText(detail.font, detail.text, textWidth)
+                    for _, line in ipairs(wrapped) do
+                        linesForPaint[#linesForPaint + 1] = { text = line, color = detail.color, font = detail.font }
+                    end
+                end
+                row._BookDotaDetailLines = linesForPaint
+                row._BookDotaTextX = 98
+                row._BookDotaTextY = y
+                row._BookDotaTextWidth = textWidth
+                local height = math.max(96, y + #linesForPaint * 17 + 12)
+                row:SetTall(height)
+                nameLabel:SetWide(textWidth)
+                priceLabel:SetPos(w - 215, 12)
+                priceIcon:SetPos(w - 55, 16)
+                buyBtn:SetPos(w - 225, 48)
+            end
+
+            row.Paint = function(_, w, h)
+                draw.RoundedBox(4, 0, 0, w, h, THEME.panelAlt)
+                surface.SetDrawColor(rarityCol.r, rarityCol.g, rarityCol.b, 160)
+                surface.DrawOutlinedRect(0, 0, w, h, 1)
+                surface.SetDrawColor(THEME.cornerTop)
+                surface.DrawRect(2, 2, w - 4, 1)
+                surface.SetDrawColor(THEME.cornerBot)
+                surface.DrawRect(2, h - 3, w - 4, 1)
+                for i, line in ipairs(row._BookDotaDetailLines or {}) do
+                    draw.SimpleText(line.text, line.font, row._BookDotaTextX or 98,
+                        (row._BookDotaTextY or 39) + (i - 1) * 17, line.color, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+                end
+            end
+
+            row.PerformLayout = function(_, w)
+                ReflowCard(w)
+            end
+            ReflowCard(math.max(500, rightScroll:GetWide() - 20))
         end
+    end
     end
 
     searchEntry.OnChange = function()
