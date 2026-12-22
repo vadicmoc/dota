@@ -25,7 +25,8 @@ local MARKER = {
     ROCK_BORDER = 14,
     WATCHER = 15,
     SPEED_PAD = 16,
-    JUMP_PAD = 17
+    JUMP_PAD = 17,
+    PUSHER_PAD = 18
 }
 
 local mapBounds = nil
@@ -216,6 +217,8 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
         DrawHollowSquareMarker(x, y, 1.75, MarkerColor(Color(80, 255, 115, 255), markerAlpha))
     elseif marker.type == MARKER.JUMP_PAD then
         DrawHollowSquareMarker(x, y, 1.75, MarkerColor(Color(80, 190, 255, 255), markerAlpha))
+    elseif marker.type == MARKER.PUSHER_PAD then
+        DrawHollowSquareMarker(x, y, 1.75, MarkerColor(Color(255, 190, 75, 255), markerAlpha))
     elseif marker.type == MARKER.ROSHAN then
         DrawTriangle(x, y, 0, 8, MarkerColor(COLOR.roshan, markerAlpha))
     elseif marker.type == MARKER.PLAYER then
