@@ -27,7 +27,8 @@ local MARKER = {
     ROCK = 13,
     WATCHER = 15,
     SPEED_PAD = 16,
-    JUMP_PAD = 17
+    JUMP_PAD = 17,
+    PUSHER_PAD = 18
 }
 
 local STATIC_CLASSES = {
@@ -39,7 +40,8 @@ local STATIC_CLASSES = {
     thaum_sanctum = MARKER.SANCTUM,
     thaum_throne = MARKER.TOWER,
     ent_book_dota_speedpad = MARKER.SPEED_PAD,
-    ent_book_dota_jumppad = MARKER.JUMP_PAD
+    ent_book_dota_jumppad = MARKER.JUMP_PAD,
+    ent_book_dota_pusher = MARKER.PUSHER_PAD
 }
 
 local BOUNDS_CLASSES = {
@@ -185,7 +187,8 @@ local function BuildStaticMarkers()
                     thaum_altar = "Altar of Restoration",
                     thaum_sanctum = "Sanctum",
                     ent_book_dota_speedpad = "Speed Pad",
-                    ent_book_dota_jumppad = "Jump Pad"
+                    ent_book_dota_jumppad = "Jump Pad",
+                    ent_book_dota_pusher = "Pusher Pad"
                 })[class])
             }
         end
