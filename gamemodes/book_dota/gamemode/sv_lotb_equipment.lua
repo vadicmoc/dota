@@ -3269,6 +3269,12 @@ ply:SetNWBool("BookDota_SabatonsActive", false)
     for slot, classname in pairs(ply.Equipped) do
         ply.EquipSnapshot[slot] = classname
         table.insert(ply.EquipInventory, classname)
+
+        -- Move the exact socket/gem record together with this equipment instance.
+        -- This is synchronous and happens before ply.Equipped is cleared.
+        if LOTB_GEMS and LOTB_GEMS.TrackEquipmentDeathItem then
+            LOTB_GEMS.TrackEquipmentDeathItem(ply, slot, classname, #ply.EquipInventory)
+        end
     end
 
     ply.Equipped = {}
