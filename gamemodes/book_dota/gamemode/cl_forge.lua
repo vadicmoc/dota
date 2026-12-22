@@ -171,9 +171,6 @@ local function GetEquipmentStatLines(def)
         add("Damage block", def.damage_block.amount, " damage")
         add("Block chance", (def.damage_block.chance or 0) * 100, "%")
     end
-    if def.true_strike then
-        add("True strike", def.true_strike * 100, "%")
-    end
     if def.mana_burn then
         add("Mana burn", def.mana_burn, " mana")
     end
