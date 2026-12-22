@@ -266,11 +266,14 @@ local function ShowItemTip(payload)
         surface.SetDrawColor(THEME.cornerTop)
         surface.DrawRect(8, 54, w2 - 16, 1)
 
-        -- Описание и дополнительные характеристики
-        draw.DrawText(payload.desc or "", "Forge_Tip",
-            8, 60, THEME.dim, TEXT_ALIGN_LEFT)
+        -- Пустое описание не занимает место: характеристики поднимаются выше.
+        local description = string.Trim(tostring(payload.desc or ""))
+        if description ~= "" then
+            draw.DrawText(description, "Forge_Tip",
+                8, 60, THEME.dim, TEXT_ALIGN_LEFT)
+        end
 
-        local statY = 116
+        local statY = description ~= "" and 116 or 60
         for _, line in ipairs(payload.stats or {}) do
             draw.SimpleText(line, "Forge_Stat", 8, statY, THEME.value, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
             statY = statY + 17
@@ -349,11 +352,15 @@ local function BuildRecipeRow(parent, recipe)
     slotLabel:SetTextColor(THEME.dim)
     slotLabel:SetText(string.upper((resultDef and resultDef.slot) or "EQUIPMENT") .. "  •  " .. string.upper(recipe.rarity or "common"))
 
+    local recipeDescription = string.Trim(tostring(recipe.desc or ""))
+    local hasDescription = recipeDescription ~= ""
+
     local desc = vgui.Create("DLabel", row)
     desc:SetFont("Equip_Small")
     desc:SetTextColor(THEME.dim)
     desc:SetWrap(true)
-    desc:SetText(recipe.desc or "")
+    desc:SetText(recipeDescription)
+    desc:SetVisible(hasDescription)
 
     local statsLabel = vgui.Create("DLabel", row)
     statsLabel:SetFont("Forge_Stat")
@@ -416,12 +423,9 @@ local function BuildRecipeRow(parent, recipe)
                 name   = ing.name or ing.class,
                 rarity = (ingDef and ingDef.rarity) or "common",
                 slot   = (ingDef and ingDef.slot) or "",
-                desc   = string.format(
-                    "Owned: %d / %d\n%s",
-                    ing.have or 0,
-                    ing.need or 1,
-                    (ingDef and ingDef.desc) or ""
-                ),
+                desc   = "Owned: " .. tostring(ing.have or 0) .. " / " .. tostring(ing.need or 1)
+                    .. ((ingDef and string.Trim(tostring(ingDef.desc or "")) ~= "")
+                        and ("\n" .. string.Trim(tostring(ingDef.desc))) or ""),
                 stats  = GetEquipmentStatLines(ingDef),
             })
         end
@@ -500,16 +504,19 @@ local function BuildRecipeRow(parent, recipe)
         slotLabel:SetPos(leftX, 31)
         slotLabel:SetSize(textW, 18)
 
-        desc:SetPos(leftX, 50)
-        desc:SetSize(textW, 40)
+        local statsY = hasDescription and 92 or 50
+        if hasDescription then
+            desc:SetPos(leftX, 50)
+            desc:SetSize(textW, 40)
+        end
 
-        statsLabel:SetPos(leftX, 92)
+        statsLabel:SetPos(leftX, statsY)
         statsLabel:SetSize(textW, 76)
 
         -- Ингредиенты
         local blockW = ING_ICON + 6 + 60
         local gap = ING_GAP
-        local iy = 176
+        local iy = hasDescription and 176 or 134
         local ix = leftX
         for _, ingPanel in ipairs(ingPanels) do
             if ix + blockW > textRight then
