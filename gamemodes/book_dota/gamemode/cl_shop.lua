@@ -431,6 +431,7 @@ end
     end
 
     ShowCategory = function(sub)
+        if LAST_CATEGORY ~= sub then LAST_WEAPON_TAG = nil end
         LAST_CATEGORY = sub
         rightScroll:Clear()
 
@@ -668,10 +669,10 @@ end
             else
                 detailRows[#detailRows + 1] = { text = "Category: " .. tostring(item.subcategory or "Misc"), color = THEME.gold, font = "Equip_Small" }
                 if item.purpose and item.purpose ~= "" then
-                    detailRows[#detailRows + 1] = { text = "Purpose: " .. item.purpose, color = THEME.dim, font = "Equip_Small" }
+                    detailRows[#detailRows + 1] = { text = "Purpose: " .. tostring(item.purpose), color = THEME.dim, font = "Equip_Small" }
                 end
                 if item.instruction and item.instruction ~= "" then
-                    detailRows[#detailRows + 1] = { text = "Instruction: " .. item.instruction, color = THEME.dim, font = "Equip_Small" }
+                    detailRows[#detailRows + 1] = { text = "Instruction: " .. tostring(item.instruction), color = THEME.dim, font = "Equip_Small" }
                 end
                 if item.tags and #item.tags > 0 then
                     detailRows[#detailRows + 1] = { text = "Tags: " .. table.concat(item.tags, "  •  "), color = Color(160, 190, 220), font = "Equip_Small" }
