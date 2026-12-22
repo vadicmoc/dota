@@ -530,7 +530,7 @@ EQUIPMENT.Definitions = {
     ["tranquil_boots"] = {
         name = "Tranquil Boots",
         slot = "boots",
-        desc = "Passive Ability: If you haven't taken damage in the last 6s, gain +4% extra speed and 2 HP/s regeneration.",
+        desc = "Passive Ability: If you haven't taken damage in the last 6s, gain +4% extra movement speed.",
         buffs = { speed = 10 },
         tranquil = {
             no_damage_window = 6,
@@ -1298,7 +1298,7 @@ regen_flat = 3,
     ["javelin"] = {
         name = "Javelin",
         slot = "offhand",
-        desc = "Passive Ability: 50% chance for a True Strike. Passive Ability: attacks dealing more than 10 damage have a 30% chance to deal +8 bonus damage.",
+        desc = "Passive Ability: 30% chance for a True Strike. Passive Ability: attacks dealing more than 10 damage have a 30% chance to deal +8 bonus damage.",
         buffs = { damage = 2 },
         proc_chance = 0.30,
 		true_strike = 0.30, 
