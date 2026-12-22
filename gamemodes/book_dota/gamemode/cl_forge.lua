@@ -1,12 +1,13 @@
 EQUIPMENT = EQUIPMENT or {}
 BOOK_DOTA = BOOK_DOTA or {}
 
-surface.CreateFont("Forge_Title", { font = "Segoe UI", size = 26, weight = 900 })
+surface.CreateFont("Forge_Title", { font = "Segoe UI", size = 30, weight = 900 })
 surface.CreateFont("Forge_Head",  { font = "Segoe UI", size = 17, weight = 800 })
 surface.CreateFont("Forge_Body",  { font = "Segoe UI", size = 15, weight = 500 })
 surface.CreateFont("Forge_Small", { font = "Segoe UI", size = 13, weight = 700 })
 surface.CreateFont("Forge_Tip",   { font = "Segoe UI", size = 14, weight = 600 })
-surface.CreateFont("Forge_TipHd", { font = "Segoe UI", size = 16, weight = 900 })
+surface.CreateFont("Forge_TipHd", { font = "Segoe UI", size = 18, weight = 900 })
+surface.CreateFont("Forge_Stat",  { font = "Segoe UI", size = 14, weight = 700 })
 
 local forgeFrame = nil
 local FORGE_DATA = { gold = 0, recipes = {} }
@@ -108,6 +109,92 @@ local function DrawItemIcon(x, y, w, h, class, fallbackCol, fallbackText)
         )
     end
     return false
+end
+
+local function FormatPercent(value)
+    return string.format("%g%%", (tonumber(value) or 0) * 100)
+end
+
+-- Собираем характеристики экипировки из её определения.
+-- В кузне отображаются только параметры экипировки, без данных SWEP.
+local function GetEquipmentStatLines(def)
+    if not istable(def) then return {} end
+
+    local lines = {}
+    local buffs = def.buffs or {}
+    local buffNames = {
+        health = "Health",
+        armor = "Armor",
+        damage = "Attack damage",
+        speed = "Movement speed",
+        mana = "Max mana",
+    }
+
+    for key, label in pairs(buffNames) do
+        local value = tonumber(buffs[key]) or 0
+        if value ~= 0 then
+            local suffix = (key == "speed") and "%" or ""
+            lines[#lines + 1] = string.format("%s: %+g%s", label, value, suffix)
+        end
+    end
+
+    local function add(label, value, suffix)
+        value = tonumber(value)
+        if value and value ~= 0 then
+            lines[#lines + 1] = string.format("%s: %g%s", label, value, suffix or "")
+        end
+    end
+
+    add("Health regeneration", def.regen, "% max HP/sec")
+    add("Health regeneration", def.regen_flat, " HP/sec")
+    add("Armor regeneration", def.regen_armor_flat, " armor/sec")
+    add("Mana regeneration", def.mana_regen_per_sec, " mana/sec")
+    add("Evasion", def.evasion, "%")
+    add("Teleport cooldown reduction", def.teleport_cd_reduction, " sec")
+    add("Bonus damage to creeps", def.creep_bonus, "")
+
+    if istable(def.lifesteal) then
+        add("Lifesteal", (def.lifesteal.percent or 0) * 100, "%")
+    end
+    if istable(def.spell_lifesteal) then
+        add("Spell lifesteal", (def.spell_lifesteal.percent or 0) * 100, "%")
+    end
+    if istable(def.crit) then
+        add("Critical chance", (def.crit.chance or 0) * 100, "%")
+        add("Critical multiplier", def.crit.multi, "x")
+    end
+    if istable(def.damage_block) then
+        add("Damage block", def.damage_block.amount, " damage")
+        add("Block chance", (def.damage_block.chance or 0) * 100, "%")
+    end
+    if def.true_strike then
+        add("True strike", def.true_strike * 100, "%")
+    end
+    if def.mana_burn then
+        add("Mana burn", def.mana_burn, " mana")
+    end
+    if def.gold_per_second then
+        add("Bonus gold", def.gold_per_second, " gold/sec")
+    end
+
+    local active = def.active
+    if istable(active) then
+        local activeParts = {}
+        if active.cooldown then activeParts[#activeParts + 1] = tostring(active.cooldown) .. "s cooldown" end
+        if active.duration then activeParts[#activeParts + 1] = tostring(active.duration) .. "s duration" end
+        if active.mana_cost then activeParts[#activeParts + 1] = tostring(active.mana_cost) .. " mana" end
+        if active.range then activeParts[#activeParts + 1] = tostring(active.range) .. " range" end
+        if #activeParts > 0 then
+            lines[#lines + 1] = "Active: " .. table.concat(activeParts, "  •  ")
+        else
+            lines[#lines + 1] = "Active ability"
+        end
+    end
+
+    if def.neutral then lines[#lines + 1] = "Neutral item" end
+    if def.crafted then lines[#lines + 1] = "Crafted equipment" end
+
+    return lines
 end
 
 local function CloseForge()
@@ -396,7 +483,7 @@ local function BuildRecipeRow(parent, recipe)
         -- Ингредиенты
         local blockW = ING_ICON + 6 + 60
         local gap = ING_GAP
-        local iy = 86
+        local iy = 140
         local ix = leftX
         for _, ingPanel in ipairs(ingPanels) do
             if ix + blockW > textRight then
@@ -660,7 +747,7 @@ net.Receive("BookDota_Forge_Data", function()
 
     local f = vgui.Create("DFrame")
     forgeFrame = f
-    f:SetSize(math.min(960, ScrW() * 0.8), math.min(760, ScrH() * 0.9))
+    f:SetSize(math.min(1320, ScrW() * 0.94), math.min(880, ScrH() * 0.94))
     f:Center()
     f:SetTitle("")
     f:ShowCloseButton(false)
