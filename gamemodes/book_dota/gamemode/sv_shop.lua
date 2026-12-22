@@ -277,6 +277,8 @@ function BOOK_DOTA:OpenShop(ply)
             { id = "socket_cell", class = "book_dota_gem_tool_socket_cell", name = "Gem Socket Cell", desc = "Permanently adds one extra gem socket to one item. One use per item.", price = 200 },
         },
         equipment = BOOK_DOTA:GetEquipmentShopList(ply),
+        equipmentInventoryCount = #(ply.EquipInventory or {}),
+        equipmentInventoryMax = 10,
     })
 net.Send(ply)
 end
@@ -396,6 +398,7 @@ net.Receive("BookDota_ShopGold_Request", function(_, ply)
     local gold = math.Clamp(math.floor(tonumber(BOOK_DOTA:GetPlayerGold(ply)) or 0), 0, 65535)
     net.Start("BookDota_ShopGold_Sync")
         net.WriteUInt(gold, 16)
+        net.WriteUInt(math.Clamp(#(ply.EquipInventory or {}), 0, 255), 8)
     net.Send(ply)
 end)
 
