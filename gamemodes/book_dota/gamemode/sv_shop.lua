@@ -443,7 +443,10 @@ function BOOK_DOTA:GetEquipmentShopList(ply)
         if isnumber(def.regen_armor_flat) then stats.regen_armor_flat = def.regen_armor_flat end
         if isnumber(def.regen_armor_threshold) then stats.regen_armor_threshold = def.regen_armor_threshold end
         if isnumber(def.aura_armor_regen) then stats.aura_armor_regen = def.aura_armor_regen end
-        if isnumber(def.aura_armor_regen_threshold) then stats.aura_armor_regen_threshold = def.aura_armor_regen_threshold end
+        if isnumber(def.aura_armor_regen) then
+            stats.aura_armor_regen = def.aura_armor_regen
+            stats.aura_armor_regen_threshold = def.aura_armor_regen_threshold or def.regen_armor_threshold
+        end
         if istable(def.tranquil) and isnumber(def.tranquil.regen_hp_per_sec) then
             stats.conditional_regen_hp_per_sec = def.tranquil.regen_hp_per_sec
         end
