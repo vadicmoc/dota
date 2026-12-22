@@ -704,7 +704,14 @@ end
                 if item.purpose and item.purpose ~= "" then
                     detailRows[#detailRows + 1] = { text = "Purpose: " .. tostring(item.purpose), color = THEME.dim, font = "Equip_Small" }
                 end
-                if item.instruction and item.instruction ~= "" then
+                -- У обычных книг инструкция общая и не отображается.
+                -- Показываем её только у Special, Artifacts и Ranged.
+                local instructionCategory = string.lower(tostring(item.subcategory or ""))
+                local showInstruction = instructionCategory == "special"
+                    or instructionCategory == "artifacts"
+                    or instructionCategory == "ranged"
+
+                if showInstruction and item.instruction and item.instruction ~= "" then
                     detailRows[#detailRows + 1] = { text = "Instruction: " .. tostring(item.instruction), color = THEME.dim, font = "Equip_Small" }
                 end
                 if item.tags and #item.tags > 0 then
