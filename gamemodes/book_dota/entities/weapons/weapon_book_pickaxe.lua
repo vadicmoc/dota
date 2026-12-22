@@ -51,7 +51,7 @@ SWEP.PrimaryRange = 100
 SWEP.PrimaryDelay = 0.95
 
 SWEP.Purpose = "A mining pickaxe that can unleash socketed gems and consume them for a powerful reward."
-SWEP.Instructions = "LMB - Melee attack. RMB - orbiting gem attack (20s cooldown). R - consume three or more socketed gems for health, armor and gold. Passive - chance to find gems from creep and player kills."
+SWEP.Instructions = "LMB - Melee attack. RMB - orbiting gem attack (20s cooldown). R - consume exactly three socketed gems for health, armor and gold (5s cooldown). Passive - chance to find gems from creep and player kills."
 
 function SWEP:PrimaryAttack()
     if not IsFirstTimePredicted() then return end
@@ -136,10 +136,12 @@ end
 function SWEP:Reload()
     if not IsFirstTimePredicted() then return end
     if CurTime() < (self._NextGemFeast or 0) then return end
+
+    -- Start the full cooldown on every R attempt, even if the gem check fails.
+    self._NextGemFeast = CurTime() + 5
+
     if SERVER and BOOK_DOTA and BOOK_DOTA.PickaxeConsumeGems then
-        if BOOK_DOTA.PickaxeConsumeGems(self) then
-            self._NextGemFeast = CurTime() + 1
-        end
+        BOOK_DOTA.PickaxeConsumeGems(self)
     end
 end
 
