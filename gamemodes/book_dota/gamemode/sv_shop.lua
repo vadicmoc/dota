@@ -31,6 +31,53 @@ end
 -- =========================================================
 -- СБОР ВСЕХ SWEP ИЗ АДДОНА
 -- =========================================================
+local SHOP_TAG_RULES = {
+    { id = "Charged Attack", words = { "charge", "charged", "charging" } },
+    { id = "Swing Attack", words = { "swing", "slash", "slashes", "sweeping", "sweep" } },
+    { id = "AoE Attack", words = { "aoe", "area", "radius", "explosion", "explosive", "nearby enemies", "multiple enemies" } },
+    { id = "Mobility", words = { "mobility", "dash", "blink", "teleport", "leap", "jump", "movement speed", "move quickly" } },
+    { id = "Damage", words = { "damage", "attack", "strike", "critical", "crit", "bleed", "burn", "poison" } },
+    { id = "Survivability", words = { "heal", "healing", "health", "armor", "shield", "resist", "invulnerab", "damage reduction", "evasion" } },
+    { id = "Crowd Control", words = { "stun", "slow", "freeze", "root", "pull", "knockback", "knock back", "silence", "immobil" } },
+    { id = "Summoning", words = { "summon", "summoning", "turret", "minion", "creature", "companion" } },
+    { id = "Ranged Attack", words = { "projectile", "ranged", "throw", "shoot", "bullet", "missile", "arrow" } },
+    { id = "Support", words = { "ally", "allies", "team", "support", "mana restore", "buff", "aura" } },
+    { id = "Utility", words = { "utility", "vision", "reveal", "dispel", "steal", "resource", "gather" } },
+}
+
+local function BuildShopWeaponTags(wep)
+    local tags, seen = {}, {}
+    local function AddTag(tag)
+        if not isstring(tag) or tag == "" then return end
+        if seen[string.lower(tag)] then return end
+        seen[string.lower(tag)] = true
+        tags[#tags + 1] = tag
+    end
+
+    -- Explicit tags on a SWEP take priority and allow precise manual tuning.
+    if istable(wep.ShopTags) then
+        for _, tag in ipairs(wep.ShopTags) do AddTag(tag) end
+    end
+
+    local text = string.lower(table.concat({
+        tostring(wep.Purpose or ""),
+        tostring(wep.Instruction or ""),
+        tostring(wep.PrintName or ""),
+        tostring(wep.SubCategory or ""),
+    }, " "))
+
+    for _, rule in ipairs(SHOP_TAG_RULES) do
+        for _, word in ipairs(rule.words) do
+            if string.find(text, word, 1, true) then
+                AddTag(rule.id)
+                break
+            end
+        end
+    end
+
+    return tags
+end
+
 function BOOK_DOTA:GetShopWeapons(shopCategories)
     local list = {}
 
@@ -72,6 +119,8 @@ function BOOK_DOTA:GetShopWeapons(shopCategories)
             price = BOOK_DOTA:GetWeaponPrice(classname),
             model = wep.WorldModel or "",
             purpose = wep.Purpose or "",
+            instruction = wep.Instruction or "",
+            tags = BuildShopWeaponTags(wep),
         }
     end
 
@@ -386,6 +435,7 @@ function BOOK_DOTA:GetEquipmentShopList(ply)
             rarity = def.rarity,
             price = EQUIPMENT.ShopPrices[classname] or 100,
             desc = def.desc,
+            stats = table.Copy(def.buffs or {}),
         }
     end
 end
