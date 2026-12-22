@@ -152,8 +152,10 @@ local function GetEquipmentStatLines(def)
     end
     add("Armor regeneration", def.regen_armor_flat, " armor/sec")
     add("Armor regeneration cap", def.regen_armor_threshold, " armor")
-    add("Ally armor regeneration aura", def.aura_armor_regen, " armor/sec")
-    add("Ally armor regeneration cap", def.aura_armor_regen_threshold or def.regen_armor_threshold, " armor")
+    if def.aura_armor_regen and def.aura_armor_regen > 0 then
+        add("Ally armor regeneration aura", def.aura_armor_regen, " armor/sec")
+        add("Ally armor regeneration cap", def.aura_armor_regen_threshold or def.regen_armor_threshold, " armor")
+    end
     add("Mana regeneration", def.mana_regen_per_sec, " mana/sec")
     add("Evasion", def.evasion, "%")
     add("Teleport cooldown reduction", def.teleport_cd_reduction, " sec")
