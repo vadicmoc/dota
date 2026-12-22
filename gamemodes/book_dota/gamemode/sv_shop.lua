@@ -54,11 +54,17 @@ local function BuildShopWeaponTags(wep)
         tags[#tags + 1] = tag
     end
 
-    -- Explicit tags on a SWEP take priority and allow precise manual tuning.
+    -- Ручные теги полностью заменяют автоопределение.
+    -- Пример в файле SWEP:
+    -- SWEP.ShopTags = { "Damage", "Mobility", "AoE Attack" }
     if istable(wep.ShopTags) then
         for _, tag in ipairs(wep.ShopTags) do AddTag(tag) end
+        if #tags > 0 then
+            return tags
+        end
     end
 
+    -- Если ручные теги не заданы (или список пустой), используем автоопределение.
     local text = string.lower(table.concat({
         tostring(wep.Purpose or ""),
         tostring(wep.Instructions or wep.Instruction or ""),
