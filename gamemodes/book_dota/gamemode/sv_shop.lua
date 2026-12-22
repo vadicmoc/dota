@@ -438,6 +438,7 @@ function BOOK_DOTA:GetEquipmentShopList(ply)
         end
         if EQUIPMENT.CanRoleBuy(data.role, def.slot) then
         local stats = table.Copy(def.buffs or {})
+        if isnumber(def.evasion) then stats.evasion = def.evasion end
         if isnumber(def.regen) then stats.regen = def.regen end
         if isnumber(def.regen_flat) then stats.regen_flat = def.regen_flat end
         if isnumber(def.regen_armor_flat) then stats.regen_armor_flat = def.regen_armor_flat end
