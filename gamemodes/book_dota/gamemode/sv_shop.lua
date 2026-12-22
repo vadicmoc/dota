@@ -428,6 +428,12 @@ function BOOK_DOTA:GetEquipmentShopList(ply)
             continue                       -- есть рецепт и не компонент → только кузня
         end
         if EQUIPMENT.CanRoleBuy(data.role, def.slot) then
+        local stats = table.Copy(def.buffs or {})
+        if isnumber(def.mana_regen_per_sec) then stats.mana_regen_per_sec = def.mana_regen_per_sec end
+        if isnumber(def.cooldown_reduction) then stats.cooldown_reduction = def.cooldown_reduction end
+        if isnumber(def.teleport_cooldown_reduction_percent) then
+            stats.teleport_cooldown_reduction_percent = def.teleport_cooldown_reduction_percent
+        end
         list[#list + 1] = {
             class = classname,
             name = def.name,
@@ -435,7 +441,7 @@ function BOOK_DOTA:GetEquipmentShopList(ply)
             rarity = def.rarity,
             price = EQUIPMENT.ShopPrices[classname] or 100,
             desc = def.desc,
-            stats = table.Copy(def.buffs or {}),
+            stats = stats,
         }
     end
 end
