@@ -61,7 +61,7 @@ local function BuildShopWeaponTags(wep)
 
     local text = string.lower(table.concat({
         tostring(wep.Purpose or ""),
-        tostring(wep.Instruction or ""),
+        tostring(wep.Instructions or wep.Instruction or ""),
         tostring(wep.PrintName or ""),
         tostring(wep.SubCategory or ""),
     }, " "))
@@ -119,7 +119,7 @@ function BOOK_DOTA:GetShopWeapons(shopCategories)
             price = BOOK_DOTA:GetWeaponPrice(classname),
             model = wep.WorldModel or "",
             purpose = wep.Purpose or "",
-            instruction = wep.Instruction or "",
+            instruction = wep.Instructions or wep.Instruction or "",
             tags = BuildShopWeaponTags(wep),
         }
     end
