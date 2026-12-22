@@ -216,7 +216,7 @@ local function ShowItemTip(payload)
     HideTip()
 
     local w = 380
-    local h = 210
+    local h = 230
 
     local f = vgui.Create("DPanel")
     tipFrame = f
@@ -286,7 +286,7 @@ local function BuildRecipeRow(parent, recipe)
     local resultDef = EQUIPMENT.Definitions and EQUIPMENT.Definitions[recipe.result]
     local rarityCol = RARITY[recipe.rarity or "common"] or THEME.value
 
-    local ROW_H = 196
+    local ROW_H = 244
     local ICON_SIZE = 104
     local PAD = 10              -- было 8
 
@@ -359,7 +359,7 @@ local function BuildRecipeRow(parent, recipe)
     statsLabel:SetFont("Forge_Stat")
     statsLabel:SetTextColor(THEME.value)
     statsLabel:SetWrap(true)
-    statsLabel:SetText(table.concat(GetEquipmentStatLines(resultDef), "    •    "))
+    statsLabel:SetText(table.concat(GetEquipmentStatLines(resultDef), "\n"))
 
     -- =========================================================
     -- Ингредиенты + тултипы
@@ -504,12 +504,12 @@ local function BuildRecipeRow(parent, recipe)
         desc:SetSize(textW, 40)
 
         statsLabel:SetPos(leftX, 92)
-        statsLabel:SetSize(textW, 42)
+        statsLabel:SetSize(textW, 76)
 
         -- Ингредиенты
         local blockW = ING_ICON + 6 + 60
         local gap = ING_GAP
-        local iy = 140
+        local iy = 176
         local ix = leftX
         for _, ingPanel in ipairs(ingPanels) do
             if ix + blockW > textRight then
