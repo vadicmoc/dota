@@ -213,9 +213,9 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
         -- Sanctum is the trade/purchase location in the current entity code.
         DrawSquareMarker(x, y, 4.2, MarkerColor(COLOR.orange, markerAlpha))
     elseif marker.type == MARKER.SPEED_PAD then
-        DrawHollowSquareMarker(x, y, 3.5, MarkerColor(Color(80, 255, 115, 255), markerAlpha))
+        DrawHollowSquareMarker(x, y, 1.75, MarkerColor(Color(80, 255, 115, 255), markerAlpha))
     elseif marker.type == MARKER.JUMP_PAD then
-        DrawHollowSquareMarker(x, y, 3.5, MarkerColor(Color(80, 190, 255, 255), markerAlpha))
+        DrawHollowSquareMarker(x, y, 1.75, MarkerColor(Color(80, 190, 255, 255), markerAlpha))
     elseif marker.type == MARKER.ROSHAN then
         DrawTriangle(x, y, 0, 8, MarkerColor(COLOR.roshan, markerAlpha))
     elseif marker.type == MARKER.PLAYER then
@@ -255,7 +255,7 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
         local outlineAlpha = math.floor(natureAlpha * 0.65)
         surface.SetDrawColor(12, 24, 25, outlineAlpha)
         surface.DrawRect(x - 3, y - 3, 6, 6)
-        surface.SetDrawColor(112, 122, 118, natureAlpha)
+        surface.SetDrawColor(150, 155, 160, natureAlpha)
         surface.DrawRect(x - 2, y - 2, 4, 4)
     elseif marker.type == MARKER.ROCK_BORDER then
         -- Large, solid gray circle for the rocky boundary.
