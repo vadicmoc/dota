@@ -215,8 +215,8 @@ end
 local function ShowItemTip(payload)
     HideTip()
 
-    local w = 300
-    local h = 130
+    local w = 380
+    local h = 210
 
     local f = vgui.Create("DPanel")
     tipFrame = f
@@ -266,9 +266,16 @@ local function ShowItemTip(payload)
         surface.SetDrawColor(THEME.cornerTop)
         surface.DrawRect(8, 54, w2 - 16, 1)
 
-        -- Описание
+        -- Описание и дополнительные характеристики
         draw.DrawText(payload.desc or "", "Forge_Tip",
             8, 60, THEME.dim, TEXT_ALIGN_LEFT)
+
+        local statY = 116
+        for _, line in ipairs(payload.stats or {}) do
+            draw.SimpleText(line, "Forge_Stat", 8, statY, THEME.value, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+            statY = statY + 17
+            if statY > h2 - 18 then break end
+        end
     end
 end
 
@@ -279,8 +286,8 @@ local function BuildRecipeRow(parent, recipe)
     local resultDef = EQUIPMENT.Definitions and EQUIPMENT.Definitions[recipe.result]
     local rarityCol = RARITY[recipe.rarity or "common"] or THEME.value
 
-    local ROW_H = 124           -- было 108
-    local ICON_SIZE = 84        -- было 68
+    local ROW_H = 196
+    local ICON_SIZE = 104
     local PAD = 10              -- было 8
 
     local row = vgui.Create("DPanel", parent)
@@ -321,6 +328,7 @@ local function BuildRecipeRow(parent, recipe)
             rarity = recipe.rarity,
             slot   = resultDef and resultDef.slot or "",
             desc   = recipe.desc or "",
+            stats  = GetEquipmentStatLines(resultDef),
         })
     end
     iconPanel.OnCursorExited = function()
@@ -336,11 +344,22 @@ local function BuildRecipeRow(parent, recipe)
     name:SetText(recipe.name .. "  (" .. (recipe.rarity or "common") .. ")")
     name:SetWrap(false)
 
+    local slotLabel = vgui.Create("DLabel", row)
+    slotLabel:SetFont("Forge_Small")
+    slotLabel:SetTextColor(THEME.dim)
+    slotLabel:SetText(string.upper((resultDef and resultDef.slot) or "EQUIPMENT") .. "  •  " .. string.upper(recipe.rarity or "common"))
+
     local desc = vgui.Create("DLabel", row)
     desc:SetFont("Equip_Small")
     desc:SetTextColor(THEME.dim)
     desc:SetWrap(true)
     desc:SetText(recipe.desc or "")
+
+    local statsLabel = vgui.Create("DLabel", row)
+    statsLabel:SetFont("Forge_Stat")
+    statsLabel:SetTextColor(THEME.value)
+    statsLabel:SetWrap(true)
+    statsLabel:SetText(table.concat(GetEquipmentStatLines(resultDef), "    •    "))
 
     -- =========================================================
     -- Ингредиенты + тултипы
@@ -398,11 +417,12 @@ local function BuildRecipeRow(parent, recipe)
                 rarity = (ingDef and ingDef.rarity) or "common",
                 slot   = (ingDef and ingDef.slot) or "",
                 desc   = string.format(
-                    "Have: %d / %d\n%s",
+                    "Owned: %d / %d\n%s",
                     ing.have or 0,
                     ing.need or 1,
                     (ingDef and ingDef.desc) or ""
                 ),
+                stats  = GetEquipmentStatLines(ingDef),
             })
         end
         ingPanel.OnCursorExited = function()
@@ -474,11 +494,17 @@ local function BuildRecipeRow(parent, recipe)
         local textRight = btnX - 12
         local textW = math.max(textRight - leftX, 10)
 
-        name:SetPos(leftX, 8)
+        name:SetPos(leftX, 7)
         name:SetSize(textW, 26)
 
-        desc:SetPos(leftX, 34)
-        desc:SetSize(textW, 44)
+        slotLabel:SetPos(leftX, 31)
+        slotLabel:SetSize(textW, 18)
+
+        desc:SetPos(leftX, 50)
+        desc:SetSize(textW, 40)
+
+        statsLabel:SetPos(leftX, 92)
+        statsLabel:SetSize(textW, 42)
 
         -- Ингредиенты
         local blockW = ING_ICON + 6 + 60
