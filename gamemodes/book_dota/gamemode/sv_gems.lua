@@ -857,6 +857,10 @@ hook.Add("PlayerDeath", "LOTB_Gems_TrackEquipmentDeath", function(ply)
         end
     end
 
+    -- Keep this snapshot on the player as well as in the delayed callback.
+    -- Respawn can happen before the 0.1s reconciliation timer fires.
+    ply._LOTBGemDeathEquippedSnapshot = table.Copy(equippedSnapshot)
+
     timer.Simple(0.1, function()
         if not IsValid(ply) then return end
 
@@ -917,6 +921,11 @@ hook.Add("PlayerDeath", "LOTB_Gems_TrackEquipmentDeath", function(ply)
         currentMap.inventory = rebuilt
         currentMap.equipped = {}
 
+        -- The synchronous respawn wrapper may already have consumed this snapshot.
+        if ply._LOTBGemDeathEquippedSnapshot then
+            ply._LOTBGemDeathEquippedSnapshot = nil
+        end
+
         -- Create IDs only for genuinely new items. Never replace the records
         -- in currentData.items that contain the socketed gems.
         EnsureEquipmentIDs(ply)
@@ -925,10 +934,71 @@ hook.Add("PlayerDeath", "LOTB_Gems_TrackEquipmentDeath", function(ply)
     end)
 end)
 
+-- Move socket records for items stripped on death back into the inventory map
+-- BEFORE EnsureEquipmentIDs() runs. The legacy death hook clears ply.Equipped,
+-- so calling EnsureEquipmentIDs first would otherwise delete map.equipped.
+local function RestorePendingDeathGemRecords(ply)
+    if not IsValid(ply) then return end
+
+    local data = EnsureData(ply)
+    if not data then return end
+
+    local pending = ply._LOTBGemDeathEquippedSnapshot
+    if not istable(pending) or not next(pending) then return end
+
+    local map = data.equipmentMap
+    map.inventory = istable(map.inventory) and map.inventory or {}
+    map.equipped = istable(map.equipped) and map.equipped or {}
+
+    local queues = {}
+    local usedIDs = {}
+
+    local function QueueEntry(classname, entry)
+        if not classname or not istable(entry) or not entry.id or usedIDs[entry.id] then return end
+        if entry.class ~= classname then return end
+        queues[classname] = queues[classname] or {}
+        queues[classname][#queues[classname] + 1] = entry
+        usedIDs[entry.id] = true
+    end
+
+    -- Existing inventory instances keep priority and their exact IDs.
+    for i, classname in ipairs(ply.EquipInventory or {}) do
+        QueueEntry(classname, map.inventory[tostring(i)])
+    end
+
+    -- Add records for equipped instances that the death handler moved to inventory.
+    for slot, snapshotEntry in pairs(pending) do
+        local currentEntry = map.equipped[slot]
+        if istable(currentEntry) and currentEntry.class == snapshotEntry.class then
+            QueueEntry(snapshotEntry.class, currentEntry)
+        elseif snapshotEntry.id then
+            QueueEntry(snapshotEntry.class, snapshotEntry)
+        end
+    end
+
+    local rebuilt = {}
+    for i, classname in ipairs(ply.EquipInventory or {}) do
+        local queue = queues[classname]
+        if queue and #queue > 0 then
+            rebuilt[tostring(i)] = table.remove(queue, 1)
+        end
+    end
+
+    map.inventory = rebuilt
+    for slot, snapshotEntry in pairs(pending) do
+        if not (ply.Equipped and ply.Equipped[slot]) then
+            map.equipped[slot] = nil
+        end
+    end
+
+    ply._LOTBGemDeathEquippedSnapshot = nil
+end
+
 local oldRestore = EQUIPMENT.RestoreEquipmentOnSpawn
 if oldRestore then
     EQUIPMENT.RestoreEquipmentOnSpawn = function(ply, ...)
         if not IsValid(ply) then return oldRestore(ply, ...) end
+        RestorePendingDeathGemRecords(ply)
         EnsureEquipmentIDs(ply)
         local data = EnsureData(ply)
         local map = data.equipmentMap
