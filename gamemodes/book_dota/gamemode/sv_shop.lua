@@ -438,6 +438,21 @@ function BOOK_DOTA:GetEquipmentShopList(ply)
         end
         if EQUIPMENT.CanRoleBuy(data.role, def.slot) then
         local stats = table.Copy(def.buffs or {})
+        if isnumber(def.regen) then stats.regen = def.regen end
+        if isnumber(def.regen_flat) then stats.regen_flat = def.regen_flat end
+        if isnumber(def.regen_armor_flat) then stats.regen_armor_flat = def.regen_armor_flat end
+        if isnumber(def.regen_armor_threshold) then stats.regen_armor_threshold = def.regen_armor_threshold end
+        if isnumber(def.aura_armor_regen) then stats.aura_armor_regen = def.aura_armor_regen end
+        if isnumber(def.aura_armor_regen_threshold) then stats.aura_armor_regen_threshold = def.aura_armor_regen_threshold end
+        if istable(def.tranquil) and isnumber(def.tranquil.regen_hp_per_sec) then
+            stats.conditional_regen_hp_per_sec = def.tranquil.regen_hp_per_sec
+        end
+        if istable(def.lifesteal) and isnumber(def.lifesteal.percent) then
+            stats.lifesteal_percent = def.lifesteal.percent
+        end
+        if istable(def.spell_lifesteal) and isnumber(def.spell_lifesteal.percent) then
+            stats.spell_lifesteal_percent = def.spell_lifesteal.percent
+        end
         if isnumber(def.mana_regen_per_sec) then stats.mana_regen_per_sec = def.mana_regen_per_sec end
         if isnumber(def.cooldown_reduction) then stats.cooldown_reduction = def.cooldown_reduction end
         if isnumber(def.teleport_cooldown_reduction_percent) then
