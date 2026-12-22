@@ -88,6 +88,116 @@ local function ClearEquipmentStatus(ply, id)
     if ply._BookDotaStatusTokens then ply._BookDotaStatusTokens[id] = nil end
     if isfunction(RemoveBookEffect) then RemoveBookEffect(ply, "dota_" .. id) end
 end
+
+-- =========================================================
+-- PHASED MOVEMENT
+-- Several independent sources can keep a player phased at once.
+-- =========================================================
+local function IsPhasedCollisionUnit(ent)
+    if not IsValid(ent) then return false end
+    if ent:IsPlayer() or ent:IsNPC() then return true end
+    if ent.IsNextBot and ent:IsNextBot() then return true end
+    -- Do not affect buildings or generic team entities; only mode creeps.
+    if ent.CreepClass ~= nil then return true end
+    if BOOK_DOTA and BOOK_DOTA.CREEPS and BOOK_DOTA.CREEPS[ent:GetClass()] then return true end
+    return false
+end
+
+local function IsPhasedTraceBlocked(ply, pos, mins, maxs)
+    local tr = util.TraceHull({
+        start = pos,
+        endpos = pos,
+        mins = mins,
+        maxs = maxs,
+        mask = MASK_PLAYERSOLID,
+        filter = function(ent)
+            if ent == ply then return false end
+            if IsPhasedCollisionUnit(ent) and ent._BookDotaPhasedActive then return false end
+            return true
+        end
+    })
+    return tr.StartSolid or tr.AllSolid
+end
+
+local function FindPhasedExitPosition(ply)
+    local mins, maxs = ply:GetCollisionBounds()
+    local origin = ply:GetPos()
+    if not IsPhasedTraceBlocked(ply, origin, mins, maxs) then return origin end
+
+    local directions = 16
+    for radius = 32, 320, 16 do
+        for height = 0, 96, 24 do
+            for i = 0, directions - 1 do
+                local angle = math.rad((360 / directions) * i)
+                local candidate = origin + Vector(math.cos(angle) * radius, math.sin(angle) * radius, height)
+                if not IsPhasedTraceBlocked(ply, candidate, mins, maxs) then
+                    return candidate
+                end
+            end
+        end
+    end
+
+    for height = 120, 384, 24 do
+        local candidate = origin + Vector(0, 0, height)
+        if not IsPhasedTraceBlocked(ply, candidate, mins, maxs) then return candidate end
+    end
+    return nil
+end
+
+local function FinishPhasedMovement(ply)
+    if not IsValid(ply) or not ply:Alive() then return end
+    local destination = FindPhasedExitPosition(ply)
+    if destination and destination:DistToSqr(ply:GetPos()) > 1 then
+        ply:SetPos(destination)
+    end
+end
+
+function EQUIPMENT.AddPhasedMovement(ply, source, duration)
+    if not IsValid(ply) or not ply:IsPlayer() then return false end
+    source = tostring(source or "unknown")
+    ply._BookDotaPhasedSources = ply._BookDotaPhasedSources or {}
+
+    local entry = { token = {} }
+    local seconds = tonumber(duration)
+    if seconds and seconds > 0 then entry.expires = CurTime() + seconds end
+    ply._BookDotaPhasedSources[source] = entry
+    ply._BookDotaPhasedActive = true
+    ply:SetNWBool("BookDota_PhasedMovement", true)
+    ply:SetCustomCollisionCheck(true)
+
+    if entry.expires then
+        local token = entry.token
+        timer.Simple(seconds, function()
+            if not IsValid(ply) or not ply._BookDotaPhasedSources then return end
+            local current = ply._BookDotaPhasedSources[source]
+            if current and current.token == token then
+                EQUIPMENT.RemovePhasedMovement(ply, source)
+            end
+        end)
+    end
+    return true
+end
+
+function EQUIPMENT.RemovePhasedMovement(ply, source)
+    if not IsValid(ply) then return false end
+    local sources = ply._BookDotaPhasedSources
+    if not sources then return false end
+    sources[tostring(source or "unknown")] = nil
+    if next(sources) ~= nil then return true end
+
+    ply._BookDotaPhasedSources = nil
+    ply._BookDotaPhasedActive = nil
+    ply:SetNWBool("BookDota_PhasedMovement", false)
+    ply:SetCustomCollisionCheck(true)
+    timer.Simple(0, function() FinishPhasedMovement(ply) end)
+    return true
+end
+
+hook.Add("ShouldCollide", "BookDota_PhasedMovement", function(ent1, ent2)
+    if not IsValid(ent1) or not IsValid(ent2) then return end
+    if ent1:IsPlayer() and ent1._BookDotaPhasedActive and IsPhasedCollisionUnit(ent2) then return false end
+    if ent2:IsPlayer() and ent2._BookDotaPhasedActive and IsPhasedCollisionUnit(ent1) then return false end
+end)
 local function RestoreGhostScepter(ply)
     if not IsValid(ply) then return end
     local appearance = ply._GhostScepterOriginalAppearance
@@ -1155,10 +1265,12 @@ local function ApplyActiveEffect(ply, def, aimOverride)
 
         if ply._SabatonsActive then
             ply._SabatonsLastDrain = CurTime()
+            EQUIPMENT.AddPhasedMovement(ply, "sabatons_of_mordiggian")
             SetEquipmentStatus(ply, "sabatons", "Sabatons: Unholy Rage", nil, Color(210, 70, 70, 255))
             ply:EmitSound("dota/Items_armlet_activate.ogg", 100, 100)
         else
             ply._SabatonsLastDrain = 0
+            EQUIPMENT.RemovePhasedMovement(ply, "sabatons_of_mordiggian")
             ClearEquipmentStatus(ply, "sabatons")
             ply:EmitSound("dota/Items_armlet_deactivate.ogg", 100, 100)
         end
@@ -1222,6 +1334,7 @@ local function ApplyActiveEffect(ply, def, aimOverride)
     if A.speed_bonus_percent and A.duration then
         ply._PhaseBootsActiveUntil = CurTime() + A.duration
         ply._PhaseBootsActiveBonus = A.speed_bonus_percent
+        EQUIPMENT.AddPhasedMovement(ply, "phase_boots", A.duration)
         if A.sound then ply:EmitSound(A.sound, 100, 100) end
         return true
     end
@@ -4663,6 +4776,7 @@ timer.Create("Equip_ArmletTick", 0.25, 0, function()
             ply._SabatonsActive = false
 
             if IsValid(ply) then
+                EQUIPMENT.RemovePhasedMovement(ply, "sabatons_of_mordiggian")
                 ply:SetNWBool("BookDota_SabatonsActive", false)
             end
 
@@ -4682,6 +4796,7 @@ timer.Create("Equip_ArmletTick", 0.25, 0, function()
                 -- Проверка минимального здоровья
                 if ply:Health() <= (sab.hp_min or 10) then
                     ply._SabatonsActive = false
+                    EQUIPMENT.RemovePhasedMovement(ply, "sabatons_of_mordiggian")
                     ply:SetNWBool("BookDota_SabatonsActive", false)
                     ply._SabatonsLastDrain = 0
                 else
@@ -4701,6 +4816,7 @@ timer.Create("Equip_ArmletTick", 0.25, 0, function()
                         -- Автоматическое выключение при низком HP
                         if newHp <= (sab.hp_min or 10) then
                             ply._SabatonsActive = false
+                            EQUIPMENT.RemovePhasedMovement(ply, "sabatons_of_mordiggian")
                             ply:SetNWBool("BookDota_SabatonsActive", false)
                             ply._SabatonsLastDrain = 0
                         end
@@ -4718,6 +4834,7 @@ timer.Create("Equip_ArmletTick", 0.25, 0, function()
         ------------------------------------------------------
         if ply._SabatonsActive then
             ply._SabatonsActive = false
+            EQUIPMENT.RemovePhasedMovement(ply, "sabatons_of_mordiggian")
             ply:SetNWBool("BookDota_SabatonsActive", false)
         end
 
