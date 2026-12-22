@@ -243,6 +243,7 @@ end
     local maxEquipment = tonumber(data.equipmentInventoryMax) or 10
     frame._BookDotaEquipmentBackpackLabel = equipmentBackpackLabel
     frame._BookDotaEquipmentBackpackMax = maxEquipment
+    frame._BookDotaEquipmentBackpackCount = math.max(0, math.floor(tonumber(data.equipmentInventoryCount) or 0))
 
     local function UpdateBackpackLabels()
         local ply = LocalPlayer()
@@ -262,7 +263,7 @@ end
         end
 
         if IsValid(equipmentBackpackLabel) then
-            local count = math.max(0, math.floor(tonumber(data.equipmentInventoryCount) or 0))
+            local count = frame._BookDotaEquipmentBackpackCount or 0
             local col
             if count >= maxEquipment then
                 col = THEME.bad
@@ -908,8 +909,9 @@ net.Receive("BookDota_ShopGold_Sync", function()
 
     local equipmentLabel = shopFrame._BookDotaEquipmentBackpackLabel
     local equipmentMax = shopFrame._BookDotaEquipmentBackpackMax or 10
+    local count = math.max(0, math.floor(tonumber(equipmentCount) or 0))
+    shopFrame._BookDotaEquipmentBackpackCount = count
     if IsValid(equipmentLabel) then
-        local count = math.max(0, math.floor(tonumber(equipmentCount) or 0))
         local col = count >= equipmentMax and THEME.bad
             or (count >= equipmentMax - 1 and Color(255, 200, 120) or THEME.dim)
         equipmentLabel:SetText("EQUIPMENT: " .. count .. " / " .. equipmentMax)
