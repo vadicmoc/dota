@@ -147,7 +147,13 @@ local function GetEquipmentStatLines(def)
 
     add("Health regeneration", def.regen, "% max HP/sec")
     add("Health regeneration", def.regen_flat, " HP/sec")
+    if istable(def.tranquil) then
+        add("Health regeneration (after 6s without damage)", def.tranquil.regen_hp_per_sec, " HP/sec")
+    end
     add("Armor regeneration", def.regen_armor_flat, " armor/sec")
+    add("Armor regeneration cap", def.regen_armor_threshold, " armor")
+    add("Ally armor regeneration aura", def.aura_armor_regen, " armor/sec")
+    add("Ally armor regeneration cap", def.aura_armor_regen_threshold or def.regen_armor_threshold, " armor")
     add("Mana regeneration", def.mana_regen_per_sec, " mana/sec")
     add("Evasion", def.evasion, "%")
     add("Teleport cooldown reduction", def.teleport_cd_reduction, " sec")
@@ -158,10 +164,6 @@ local function GetEquipmentStatLines(def)
     end
     if istable(def.spell_lifesteal) then
         add("Spell lifesteal", (def.spell_lifesteal.percent or 0) * 100, "%")
-    end
-    if istable(def.crit) then
-        add("Critical chance", (def.crit.chance or 0) * 100, "%")
-        add("Critical multiplier", def.crit.multi, "x")
     end
     if istable(def.damage_block) then
         add("Damage block", def.damage_block.amount, " damage")
