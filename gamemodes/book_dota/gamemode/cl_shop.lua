@@ -541,6 +541,9 @@ end
             { key = "damage", label = "Damage", suffix = "" },
             { key = "speed", label = "Movement speed", suffix = "%" },
             { key = "mana", label = "Mana", suffix = "" },
+            { key = "mana_regen_per_sec", label = "Mana regeneration", suffix = "/s" },
+            { key = "cooldown_reduction", label = "Cooldown reduction", suffix = "%", scale = 100 },
+            { key = "teleport_cooldown_reduction_percent", label = "Teleport cooldown reduction", suffix = "%", scale = 100 },
         }
 
         local function WrapShopText(font, text, maxWidth)
@@ -614,7 +617,7 @@ end
 
             local priceLabel = vgui.Create("DLabel", row)
             priceLabel:SetSize(140, 24)
-            priceLabel:SetText(tostring(item.price or 0))
+            priceLabel:SetText("PRICE: " .. tostring(item.price or 0))
             priceLabel:SetFont("BookDota_HUD_Value")
             priceLabel:SetTextColor(THEME.gold)
             priceLabel:SetContentAlignment(6)
@@ -657,9 +660,11 @@ end
                 for _, stat in ipairs(STAT_ORDER) do
                     local value = item.stats and tonumber(item.stats[stat.key])
                     if value and value ~= 0 then
+                        if stat.scale then value = value * stat.scale end
                         local sign = value > 0 and "+" or ""
+                        local displayValue = (value % 1 == 0) and tostring(value) or string.format("%.1f", value)
                         detailRows[#detailRows + 1] = {
-                            text = stat.label .. ": " .. sign .. tostring(value) .. stat.suffix,
+                            text = stat.label .. ": " .. sign .. displayValue .. stat.suffix,
                             color = THEME.value, font = "Equip_Small"
                         }
                     end
