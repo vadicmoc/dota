@@ -504,20 +504,6 @@ end
             list = filtered
         end
 
-        if #list == 0 then
-            local empty = vgui.Create("DLabel", rightScroll)
-            local msg = "No items found."
-            if sub == "Equipment" and LAST_EQUIP_SLOT ~= "" then
-                msg = "No items in this slot."
-            end
-            empty:SetText(msg)
-            empty:SetFont("Equip_Label")
-            empty:SetTextColor(THEME.dim)
-            empty:SetPos(20, 20)
-            empty:SetSize(400, 30)
-            return
-        end
-
         local ROW_MARGIN = 8
         local sourceForTags = (query == "" and (groups[sub] or {}) or {})
         RebuildTagFilters(sub, sourceForTags)
@@ -533,6 +519,20 @@ end
                 end
             end
             list = filtered
+        end
+
+        if #list == 0 then
+            local empty = vgui.Create("DLabel", rightScroll)
+            local msg = "No items found."
+            if sub == "Equipment" and LAST_EQUIP_SLOT ~= "" then
+                msg = "No items in this slot."
+            end
+            empty:SetText(msg)
+            empty:SetFont("Equip_Label")
+            empty:SetTextColor(THEME.dim)
+            empty:SetPos(20, 20)
+            empty:SetSize(400, 30)
+            return
         end
 
         local STAT_ORDER = {
