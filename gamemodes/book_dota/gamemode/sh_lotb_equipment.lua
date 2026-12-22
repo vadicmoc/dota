@@ -1309,7 +1309,7 @@ regen_flat = 3,
     ["assault_cuirass"] = {
         name = "Assault Cuirass",
         slot = "chest",
-        desc = "Passive Ability: Grants Aura - allies gain +1 armor per second (up to 20).",
+        desc = "Passive Ability: Grants an armor regeneration aura to nearby allies.",
         buffs = { damage = 3, armor = 30 },
         regen_armor_flat = 2,
         regen_armor_threshold = 20,
