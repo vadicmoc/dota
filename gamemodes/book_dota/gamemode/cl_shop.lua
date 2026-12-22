@@ -694,7 +694,7 @@ end
                 detailRows[#detailRows + 1] = { text = "Slot: " .. string.upper(item.slot or "?"), color = THEME.gold, font = "Equip_Small" }
                 local equipmentDescription = string.Trim(tostring(item.desc or ""))
                 if equipmentDescription ~= "" then
-                    detailRows[#detailRows + 1] = { text = "Description: " .. equipmentDescription, color = THEME.dim, font = "Equip_Small" }
+                    detailRows[#detailRows + 1] = { text = "Description: " .. equipmentDescription, color = THEME.value, font = "Equip_Small" }
                 end
                 for _, stat in ipairs(STAT_ORDER) do
                     local value = item.stats and tonumber(item.stats[stat.key])
@@ -709,11 +709,11 @@ end
                     end
                 end
             elseif isGemTool then
-                detailRows[#detailRows + 1] = { text = item.desc or "", color = THEME.dim, font = "Equip_Small" }
+                detailRows[#detailRows + 1] = { text = item.desc or "", color = THEME.value, font = "Equip_Small" }
             else
                 detailRows[#detailRows + 1] = { text = "Category: " .. tostring(item.subcategory or "Misc"), color = THEME.gold, font = "Equip_Small" }
                 if item.purpose and item.purpose ~= "" then
-                    detailRows[#detailRows + 1] = { text = "Purpose: " .. tostring(item.purpose), color = THEME.dim, font = "Equip_Small" }
+                    detailRows[#detailRows + 1] = { text = "Purpose: " .. tostring(item.purpose), color = THEME.value, font = "Equip_Small" }
                 end
                 -- У обычных книг инструкция общая и не отображается.
                 -- Показываем её только у Special, Artifacts и Ranged.
@@ -723,7 +723,7 @@ end
                     or instructionCategory == "ranged"
 
                 if showInstruction and item.instruction and item.instruction ~= "" then
-                    detailRows[#detailRows + 1] = { text = "Instruction: " .. tostring(item.instruction), color = THEME.dim, font = "Equip_Small" }
+                    detailRows[#detailRows + 1] = { text = "Instruction: " .. tostring(item.instruction), color = THEME.value, font = "Equip_Small" }
                 end
                 if item.tags and #item.tags > 0 then
                     detailRows[#detailRows + 1] = { text = "Tags: " .. table.concat(item.tags, "  •  "), color = Color(160, 190, 220), font = "Equip_Small" }
