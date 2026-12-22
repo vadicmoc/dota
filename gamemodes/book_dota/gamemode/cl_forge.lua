@@ -271,7 +271,7 @@ local function ShowItemTip(payload)
         local description = string.Trim(tostring(payload.desc or ""))
         if description ~= "" then
             draw.DrawText(description, "Forge_Tip",
-                8, 60, THEME.dim, TEXT_ALIGN_LEFT)
+                8, 60, THEME.value, TEXT_ALIGN_LEFT)
         end
 
         local statY = description ~= "" and 116 or 60
@@ -358,7 +358,7 @@ local function BuildRecipeRow(parent, recipe)
 
     local desc = vgui.Create("DLabel", row)
     desc:SetFont("Equip_Small")
-    desc:SetTextColor(THEME.dim)
+    desc:SetTextColor(THEME.value)
     desc:SetWrap(true)
     desc:SetText(recipeDescription)
     desc:SetVisible(hasDescription)
