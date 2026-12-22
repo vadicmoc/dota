@@ -721,7 +721,6 @@ end
             ReflowCard(math.max(500, rightScroll:GetWide() - 20))
         end
     end
-    end
 
     searchEntry.OnChange = function()
         if LAST_CATEGORY then ShowCategory(LAST_CATEGORY) end
