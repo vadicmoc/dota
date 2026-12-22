@@ -367,6 +367,7 @@ end
 
     local categoryButtons = {}
     local LAST_WEAPON_TAG = nil
+    local ShowCategory
 
     local function RebuildTagFilters(sub, sourceList)
         if not IsValid(tagFilterPanel) then return end
@@ -413,7 +414,6 @@ end
             local btn = vgui.Create("DButton", tagFilterPanel)
             btn:Dock(LEFT)
             btn:DockMargin(0, 0, 5, 0)
-            btn:SetWide(math.Clamp(surface.GetTextSize and 0 or 0, 80, 150))
             surface.SetFont("Equip_Small")
             local tw = surface.GetTextSize(tag)
             btn:SetWide(math.Clamp(tw + 18, 82, 170))
@@ -430,7 +430,7 @@ end
         end
     end
 
-    local function ShowCategory(sub)
+    ShowCategory = function(sub)
         LAST_CATEGORY = sub
         rightScroll:Clear()
 
