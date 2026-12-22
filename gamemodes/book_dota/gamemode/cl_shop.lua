@@ -682,8 +682,9 @@ end
             local detailRows = {}
             if isEquip then
                 detailRows[#detailRows + 1] = { text = "Slot: " .. string.upper(item.slot or "?"), color = THEME.gold, font = "Equip_Small" }
-                if item.desc and item.desc ~= "" then
-                    detailRows[#detailRows + 1] = { text = "Description: " .. item.desc, color = THEME.dim, font = "Equip_Small" }
+                local equipmentDescription = string.Trim(tostring(item.desc or ""))
+                if equipmentDescription ~= "" then
+                    detailRows[#detailRows + 1] = { text = "Description: " .. equipmentDescription, color = THEME.dim, font = "Equip_Small" }
                 end
                 for _, stat in ipairs(STAT_ORDER) do
                     local value = item.stats and tonumber(item.stats[stat.key])
