@@ -569,6 +569,7 @@ end
             { key = "damage", label = "Damage", suffix = "" },
             { key = "speed", label = "Movement speed", suffix = "%" },
             { key = "mana", label = "Mana", suffix = "" },
+            { key = "evasion", label = "Evasion", suffix = "%" },
             { key = "regen", label = "Health regeneration", suffix = "% max HP/s" },
             { key = "regen_flat", label = "Health regeneration", suffix = " HP/s" },
             { key = "conditional_regen_hp_per_sec", label = "Health regeneration (after 6s without damage)", suffix = " HP/s" },
