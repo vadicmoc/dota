@@ -853,7 +853,7 @@ function G.TrackEquipmentDeathItem(ply, slot, classname, inventoryIndex)
         -- Do not guess by classname: another copy of this item may have
         -- different socketed gems. Preserve the missing-record state visibly.
         ErrorNoHalt(string.format(
-            "[LOTB Gems] Missing exact equipment ID on death: player=%s slot=%s class=%s\\n",
+            "[LOTB Gems] Missing exact equipment ID on death: player=%s slot=%s class=%s\n",
             ply:Nick(), tostring(slot), tostring(classname)
         ))
         return false
@@ -863,6 +863,8 @@ function G.TrackEquipmentDeathItem(ply, slot, classname, inventoryIndex)
     -- to that exact new index before any respawn code can rebuild the map.
     map.inventory[tostring(inventoryIndex)] = entry
     map.equipped[slot] = nil
+    ply._LOTBGemDeathSlotRecords = ply._LOTBGemDeathSlotRecords or {}
+    ply._LOTBGemDeathSlotRecords[slot] = entry
 
     return true
 end
@@ -887,10 +889,29 @@ if oldRestore then
         end
 
         local restoreIDs = {}
+        local deathSlotRecords = ply._LOTBGemDeathSlotRecords or {}
         for slot, classname in pairs(ply.EquipSnapshot or {}) do
-            local queue = queues[classname]
-            if queue and #queue > 0 then
-                restoreIDs[slot] = table.remove(queue, 1)
+            local exactEntry = deathSlotRecords[slot]
+            if istable(exactEntry) and exactEntry.class == classname and exactEntry.id then
+                -- Prefer the exact slot-to-instance mapping captured at death.
+                restoreIDs[slot] = exactEntry
+
+                -- Remove this same ID from the class queue so it cannot also
+                -- remain in inventory after the item has been re-equipped.
+                local queue = queues[classname]
+                if queue then
+                    for i = #queue, 1, -1 do
+                        if queue[i] and queue[i].id == exactEntry.id then
+                            table.remove(queue, i)
+                            break
+                        end
+                    end
+                end
+            else
+                local queue = queues[classname]
+                if queue and #queue > 0 then
+                    restoreIDs[slot] = table.remove(queue, 1)
+                end
             end
         end
 
@@ -901,6 +922,7 @@ if oldRestore then
                 map.equipped[slot] = entry
             end
         end
+        ply._LOTBGemDeathSlotRecords = nil
 
         -- Rebuild index keys after table.remove shifted the inventory.
         local rebuilt = {}
@@ -914,6 +936,7 @@ if oldRestore then
         EnsureEquipmentIDs(ply)
         if EQUIPMENT and EQUIPMENT.ApplyBuffs then EQUIPMENT.ApplyBuffs(ply) end
         SavePlayer(ply)
+        SendSync(ply)
         return result
     end
 end
