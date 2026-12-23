@@ -212,6 +212,23 @@ EQUIPMENT.CraftRecipes = {
         ingredients = { { class = "buckler", count = 1 } },
         gold = 200,
     },
+    ["vladmirs_offering"] = {
+        result = "vladmirs_offering",
+        ingredients = {
+            { class = "morbid_mask", count = 1 },
+            { class = "ring_of_basilius", count = 1 },
+            { class = "buckler", count = 1 },
+        },
+        gold = 75,
+    },
+    ["ristuls_devotion"] = {
+        result = "ristuls_devotion",
+        ingredients = {
+            { class = "vladmirs_offering", count = 1 },
+            { class = "voodoo_mask", count = 1 },
+        },
+        gold = 75,
+    },
     ["disperser"] = {
         result = "disperser",
         ingredients = { { class = "diffusal_blade", count = 1 } },
@@ -609,7 +626,7 @@ EQUIPMENT.Definitions = {
         slot = "ring",
         desc = "",
         buffs = { mana = 2, health = 5 },
-        mana_regen_per_sec = 0.5,
+        mana_regen_per_sec = 0.125,
         rarity = "uncommon",
     },
     ["essence_ring"] = {
@@ -1137,6 +1154,24 @@ regen_flat = 3,
             minDamage  = 10,
         },
         rarity = "rare",
+    },
+    ["vladmirs_offering"] = {
+        name = "Vladmir's Offering",
+        slot = "helmet",
+        desc = "Aura (1200 radius): Grants nearby allies +2 physical damage, 12% physical lifesteal, +1 armor regeneration/sec (up to 10 armor), and +1 mana every 8 seconds. Aura bonuses also affect the owner. Only the strongest Vladmir/Ristul aura applies.",
+        buffs = {},
+        aura = { tier = 1, radius = 1200, damage = 2, lifesteal = 0.12, mana_regen_per_sec = 0.125, armor_regen = 1, armor_cap = 10 },
+        rarity = "epic",
+        crafted = true,
+    },
+    ["ristuls_devotion"] = {
+        name = "Ristul's Devotion",
+        slot = "helmet",
+        desc = "Aura (1200 radius): Grants nearby allies +3 physical damage, 12% physical lifesteal, 12% spell lifesteal, +1 armor regeneration/sec (up to 10 armor), and +1 mana every 8 seconds. Aura bonuses also affect the owner. Only the strongest Vladmir/Ristul aura applies.",
+        buffs = {},
+        aura = { tier = 2, radius = 1200, damage = 3, lifesteal = 0.12, spell_lifesteal = 0.12, mana_regen_per_sec = 0.125, armor_regen = 1, armor_cap = 10 },
+        rarity = "legendary",
+        crafted = true,
     },
     ["satanic"] = {
         name = "Satanic",
