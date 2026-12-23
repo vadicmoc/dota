@@ -11,8 +11,8 @@ local SLOT_CATEGORIES = {
     [2] = { "Combat" },
     [3] = { "Agility" },
     [4] = { "Support" },
-    [5] = { "Special", "Summoning" },
-    [6] = { "Other" },
+    [5] = { "Summoning" },
+    [6] = { "Special", "Other" },
 }
 
 -- Удобный доступ к «главному» имени слота (для отрисовки)
