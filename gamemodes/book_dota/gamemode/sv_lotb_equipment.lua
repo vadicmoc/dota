@@ -1971,6 +1971,10 @@ local function GetLifestealStats(ply)
             end
         end
     end
+    local aura = ply._BookDotaVladmirAura
+    if aura and (aura.lifesteal or 0) > 0 and (not best or aura.lifesteal > (best.percent or 0)) then
+        best = { percent = aura.lifesteal, minDamage = 10 }
+    end
     return best
 end
 -- =========================================================
@@ -1988,6 +1992,10 @@ local function GetSpellLifestealStats(ply)
                 best = l
             end
         end
+    end
+    local aura = ply._BookDotaVladmirAura
+    if aura and (aura.spell_lifesteal or 0) > 0 and (not best or aura.spell_lifesteal > (best.percent or 0)) then
+        best = { percent = aura.spell_lifesteal, minDamage = 10 }
     end
     return best
 end
@@ -2046,6 +2054,8 @@ local function GetManaRegenPerSec(ply)
         end
     end
     total = total + ((ply.EquipBuffs and ply.EquipBuffs.gemManaRegen) or 0)
+    local aura = ply._BookDotaVladmirAura
+    total = total + ((aura and aura.mana_regen_per_sec) or 0)
     return total
 end
 -- Является ли target крипом BookDota (или производным от base)?
@@ -3546,6 +3556,9 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
     end
 
     local finalDamage = rawDamage + bonus
+    if isPhysicalDamage and attacker._BookDotaVladmirAura then
+        finalDamage = finalDamage + (attacker._BookDotaVladmirAura.damage or 0)
+    end
 
     -- Штраф Imp Claw и бонус против крипов — тоже модификаторы
     -- физического урона, поэтому магический/чистый урон их не учитывает.
@@ -3970,6 +3983,7 @@ timer.Create("Equip_HeartRegen", 1, 0, function()
         local regenArmor = 0
         local threshold = 0
         local hasAC = false
+        local auraStats = ply._BookDotaVladmirAura
         local regenPercent = 0
         local regenFlat = 0
 
@@ -3995,6 +4009,10 @@ timer.Create("Equip_HeartRegen", 1, 0, function()
             end
         end
 
+        if auraStats and (auraStats.armor_regen or 0) > 0 then
+            regenArmor = regenArmor + auraStats.armor_regen
+            threshold = math.max(threshold, auraStats.armor_cap or 10)
+        end
         if regenArmor > 0 and currentArmor < threshold then
             ply:SetArmor(math.min(currentArmor + regenArmor, threshold))
         end
@@ -4666,10 +4684,36 @@ hook.Add("EntityTakeDamage", "Equip_DamageBlock", function(target, dmg)
     util.Effect("cball_explode", eff, true, true)
 end)
 
+-- Vladmir's Offering / Ristul's Devotion: strongest allied aura wins.
+timer.Create("Equip_VladmirAuras", 0.25, 0, function()
+    local players = player.GetAll()
+    local bestFor = {}
+    for _, owner in ipairs(players) do
+        if not IsValid(owner) or not owner:Alive() then continue end
+        local auraDef
+        for _, classname in pairs(owner.Equipped or {}) do
+            local def = EQUIPMENT.Definitions[classname]
+            if def and def.aura and (not auraDef or (def.aura.tier or 0) > (auraDef.tier or 0)) then
+                auraDef = def.aura
+            end
+        end
+        if not auraDef then continue end
+        for _, ally in ipairs(ents.FindInSphere(owner:GetPos(), auraDef.radius or 1200)) do
+            if not IsValid(ally) or not ally:IsPlayer() or not ally:Alive() then continue end
+            if ally:Team() ~= owner:Team() then continue end
+            local current = bestFor[ally]
+            if not current or (auraDef.tier or 0) > (current.tier or 0) then
+                bestFor[ally] = auraDef
+            end
+        end
+    end
+    for _, ply in ipairs(players) do
+        if IsValid(ply) then ply._BookDotaVladmirAura = bestFor[ply] end
+    end
+end)
+
 -- =========================================================
--- Ring of Basilius: +0.5 маны в секунду
---   Капаем «дробно»: раз в секунду добавляем floor(accumulated),
---   остаток держим на ply._ManaRegenAccum.
+-- Ring of Basilius / team auras: mana regeneration
 -- =========================================================
 timer.Create("Equip_ManaRegen", 1, 0, function()
     for _, ply in ipairs(player.GetAll()) do
