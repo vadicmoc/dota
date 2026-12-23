@@ -1038,12 +1038,12 @@ regen_flat = 3,
 	    ["radiance"] = {
         name = "Radiance",
         slot = "weapon",
-        desc = "Passive Ability: Burns nearby enemies for 8 damage every 1.5s (200 radius).",
+        desc = "Passive Ability: Burns nearby enemies for 12 damage every 1s (250 radius).",
         buffs = { damage = 8 },
 		evasion = 15,
         radiance = {
             radius   = 250,   -- радиус аур
-            damage   = 8,     -- урон за тик
+            damage   = 12,    -- урон за тик
             interval = 1,   -- сек между тиками
         },
         rarity = "legendary",
