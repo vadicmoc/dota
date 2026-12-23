@@ -493,6 +493,72 @@ local function TryRegisterULX()
         },
     })
 
+    -- Give equipment to a selected player's inventory, or give and equip it.
+    local equipmentCompletions = {}
+    if EQUIPMENT and EQUIPMENT.Definitions then
+        for classname in pairs(EQUIPMENT.Definitions) do
+            equipmentCompletions[#equipmentCompletions + 1] = classname
+        end
+        table.sort(equipmentCompletions)
+    end
+
+    local function GiveEquipment(calling_ply, target, classname, equipNow)
+        if not IsValid(target) or not target:IsPlayer() then
+            Tell(calling_ply, "Invalid target player.")
+            return
+        end
+        if not EQUIPMENT or not EQUIPMENT.Definitions or not EQUIPMENT.Definitions[classname] then
+            Tell(calling_ply, "Unknown equipment item: " .. tostring(classname))
+            return
+        end
+        if not EQUIPMENT.GiveItem or not EQUIPMENT.GiveItem(target, classname) then
+            Tell(calling_ply, "Could not give " .. classname .. " to " .. target:Nick() .. ".")
+            return
+        end
+
+        if equipNow then
+            if EQUIPMENT.Equip and EQUIPMENT.Equip(target, classname) then
+                local message = "Gave and equipped " .. classname .. " on " .. target:Nick() .. "."
+                Tell(calling_ply, message)
+                if target ~= calling_ply then Tell(target, "An administrator gave and equipped " .. classname .. " on you.") end
+            else
+                local message = "Gave " .. classname .. " to " .. target:Nick() .. "'s inventory, but it could not be equipped."
+                Tell(calling_ply, message)
+                if target ~= calling_ply then Tell(target, "You received " .. classname .. " in your equipment inventory, but it could not be equipped.") end
+            end
+        else
+            local message = "Gave " .. classname .. " to " .. target:Nick() .. "'s equipment inventory."
+            Tell(calling_ply, message)
+            if target ~= calling_ply then Tell(target, "You received " .. classname .. " in your equipment inventory.") end
+        end
+    end
+
+    AddCommand("equipgive", function(calling_ply, target, classname)
+        GiveEquipment(calling_ply, target, classname, false)
+    end, "Gives equipment to a player's equipment inventory.", {
+        { type = ULib.cmds.PlayerArg, hint = "player" },
+        {
+            type = ULib.cmds.StringArg,
+            hint = "equipment",
+            completes = equipmentCompletions,
+            error = "Unknown equipment: %s",
+            ULib.cmds.restrictToCompletes,
+        },
+    })
+
+    AddCommand("equipequip", function(calling_ply, target, classname)
+        GiveEquipment(calling_ply, target, classname, true)
+    end, "Gives equipment to a player and immediately equips it.", {
+        { type = ULib.cmds.PlayerArg, hint = "player" },
+        {
+            type = ULib.cmds.StringArg,
+            hint = "equipment",
+            completes = equipmentCompletions,
+            error = "Unknown equipment: %s",
+            ULib.cmds.restrictToCompletes,
+        },
+    })
+
     -- Принудительно возродить игрока.
     AddCommand("respawn", function(calling_ply, target)
         if not IsValid(target) then
