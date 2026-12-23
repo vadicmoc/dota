@@ -4681,6 +4681,9 @@ timer.Create("Equip_AssaultCuirassAura", 1, 0, function()
             end
         end
         if not hasCuirass then continue end
+        -- The wearer's personal Assault Cuirass armor regen also wins
+        -- over a Vladmir/Ristul armor aura affecting the same player.
+        affected[owner] = true
 
         for _, ally in ipairs(ents.FindInSphere(owner:GetPos(), 600)) do
             if not IsValid(ally) or not ally:IsPlayer() or ally == owner or not ally:Alive() then continue end
