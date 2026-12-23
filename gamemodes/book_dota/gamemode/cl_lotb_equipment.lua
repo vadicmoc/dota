@@ -1305,6 +1305,8 @@ local ACTIVE_AURA_INFO = {
     vladmirs_offering = { name = "Vladmir's Offering", icon = "dota/vladmirs_offering.png", color = Color(190, 65, 65) },
     ristuls_devotion = { name = "Ristul's Devotion", icon = "dota/ristuls_devotion.png", color = Color(190, 75, 220) },
     radiance = { name = "Radiance", icon = "dota/radiance.png", color = Color(255, 175, 55) },
+    fountain_regen = { name = "Fountain Regeneration", icon = "icon16/heart.png", color = Color(100, 220, 130) },
+    outpost_regen = { name = "Outpost Regeneration", icon = "icon16/flag_blue.png", color = Color(100, 180, 255) },
 }
 local ActiveAuraMaterials = {}
 
@@ -1325,9 +1327,16 @@ hook.Add("HUDPaint", "BookDota_ActiveAurasHUD", function()
     local team = ply:Team()
     if team ~= 2 and team ~= 3 then return end
 
-    local order = { "assault_cuirass", "vladmirs_offering", "ristuls_devotion", "radiance" }
+    local order = {
+        "assault_cuirass",
+        "vladmirs_offering",
+        "ristuls_devotion",
+        "fountain_regen",
+        "outpost_regen",
+        "radiance",
+    }
     local x, y = 22, ScrH() * 0.30
-    local iconSize, rowH, panelW = 30, 36, 210
+    local iconSize, rowH, panelW = 30, 36, 240
     local count = 0
     for _, id in ipairs(order) do
         if ActiveAuraHUD[id] then count = count + 1 end
