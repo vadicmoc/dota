@@ -4685,7 +4685,7 @@ timer.Create("Equip_AssaultCuirassAura", 1, 0, function()
         -- over a Vladmir/Ristul armor aura affecting the same player.
         affected[owner] = true
 
-        for _, ally in ipairs(ents.FindInSphere(owner:GetPos(), 600)) do
+        for _, ally in ipairs(ents.FindInSphere(owner:GetPos(), 1200)) do
             if not IsValid(ally) or not ally:IsPlayer() or ally == owner or not ally:Alive() then continue end
             if ally:Team() ~= owner:Team() then continue end
             affected[ally] = true
