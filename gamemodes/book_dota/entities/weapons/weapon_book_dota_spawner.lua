@@ -19,7 +19,7 @@ SWEP.Secondary.Ammo = "none"
 SWEP.DrawAmmo = false
 SWEP.DrawCrosshair = true
 SWEP.Category = "Library of the Banished"
-SWEP.SubCategory = "Admin"
+SWEP.SubCategory = "Other"
 
 -- =========================================================
 -- ОБЩЕЕ

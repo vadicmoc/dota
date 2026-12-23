@@ -51,7 +51,7 @@ SWEP.PrimaryRange = 100
 SWEP.PrimaryDelay = 0.95
 
 SWEP.Purpose = "A mining pickaxe that can unleash socketed gems and consume them for a powerful reward."
-SWEP.Instructions = "LMB - Melee attack. RMB - orbiting gem attack (20s cooldown). R - consume three or more socketed gems for health, armor and gold. Passive - chance to find gems from creep and player kills."
+SWEP.Instructions = "LMB - Melee attack. RMB - orbiting gem attack (20s cooldown). R - consume exactly three socketed gems for health, armor and gold (5s cooldown). Passive - chance to find gems from creep and player kills."
 
 function SWEP:PrimaryAttack()
     if not IsFirstTimePredicted() then return end
@@ -104,6 +104,7 @@ function SWEP:DoPickaxeHit(range, damage)
         local dmgInfo = DamageInfo()
         dmgInfo:SetDamage(damage)
         dmgInfo:SetDamageType(DMG_CLUB)
+        BOOK_DOTA.SetDamageType(dmgInfo, BOOK_DOTA.DAMAGE_TYPES.PHYSICAL)
         dmgInfo:SetAttacker(ply)
         dmgInfo:SetInflictor(self)
         dmgInfo:SetDamageForce(ply:GetAimVector() * 500)
@@ -115,7 +116,9 @@ function SWEP:DoPickaxeHit(range, damage)
     if not self:IsDamageableEntity(ent) then return end
 
     -- Shared melee pipeline for players/NPCs and other supported targets.
+    ply._BookDotaPickaxeLMBUntil = CurTime() + 0.15
     self:ApplyMeleeHit(tr, damage, 500, DMG_CLUB, true)
+
 
     if ent:IsPlayer() then
         ent:ViewPunch(Angle(math.Rand(-12, 12), math.Rand(-10, 10), math.Rand(-10, 10)))
@@ -133,10 +136,26 @@ end
 function SWEP:Reload()
     if not IsFirstTimePredicted() then return end
     if CurTime() < (self._NextGemFeast or 0) then return end
+
+    -- Start the full cooldown on every R attempt, even if the gem check fails.
+    self._NextGemFeast = CurTime() + 5
+
     if SERVER and BOOK_DOTA and BOOK_DOTA.PickaxeConsumeGems then
-        if BOOK_DOTA.PickaxeConsumeGems(self) then
-            self._NextGemFeast = CurTime() + 1
-        end
+        BOOK_DOTA.PickaxeConsumeGems(self)
     end
 end
 
+
+
+if SERVER then
+    hook.Add("EntityTakeDamage", "BookDota_PickaxeLMBPhysical", function(target, dmg)
+        local attacker = dmg:GetAttacker()
+        if not IsValid(attacker) or not attacker:IsPlayer() then return end
+        if (attacker._BookDotaPickaxeLMBUntil or 0) < CurTime() then return end
+
+        local weapon = attacker:GetActiveWeapon()
+        if not IsValid(weapon) or weapon:GetClass() ~= "weapon_book_pickaxe" then return end
+
+        BOOK_DOTA.SetDamageType(dmg, BOOK_DOTA.DAMAGE_TYPES.PHYSICAL)
+    end)
+end

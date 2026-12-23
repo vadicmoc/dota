@@ -23,7 +23,10 @@ local MARKER = {
     TREE = 12,
     ROCK = 13,
     ROCK_BORDER = 14,
-    WATCHER = 15
+    WATCHER = 15,
+    SPEED_PAD = 16,
+    JUMP_PAD = 17,
+    PUSHER_PAD = 18
 }
 
 local mapBounds = nil
@@ -55,7 +58,7 @@ net.Receive(NET_NAME, function()
 
     for i = 1, count do
         markers[i] = {
-            type = net.ReadUInt(4),
+            type = net.ReadUInt(5),
             team = net.ReadUInt(2),
             pos = net.ReadVector(),
             angle = net.ReadFloat(),
@@ -119,6 +122,14 @@ local function DrawSquareMarker(x, y, radius, color)
     surface.DrawRect(x - radius, y - radius, radius * 2, radius * 2)
     surface.SetDrawColor(15, 20, 18, math.floor(color.a * 0.9))
     surface.DrawOutlinedRect(x - radius, y - radius, radius * 2, radius * 2, 1)
+end
+
+local function DrawHollowSquareMarker(x, y, radius, color)
+    surface.SetDrawColor(color)
+    surface.DrawOutlinedRect(
+        math.floor(x - radius), math.floor(y - radius),
+        math.ceil(radius * 2), math.ceil(radius * 2), 1.5
+    )
 end
 
 local function DrawTriangle(x, y, angle, size, color)
@@ -202,6 +213,12 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
     elseif marker.type == MARKER.SANCTUM then
         -- Sanctum is the trade/purchase location in the current entity code.
         DrawSquareMarker(x, y, 4.2, MarkerColor(COLOR.orange, markerAlpha))
+    elseif marker.type == MARKER.SPEED_PAD then
+        DrawHollowSquareMarker(x, y, 1.75, MarkerColor(Color(80, 255, 115, 255), markerAlpha))
+    elseif marker.type == MARKER.JUMP_PAD then
+        DrawHollowSquareMarker(x, y, 1.75, MarkerColor(Color(80, 190, 255, 255), markerAlpha))
+    elseif marker.type == MARKER.PUSHER_PAD then
+        DrawHollowSquareMarker(x, y, 1.75, MarkerColor(Color(255, 190, 75, 255), markerAlpha))
     elseif marker.type == MARKER.ROSHAN then
         DrawTriangle(x, y, 0, 8, MarkerColor(COLOR.roshan, markerAlpha))
     elseif marker.type == MARKER.PLAYER then
@@ -241,7 +258,7 @@ local function DrawMapMarker(marker, mapX, mapY, mapW, mapH, ownTeam, bounds)
         local outlineAlpha = math.floor(natureAlpha * 0.65)
         surface.SetDrawColor(12, 24, 25, outlineAlpha)
         surface.DrawRect(x - 3, y - 3, 6, 6)
-        surface.SetDrawColor(112, 122, 118, natureAlpha)
+        surface.SetDrawColor(150, 155, 160, natureAlpha)
         surface.DrawRect(x - 2, y - 2, 4, 4)
     elseif marker.type == MARKER.ROCK_BORDER then
         -- Large, solid gray circle for the rocky boundary.

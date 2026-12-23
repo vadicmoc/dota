@@ -25,7 +25,10 @@ local MARKER = {
     NEUTRAL_CAMP = 11,
     TREE = 12,
     ROCK = 13,
-    WATCHER = 15
+    WATCHER = 15,
+    SPEED_PAD = 16,
+    JUMP_PAD = 17,
+    PUSHER_PAD = 18
 }
 
 local STATIC_CLASSES = {
@@ -35,7 +38,10 @@ local STATIC_CLASSES = {
     thaum_portal = MARKER.PORTAL,
     thaum_altar = MARKER.ALTAR,
     thaum_sanctum = MARKER.SANCTUM,
-    thaum_throne = MARKER.TOWER
+    thaum_throne = MARKER.TOWER,
+    ent_book_dota_speedpad = MARKER.SPEED_PAD,
+    ent_book_dota_jumppad = MARKER.JUMP_PAD,
+    ent_book_dota_pusher = MARKER.PUSHER_PAD
 }
 
 local BOUNDS_CLASSES = {
@@ -49,7 +55,9 @@ local BOUNDS_CLASSES = {
     "thaum_observer",
     "ent_book_dota_spawn",
     "ent_book_dota_ent_spawn",
-    "ent_book_dota_waypoint"
+    "ent_book_dota_waypoint",
+    "ent_book_dota_speedpad",
+    "ent_book_dota_jumppad"
 }
 
 local CREEP_CLASSES = {
@@ -177,7 +185,10 @@ local function BuildStaticMarkers()
                     thaum_avanpost = "Outpost",
                     thaum_portal = "Portal",
                     thaum_altar = "Altar of Restoration",
-                    thaum_sanctum = "Sanctum"
+                    thaum_sanctum = "Sanctum",
+                    ent_book_dota_speedpad = "Speed Pad",
+                    ent_book_dota_jumppad = "Jump Pad",
+                    ent_book_dota_pusher = "Pusher Pad"
                 })[class])
             }
         end
@@ -462,7 +473,7 @@ local function SendMapToPlayer(ply, dynamicMarkers)
 
         for i = 1, count do
             local marker = markers[i]
-            net.WriteUInt(marker.type, 4)
+            net.WriteUInt(marker.type, 5)
             net.WriteUInt(marker.team or 0, 2)
             net.WriteVector(marker.pos)
             net.WriteFloat(marker.angle or 0)

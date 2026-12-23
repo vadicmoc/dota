@@ -1,4 +1,65 @@
 BOOK_DOTA = BOOK_DOTA or {}
+
+-- =========================================================
+-- ТИПЫ УРОНА
+-- Если тип не задан явно, урон считается физическим.
+-- Защита, сопротивления и расчёт итогового урона не затрагиваются.
+-- =========================================================
+BOOK_DOTA.DAMAGE_TYPES = {
+    PHYSICAL = 1,
+    MAGICAL  = 2,
+    PURE     = 3,
+}
+
+-- Старшие биты DamageCustom оставлены под служебные метки.
+-- Младшие два бита хранят тип урона.
+BOOK_DOTA.DAMAGE_CUSTOM_FLAGS = {
+    SOULBURN         = 256,
+    REFLECT          = 512,
+    CLEAVE           = 1024,
+    MAGIC_PROC       = 2048,
+}
+
+local DAMAGE_TYPE_MASK = 3
+
+function BOOK_DOTA.SetDamageType(dmgInfo, damageType)
+    if not dmgInfo or not damageType
+        or damageType < BOOK_DOTA.DAMAGE_TYPES.PHYSICAL
+        or damageType > BOOK_DOTA.DAMAGE_TYPES.PURE then
+        return false
+    end
+
+    local custom = dmgInfo:GetDamageCustom() or 0
+    local flags = bit.band(custom, bit.bnot(DAMAGE_TYPE_MASK))
+    dmgInfo:SetDamageCustom(bit.bor(flags, damageType))
+    return true
+end
+
+function BOOK_DOTA.GetDamageType(dmgInfo)
+    if not dmgInfo then return BOOK_DOTA.DAMAGE_TYPES.PHYSICAL end
+
+    local damageType = bit.band(dmgInfo:GetDamageCustom() or 0, DAMAGE_TYPE_MASK)
+    if damageType < BOOK_DOTA.DAMAGE_TYPES.PHYSICAL
+        or damageType > BOOK_DOTA.DAMAGE_TYPES.PURE then
+        return BOOK_DOTA.DAMAGE_TYPES.PHYSICAL
+    end
+
+    return damageType
+end
+
+function BOOK_DOTA.AddDamageFlag(dmgInfo, flag)
+    if not dmgInfo or not flag then return false end
+
+    local custom = dmgInfo:GetDamageCustom() or 0
+    dmgInfo:SetDamageCustom(bit.bor(custom, flag))
+    return true
+end
+
+function BOOK_DOTA.HasDamageFlag(dmgInfo, flag)
+    if not dmgInfo or not flag then return false end
+    return bit.band(dmgInfo:GetDamageCustom() or 0, flag) ~= 0
+end
+
 BOOK_DOTA.CUSTOM_PRICES = {
     ["weapon_book_clarity"] = 50,
 	 ["weapon_book_ward"] = 125,
@@ -159,22 +220,22 @@ BOOK_DOTA.CREEPS = {
         -- =========================================================
         -- ОБЫЧНЫЙ РЕЖИМ (PvP)
         -- =========================================================
-        health      = 97,
-        damage      = 13,
+        health      = 120,
+        damage      = 16,
         attackRange = 80,
         attackInterval = 1.2,
         speed       = 120,
         detectRange = 300,
         bounty      = 12,
-        hp_scale_per_minute  = 0.06,
-        dmg_scale_per_minute = 0.06,
+        hp_scale_per_minute  = 0.11,
+        dmg_scale_per_minute = 0.11,
 
         -- =========================================================
         -- DEFENSE-РЕЖИМ (PvE)
         -- =========================================================
         defense = {
-            health      = 97,
-            damage      = 13,
+            health      = 120,
+            damage      = 16,
             attackRange = 80,
             attackInterval = 1.2,
             speed       = 120,
@@ -196,19 +257,19 @@ BOOK_DOTA.CREEPS = {
         waveCount   = 3,
         neutralDropChance = 0.04,
 
-        health      = 74,
-        damage      = 19,
+        health      = 90,
+        damage      = 21,
         attackRange = 450,
         attackInterval = 1.5,
         speed       = 100,
         detectRange = 300,
         bounty      = 16,
-        hp_scale_per_minute  = 0.07,
-        dmg_scale_per_minute = 0.07,
+        hp_scale_per_minute  = 0.11,
+        dmg_scale_per_minute = 0.11,
 
         defense = {
-            health      = 74,
-            damage      = 19,
+            health      = 90,
+            damage      = 21,
             attackRange = 450,
             attackInterval = 1.5,
             speed       = 100,
@@ -309,8 +370,8 @@ BOOK_DOTA.CREEPS = {
         speed       = 250,
         detectRange = 350,
         bounty      = 150,
-        hp_scale_per_minute  = 0.03,
-        dmg_scale_per_minute = 0.03,
+        hp_scale_per_minute  = 0.05,
+        dmg_scale_per_minute = 0.05,
 
         defense = {
             health      = 1250,
@@ -336,19 +397,19 @@ BOOK_DOTA.CREEPS = {
         waveCount   = 3,
         neutralDropChance = 0.0,
 
-        health      = 125,
-        damage      = 12,
+        health      = 150,
+        damage      = 18,
         attackRange = 80,
         attackInterval = 1.1,
         speed       = 100,
         detectRange = 300,
         bounty      = 15,
-        hp_scale_per_minute  = 0.06,
-        dmg_scale_per_minute = 0.06,
+        hp_scale_per_minute  = 0.1,
+        dmg_scale_per_minute = 0.1,
 
         defense = {
-            health      = 125,
-            damage      = 12,
+            health      = 150,
+            damage      = 18,
             attackRange = 80,
             attackInterval = 1.1,
             speed       = 100,
@@ -370,19 +431,19 @@ BOOK_DOTA.CREEPS = {
         waveCount   = 1,
         neutralDropChance = 0.0,
 
-        health      = 75,
-        damage      = 24,
+        health      = 100,
+        damage      = 32,
         attackRange = 450,
         attackInterval = 1.4,
         speed       = 98,
         detectRange = 300,
         bounty      = 19,
-        hp_scale_per_minute  = 0.06,
-        dmg_scale_per_minute = 0.06,
+        hp_scale_per_minute  = 0.1,
+        dmg_scale_per_minute = 0.1,
 
         defense = {
-            health      = 75,
-            damage      = 24,
+            health      = 100,
+            damage      = 32,
             attackRange = 450,
             attackInterval = 1.4,
             speed       = 98,
@@ -411,15 +472,15 @@ BOOK_DOTA.CREEPS = {
         waveCount   = 1,              -- в волне её нет, спавн отдельный
         neutralDropChance = 0.0,
 
-        health      = 120,
-        damage      = 18,
+        health      = 132,
+        damage      = 24,
         attackRange = 500,
         attackInterval = 3.5,
         speed       = 80,
         detectRange = 600,
         bounty      = 22,
-        hp_scale_per_minute  = 0.06,
-        dmg_scale_per_minute = 0.06,
+        hp_scale_per_minute  = 0.1,
+        dmg_scale_per_minute = 0.1,
 
         -- Катапульта бьёт строения в 2 раза сильнее
         BuildingDamageMult = 2.0,

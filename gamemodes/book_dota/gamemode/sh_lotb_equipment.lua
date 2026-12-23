@@ -27,6 +27,36 @@ EQUIPMENT.RightSlots = { "weapon", "offhand", "ring1", "ring2" }
 --   gold        = сколько золота списывается при крафте
 -- =========================================================
 EQUIPMENT.CraftRecipes = {
+    ["ethereal_blade"] = {
+        result = "ethereal_blade",
+        ingredients = { { class = "ghost_scepter", count = 1 } },
+        gold = 250,
+    },
+    ["dagon"] = {
+        result = "dagon",
+        ingredients = { { class = "voodoo_mask", count = 1 } },
+        gold = 200,
+    },
+    ["dagon_2"] = {
+        result = "dagon_2",
+        ingredients = { { class = "dagon", count = 1 } },
+        gold = 150,
+    },
+    ["dagon_3"] = {
+        result = "dagon_3",
+        ingredients = { { class = "dagon_2", count = 1 } },
+        gold = 150,
+    },
+    ["dagon_4"] = {
+        result = "dagon_4",
+        ingredients = { { class = "dagon_3", count = 1 } },
+        gold = 150,
+    },
+    ["dagon_5"] = {
+        result = "dagon_5",
+        ingredients = { { class = "dagon_4", count = 1 } },
+        gold = 150,
+    },
     ["gleipnir"] = {
         result = "gleipnir",
         ingredients = {
@@ -182,6 +212,23 @@ EQUIPMENT.CraftRecipes = {
         ingredients = { { class = "buckler", count = 1 } },
         gold = 200,
     },
+    ["vladmirs_offering"] = {
+        result = "vladmirs_offering",
+        ingredients = {
+            { class = "morbid_mask", count = 1 },
+            { class = "ring_of_basilius", count = 1 },
+            { class = "buckler", count = 1 },
+        },
+        gold = 75,
+    },
+    ["ristuls_devotion"] = {
+        result = "ristuls_devotion",
+        ingredients = {
+            { class = "vladmirs_offering", count = 1 },
+            { class = "voodoo_mask", count = 1 },
+        },
+        gold = 75,
+    },
     ["disperser"] = {
         result = "disperser",
         ingredients = { { class = "diffusal_blade", count = 1 } },
@@ -256,7 +303,7 @@ EQUIPMENT.Definitions = {
 	["arcane_boots"] = {
     name = "Arcane Boots",
     slot = "boots",
-    desc = "+10% speed, +8 mana. Restores 8 mana to all allies within radius. 45s cooldown.",
+    desc = "Active Ability: Restores 8 mana to all allies within radius. 45s cooldown.",
     buffs = { speed = 10, mana = 8 },
     active = {
         cooldown = 45,
@@ -273,7 +320,7 @@ EQUIPMENT.Definitions = {
     ["wind_lace"] = {
         name  = "Wind Lace",
         slot  = "accessory",
-        desc  = "+5% movement speed.",
+        desc = "",
         buffs = { speed = 5 },
         rarity = "common",
     },
@@ -281,11 +328,13 @@ EQUIPMENT.Definitions = {
     ["blink_dagger"] = {
         name = "Blink Dagger",
         slot = "offhand",
-        desc = "Active: select a landing point up to 1200 units away, then activate again to blink. 12s cooldown. Damage above 2 from an enemy player interrupts the blink and applies at least 3s cooldown.",
+        desc = "Active Ability: Select a landing point up to 1200 units away, then activate again to blink. 12s cooldown. Damage above 2 from an enemy player interrupts the blink and applies at least 3s cooldown.",
         buffs = {},
         active = {
             cooldown = 12,
             blink_dagger = true,
+            sound = "dota/custom_blink_dagger.ogg", -- arrival sound
+            departure_sound = "dota/custom_blink_departure.ogg",
         },
         rarity = "rare",
     },
@@ -293,7 +342,7 @@ EQUIPMENT.Definitions = {
     ["euls_scepter_of_divinity"] = {
         name = "Eul's Scepter of Divinity",
         slot = "offhand",
-        desc = "+8% movement speed, +12 mana, +0.1 mana regeneration per second. Active: cyclone yourself or an enemy for 2.5s. Costs 6 mana. 20s cooldown.",
+        desc = "Active Ability: Cyclone yourself or an enemy for 2.5s. Costs 6 mana. 20s cooldown.",
         buffs = { speed = 8, mana = 12 },
         mana_regen_per_sec = 0.1,
         active = {
@@ -302,6 +351,7 @@ EQUIPMENT.Definitions = {
             duration = 2.5,
             range = 900,
             euls_cyclone = true,
+            sound = "dota/custom_euls_scepter.ogg",
         },
         rarity = "epic",
         crafted = true,
@@ -310,40 +360,62 @@ EQUIPMENT.Definitions = {
     ["wind_waker"] = {
         name = "Wind Waker",
         slot = "offhand",
-        desc = "+8% movement speed, +18 mana, +4 mana every 10 seconds. Active: cyclone yourself, an ally or an enemy for 2.5s. Self-cast allows movement at 300 speed while airborne. 20s cooldown.",
+        desc = "Active Ability: Cyclone yourself, an ally or an enemy for 2.5s. Self-cast allows movement at 300 speed while airborne. 20s cooldown.",
         buffs = { speed = 8, mana = 18 },
         mana_regen_per_sec = 0.4,
         active = {
             cooldown = 20, mana_cost = 6, duration = 2.5, range = 900,
             euls_cyclone = true, wind_waker = true,
+            sound = "dota/custom_wind_waker.ogg",
         },
         rarity = "legendary",
         crafted = true,
     },
+    ["black_king_bar"] = {
+        name = "Black King Bar",
+        slot = "offhand",
+        desc = "Active Ability: Gain 100% magical damage resistance and become empowered for 9s. 90s cooldown.",
+        buffs = { health = 15, armor = 15, damage = 3 },
+        active = { cooldown = 90, duration = 9, black_king_bar = true, sound = "dota/Items_black_king_bar.ogg" },
+        rarity = "epic",
+    },
+
     ["arcane_blink"] = {
         name = "Arcane Blink",
         slot = "offhand",
-        desc = "+8 mana. Blink range 1500, cooldown 9s. Teleport restores 4 mana and 15 HP.",
+        desc = "Blink Ability: Blink range 1500. Teleport restores 4 mana and 15 HP.",
         buffs = { mana = 8 },
-        active = { cooldown = 9, range = 1500, blink_dagger = true, arcane_blink = true },
+        active = {
+            cooldown = 9, range = 1500, blink_dagger = true, arcane_blink = true,
+            sound = "dota/custom_arcane_blink.ogg", -- arrival sound
+            departure_sound = "dota/custom_blink_departure.ogg",
+        },
         rarity = "epic",
         crafted = true,
     },
     ["swift_blink"] = {
         name = "Swift Blink",
         slot = "offhand",
-        desc = "+8 damage. Blink grants +10 damage and +10% movement speed for 6s.",
+        desc = "Blink Ability: Blink grants +10 damage and +10% movement speed for 6s.",
         buffs = { damage = 8 },
-        active = { cooldown = 12, range = 1200, blink_dagger = true, swift_blink = true },
+        active = {
+            cooldown = 12, range = 1200, blink_dagger = true, swift_blink = true,
+            sound = "dota/custom_swift_blink.ogg", -- arrival sound
+            departure_sound = "dota/custom_blink_departure.ogg",
+        },
         rarity = "epic",
         crafted = true,
     },
     ["overwhelming_blink"] = {
         name = "Overwhelming Blink",
         slot = "offhand",
-        desc = "+25 HP. Blink deals 25 damage and slows enemies by 10% in a 350 radius for 5s.",
+        desc = "Blink Ability: Blink deals 25 damage and slows enemies by 10% in a 350 radius for 5s.",
         buffs = { health = 25 },
-        active = { cooldown = 12, range = 1200, blink_dagger = true, overwhelming_blink = true },
+        active = {
+            cooldown = 12, range = 1200, blink_dagger = true, overwhelming_blink = true,
+            sound = "dota/custom_overwhelming_blink.ogg", -- arrival sound
+            departure_sound = "dota/custom_blink_departure.ogg",
+        },
         rarity = "epic",
         crafted = true,
     },
@@ -356,7 +428,7 @@ EQUIPMENT.Definitions = {
     ["octarine_core"] = {
         name = "Octarine Core",
         slot = "amulet",
-        desc = "+25 HP, +10 armor, +10 mana. Unique passive: reduces active equipment and teleport cooldowns by 25%.",
+        desc = "Passive Ability: Reduces active equipment and teleport cooldowns by 25%.",
         buffs = { health = 25, armor = 10, mana = 10 },
         cooldown_reduction = 0.25,
         teleport_cooldown_reduction_percent = 0.25,
@@ -366,7 +438,7 @@ EQUIPMENT.Definitions = {
     ["orb_of_frost"] = {
         name  = "Orb of Frost",
         slot  = "amulet",
-        desc  = "Passive: every 6s, an attack above 8 damage slows the target by 12% for 3s.",
+        desc = "Passive Ability: Every 6s, an attack above 8 damage slows the target by 12% for 3s.",
         buffs = {},
         frost_slow = {
             interval        = 6,
@@ -386,7 +458,7 @@ EQUIPMENT.Definitions = {
     ["orb_of_venom"] = {
         name  = "Orb of Venom",
         slot  = "amulet",
-        desc  = "Passive: every 6s, an attack above 12 damage poisons the target, dealing 6 damage per second for 4s.",
+        desc = "Passive Ability: Every 6s, an attack above 12 damage poisons the target, dealing 6 damage per second for 4s.",
         buffs = {},
         venom = {
             interval        = 6,
@@ -408,7 +480,7 @@ EQUIPMENT.Definitions = {
     ["blast_rig"] = {
         name  = "Blast Rig",
         slot  = "accessory",
-        desc  = "+10 armor. Passive: when hit, gain 100% evasion for 1s (6s cooldown).",
+        desc = "Passive Ability: when hit, gain 100% evasion for 1s. 6s cooldown.",
         buffs = { armor = 10 },
         blast_rig = {
             evasion_percent = 100,
@@ -422,7 +494,7 @@ EQUIPMENT.Definitions = {
     ["talisman_of_evasion"] = {
         name  = "Talisman of Evasion",
         slot  = "amulet",
-        desc  = "+15% evasion. Attacks have a chance to miss you.",
+        desc = "",
         buffs = {},
         evasion = 15,
         rarity = "rare",
@@ -434,7 +506,7 @@ EQUIPMENT.Definitions = {
     ["aviana_feather"] = {
         name  = "Aviana Feather",
         slot  = "accessory",
-        desc  = "+8% movement speed, +15% evasion.",
+        desc = "",
         buffs = { speed = 8 },
         evasion = 15,
         rarity = "epic",
@@ -446,18 +518,18 @@ EQUIPMENT.Definitions = {
     ["boots_of_speed"] = {
         name = "Boots of Speed",
         slot = "boots",
-        desc = "+10% movement speed.",
+        desc = "",
         buffs = { speed = 10 },
         rarity = "common",
     },
     ["phase_boots"] = {
         name = "Phase Boots",
         slot = "boots",
-        desc = "+12% speed, +15 armor, +2 damage. Active: +12% speed for 2s (10s cooldown).",
+        desc = "Active Ability: Gain +12% movement speed for 3s. 10s cooldown.",
         buffs = { speed = 12, armor = 15, damage = 2 },
         active = {
             cooldown = 10,
-            duration = 2,
+            duration = 3,
             speed_bonus_percent = 12,
             sound = "dota/Items_phase_boots_activate.ogg",
         },
@@ -467,7 +539,7 @@ EQUIPMENT.Definitions = {
     ["power_treads"] = {
         name = "Power Treads",
         slot = "boots",
-        desc = "+14% speed, +2 damage, +10 HP, +10 armor, +2 mana.",
+        desc = "",
         buffs = { speed = 14, damage = 2, health = 10, armor = 10, mana = 2 },
         rarity = "uncommon",
         crafted = true,
@@ -475,7 +547,7 @@ EQUIPMENT.Definitions = {
     ["tranquil_boots"] = {
         name = "Tranquil Boots",
         slot = "boots",
-        desc = "+10% speed. Passive: if you haven't taken damage in the last 6s — +4% extra speed and 2 HP/s regeneration.",
+        desc = "Passive Ability: If you haven't taken damage in the last 6s, gain +4% extra movement speed.",
         buffs = { speed = 10 },
         tranquil = {
             no_damage_window = 6,
@@ -488,7 +560,7 @@ EQUIPMENT.Definitions = {
     ["boots_of_travel"] = {
         name = "Boots of Travel",
         slot = "boots",
-        desc = "+15% speed. Teleport cooldown reduced by 15s. Passive: allows teleporting to allied lane creeps.",
+        desc = "Passive Ability: Allows teleporting to allied lane creeps.",
         buffs = { speed = 15 },
         teleport_cd_reduction = 15,
         teleport_target_creeps = true,
@@ -498,7 +570,7 @@ EQUIPMENT.Definitions = {
     ["boots_of_travel_2"] = {
         name = "Boots of Travel II",
         slot = "boots",
-        desc = "+20% speed. Teleport cooldown reduced by 30s. Passive: allows teleporting to allied lane creeps and allied players.",
+        desc = "Passive Ability: Allows teleporting to allied lane creeps and allied players.",
         buffs = { speed = 20 },
         teleport_cd_reduction = 30,
         teleport_target_creeps = true,
@@ -509,7 +581,7 @@ EQUIPMENT.Definitions = {
 	    ["divine_rapier"] = {
         name = "Divine Rapier",
         slot = "weapon",
-        desc = "+50 damage. 60% chance for a True Strike. Cannot be sold. Drops on death and can be picked up by anyone.",
+        desc = "Cannot be sold. Drops on death and can be picked up by anyone. Passive Ability: 60% chance for a True Strike.",
         buffs = { damage = 50 },
         true_strike = 0.60,
         no_sell = true,       -- запрет продажи
@@ -520,7 +592,7 @@ EQUIPMENT.Definitions = {
     ["monkey_king_bar"] = {
         name = "Monkey King Bar",
         slot = "weapon",
-        desc = "+8 damage, +8% speed. 90% chance for a True Strike. Passive: Attacks >10 damage have a 70% chance to deal +12 bonus damage.",
+        desc = "Passive Ability: 90% chance for a True Strike. Passive Ability: Attacks dealing more than 10 damage have a 70% chance to deal +12 bonus damage.",
         buffs = { damage = 8, speed = 8 },
         proc_chance = 0.70,
 		 true_strike = 0.90,
@@ -532,7 +604,7 @@ EQUIPMENT.Definitions = {
     ["arcane_ring"] = {
         name = "Arcane Ring",
         slot = "ring",
-        desc = "Restores 4 mana to allies nearby. 45s cooldown. +15 armor, +4 mana.",
+        desc = "Active Ability: Restores 4 mana to nearby allies. 45s cooldown.",
         buffs = { armor = 5, mana = 4 },
         active = {
             cooldown = 45,
@@ -545,22 +617,22 @@ EQUIPMENT.Definitions = {
 	    ["ring_of_aquila"] = {
         name = "Ring of Aquila",
         slot = "ring",
-        desc = "+1 damage, +5 armor.",
+        desc = "",
         buffs = { damage = 1, armor = 5 },
         rarity = "rare",
     },
     ["ring_of_basilius"] = {
         name = "Ring of Basilius",
         slot = "ring",
-        desc = "+2 mana, +5 HP, regenerates 0.5 mana per second.",
+        desc = "Passive: Restores 1 mana every 8 seconds.",
         buffs = { mana = 2, health = 5 },
-        mana_regen_per_sec = 0.5,
+        mana_regen_per_sec = 0.125,
         rarity = "uncommon",
     },
     ["essence_ring"] = {
         name = "Essence Ring",
         slot = "ring",
-        desc = "+20 HP. Active: costs 4 mana — heals 20 HP and grants +20 max HP for 6s. 15s cooldown.",
+        desc = "Active Ability: Costs 4 mana — heals 20 HP and grants +20 max HP for 6s. 15s cooldown.",
         buffs = { health = 20 },
         active = {
             cooldown    = 15,
@@ -575,7 +647,7 @@ EQUIPMENT.Definitions = {
     ["giants_ring"] = {
         name = "Giant's Ring",
         slot = "ring",
-        desc = "+3 damage, +10 HP, +5 armor.",
+        desc = "",
         buffs = { damage = 3, health = 10, armor = 5 },
         rarity = "epic",
 		crafted = true,
@@ -584,7 +656,7 @@ EQUIPMENT.Definitions = {
     ["mekansm"] = {
         name = "Mekansm",
         slot = "chest",
-        desc = "Heals allies nearby for 35 HP. 60s cooldown. +15 HP, +15 armor.",
+        desc = "Active Ability: Heals nearby allies for 35 HP. 60s cooldown.",
         buffs = { health = 15, armor = 15 },
         active = {
             cooldown = 45,
@@ -598,7 +670,7 @@ EQUIPMENT.Definitions = {
     ["guardian_greaves"] = {
         name = "Guardian Greaves",
         slot = "boots",
-        desc = "Heals allies 50 HP and gives 12 mana nearby. +25 HP, +10% speed, +25 armor, +8 mana.",
+        desc = "Active Ability: Heals nearby allies for 50 HP and restores 12 mana.",
         buffs = { health = 25, armor = 25, speed = 10, mana = 8 },
 
         active = {
@@ -615,7 +687,7 @@ EQUIPMENT.Definitions = {
     ["force_staff"] = {
         name = "Force Staff",
         slot = "offhand",
-        desc = "Pushes you forward 300 units. +15 HP, +6 mana.",
+        desc = "Active Ability: Pushes you forward 300 units.",
         buffs = { health = 15, mana = 6 },
         active = {
             cooldown = 10,
@@ -628,7 +700,7 @@ EQUIPMENT.Definitions = {
     ["force_boots"] = {
         name = "Force Boots",
         slot = "boots",
-        desc = "Pushes you forward 400 units. +25 HP, +15% speed, regen 2 HP/s.",
+        desc = "Active Ability: Pushes you forward 400 units.",
         buffs = { health = 25, speed = 15 },
 regen_flat = 2,
         active = {
@@ -644,7 +716,7 @@ regen_flat = 2,
 	    ["heart_of_tarrasque"] = {
         name = "Heart of Tarrasque",
         slot = "chest",
-        desc = "+65 HP, regen 3 HP/s.",
+        desc = "",
         buffs = { health = 65},
 regen_flat = 3,
 
@@ -655,7 +727,7 @@ regen_flat = 3,
     ["hurricane_pike"] = {
         name = "Hurricane Pike",
         slot = "offhand",
-        desc = "Pushes nearest enemy 150 units away, and yourself 150 units away from that enemy. +20 HP, +15 armor, +8 mana.",
+        desc = "Active Ability: Pushes the nearest enemy 150 units away, and yourself 150 units away from that enemy.",
         buffs = { health = 20, armor = 15, mana = 8 },
         active = {
             cooldown = 10,
@@ -672,7 +744,7 @@ regen_flat = 3,
 	    ["crystalys"] = {
         name = "Crystalys",
         slot = "weapon",
-        desc = "+4 damage. 21% chance to crit for 155% damage.",
+        desc = "Passive Ability: Grants 21% chance to deal 155% critical physical damage.",
         buffs = { damage = 4 },
         crit = {
             chance = 0.21,   -- шанс (0..1)
@@ -683,7 +755,7 @@ regen_flat = 3,
     ["daedalus"] = {
         name = "Daedalus",
         slot = "weapon",
-        desc = "+10 damage. 21% chance to crit for 195% damage.",
+        desc = "Passive Ability: Grants 21% chance to deal 195% critical physical damage.",
         buffs = { damage = 10 },
         crit = {
             chance = 0.21,
@@ -696,7 +768,7 @@ regen_flat = 3,
 	    ["crimson_guard"] = {
         name = "Crimson Guard",
         slot = "chest",
-        desc = "+25 HP, +25 armor. Passive: 50% chance to reduce incoming damage by 12. Active: +30 armor to allies nearby. 60s cooldown.",
+        desc = "Active Ability: Grants +30 armor to nearby allies. 60s cooldown.",
         buffs = { health = 25, armor = 25 },
 		 damage_block = {
             chance   = 0.50,
@@ -716,7 +788,7 @@ regen_flat = 3,
 	    ["vanguard"] = {
         name = "Vanguard",
         slot = "chest",
-        desc = "+25 HP. Passive: 50% chance to reduce incoming damage by 8.",
+        desc = "",
         buffs = { health = 25 },
         damage_block = {
             chance   = 0.50,
@@ -727,19 +799,19 @@ regen_flat = 3,
 	    ["quelling_blade"] = {
         name = "Quelling Blade",
         slot = "offhand",
-        desc = "+1 damage, +5 bonus damage to creeps. Active: Chop — instantly destroys a tree within 150 units. 4s cooldown.",
+        desc = "Passive Ability: Deal +5 damage to creeps. Active Ability: Chop — instantly destroys a tree within 150 units. 4s cooldown.",
         buffs = { damage = 1 },
         creep_bonus = 5,
-        active = { chop_tree = true, range = 150, cooldown = 4 },
+        active = { chop_tree = true, range = 150, cooldown = 4, sound = "dota/custom_tree_chop.ogg" },
         rarity = "common",
     },
     ["battle_fury"] = {
         name = "Battle Fury",
         slot = "weapon",
-        desc = "+6 damage, +2 mana. +6 bonus damage to creeps. Attacks splash 30% damage to nearby enemies. Active: Chop — instantly destroys a tree within 150 units. 3s cooldown.",
+        desc = "Passive Ability: Deal +6 damage to creeps.  Passive Ability: Attacks splash 30% damage to nearby enemies. Active Ability: Chop — instantly destroys a tree within 150 units. 3s cooldown.",
         buffs = { damage = 6, mana = 2 },
         creep_bonus = 6,
-        active = { chop_tree = true, range = 150, cooldown = 3 },
+        active = { chop_tree = true, range = 150, cooldown = 3, sound = "dota/custom_tree_chop.ogg" },
         cleave = {
             radius = 125,        -- радиус AoE
             percent = 0.30,      -- 30% урона основной атаки
@@ -752,27 +824,156 @@ regen_flat = 3,
 	    ["hand_of_midas"] = {
         name = "Hand of Midas",
         slot = "gloves",
-        desc = "+4% movement speed. Active: instantly kills an enemy or neutral creep within 550 units, granting triple creep XP and triple creep bounty plus 15 gold. Cannot target bosses, mini-bosses or Roshan. 70s cooldown.",
+        desc = "Active Ability: Instantly kills an enemy or neutral creep within 550 units, granting triple creep XP, triple creep bounty and 15 gold. Cannot target bosses, mini-bosses or Roshan. 70s cooldown.",
         buffs = { speed = 4 },
-        active = { hand_of_midas = true, range = 550, cooldown = 70 },
+        active = {
+            hand_of_midas = true, range = 550, cooldown = 70,
+            sound = "dota/custom_hand_of_midas.ogg", -- replace with your sound path
+        },
         rarity = "epic",
     },
     ["ghost_scepter"] = {
         name = "Ghost Scepter",
         slot = "weapon",
-        desc = "+15 HP, +5 mana. Active: enter a bright green ghost form for 4s. Only equipment damage and eligible spell-book damage can hurt you, but those sources deal 30% extra damage. 22s cooldown.",
+        desc = "Active Ability: Enter a Ghost Form for 4s. Only magic can hurt you, but those sources deal 30% extra damage. 22s cooldown.",
         buffs = { health = 15, mana = 5 },
-        active = { ghost_scepter = true, duration = 4, cooldown = 22 },
+        active = { ghost_scepter = true, duration = 4, cooldown = 22,
+            sound = "dota/custom_ghost_scepter.ogg",
+        },
         rarity = "rare",
+    },
+    ["ethereal_blade"] = {
+        name = "Ethereal Blade",
+        slot = "weapon",
+        desc = "Active Ability: Cast on yourself to enter Ghost Form, or launch a homing projectile at an ally or enemy. On an enemy hit: applies Ghost Form, deals 50 magical damage and slows by 50% for the duration. 600 range, 10 mana, 20s cooldown.",
+        buffs = { health = 25, mana = 15 },
+        active = {
+            ethereal_blade = true,
+            duration = 4,
+            cooldown = 20,
+            range = 600,
+            mana_cost = 10,
+            sound = "dota/custom_ghost_scepter.ogg",
+            launch_sound = "dota/items_ethereal_blade_cast.ogg",
+            hit_sound = "dota/items_item_ghost_etherealblade.ogg",
+        },
+        rarity = "legendary",
+        crafted = true,
+    },
+    ["dagon"] = {
+        name = "Dagon (Level 1)",
+        slot = "weapon",
+        desc = "Active Ability: Fires an instant magical beam dealing 60 damage (120 to creeps). 550 range, 8 mana, 27s cooldown.",
+        buffs = { health = 4, mana = 8 },
+        spell_lifesteal = { percent = 0.08, minDamage = 10 },
+        active = {
+            dagon = true,
+            level = 1,
+            damage = 60,
+            cooldown = 27,
+            range = 550,
+            mana_cost = 8,
+            sound = "dota/dagon_cast.ogg",
+        },
+        rarity = "rare",
+    },
+    ["dagon_2"] = {
+        name = "Dagon (Level 2)",
+        slot = "weapon",
+        desc = "Active Ability: Fires an instant magical beam dealing 80 damage (160 to creeps). 550 range, 10 mana, 24s cooldown.",
+        buffs = { health = 8, mana = 10 },
+        spell_lifesteal = { percent = 0.09, minDamage = 10 },
+        active = {
+            dagon = true,
+            level = 2,
+            damage = 80,
+            cooldown = 24,
+            range = 550,
+            mana_cost = 10,
+            sound = "dota/dagon_cast.ogg",
+        },
+        rarity = "epic",
+        crafted = true,
+    },
+    ["dagon_3"] = {
+        name = "Dagon (Level 3)",
+        slot = "weapon",
+        desc = "Active Ability: Fires an instant magical beam dealing 100 damage (200 to creeps). 550 range, 12 mana, 21s cooldown.",
+        buffs = { health = 12, mana = 12 },
+        spell_lifesteal = { percent = 0.10, minDamage = 10 },
+        active = {
+            dagon = true,
+            level = 3,
+            damage = 100,
+            cooldown = 21,
+            range = 550,
+            mana_cost = 12,
+            sound = "dota/dagon_cast.ogg",
+        },
+        rarity = "epic",
+        crafted = true,
+    },
+    ["dagon_4"] = {
+        name = "Dagon (Level 4)",
+        slot = "weapon",
+        desc = "Active Ability: Fires an instant magical beam dealing 120 damage (240 to creeps). 550 range, 14 mana, 18s cooldown.",
+        buffs = { health = 16, mana = 14 },
+        spell_lifesteal = { percent = 0.11, minDamage = 10 },
+        active = {
+            dagon = true,
+            level = 4,
+            damage = 120,
+            cooldown = 18,
+            range = 550,
+            mana_cost = 14,
+            sound = "dota/dagon_cast.ogg",
+        },
+        rarity = "epic",
+        crafted = true,
+    },
+    ["dagon_5"] = {
+        name = "Dagon (Level 5)",
+        slot = "weapon",
+        desc = "Active Ability: Fires an instant magical beam dealing 140 damage (280 to creeps). 550 range, 16 mana, 15s cooldown.",
+        buffs = { health = 20, mana = 16 },
+        spell_lifesteal = { percent = 0.12, minDamage = 10 },
+        active = {
+            dagon = true,
+            level = 5,
+            damage = 140,
+            cooldown = 15,
+            range = 550,
+            mana_cost = 16,
+            sound = "dota/dagon_cast.ogg",
+        },
+        rarity = "legendary",
+        crafted = true,
+    },
+    ["nullifier"] = {
+        name = "Nullifier",
+        slot = "offhand",
+        desc = "Active Ability: Launches a medium-speed homing projectile. On impact, applies a strong 4s debuff that slows movement by 20%, dispels Eul/Wind Waker and Ghost Form, and prevents positive effects from Eul, Wind Waker, Force Staff, Hurricane Pike, Ghost Scepter and self-cast Ethereal Blade. Blocked casts still consume mana and cooldown. Blocked by Black King Bar. 600 range, 10s cooldown.",
+        buffs = { armor = 25, damage = 10 },
+        active = {
+            nullifier = true,
+            cooldown = 10,
+            range = 600,
+            duration = 4,
+            projectile_speed = 600,
+            mana_cost = 0,
+            launch_sound = "dota/nullifier_cast.ogg",
+            hit_sound = "dota/nullifier_hit.ogg",
+        },
+        rarity = "legendary",
     },
 
     ["imp_claw"] = {
         name = "Imp Claw",
         slot = "offhand",
-        desc = "-6 damage. 15% chance to crit for 250% damage.",
+        desc = "Passive Ability: Grants 10% chance to deal 250% critical physical damage.",
         damage_penalty = 6,   -- штраф к урону (вычитается)
         crit = {
-            chance = 0.15,
+            chance = 0.10,
             multi  = 2.50,
         },
         rarity = "rare",
@@ -781,7 +982,7 @@ regen_flat = 3,
 	    ["armlet_of_mordiggian"] = {
         name = "Armlet of Mordiggian",
         slot = "gloves",
-        desc = "+15 armor, +2 damage. Passive: if you take more than 8 damage within the last 5s, Unholy Rage activates — you lose 2 HP/s, but gain +10 damage and +12% speed. Deactivates if HP drops below 10.",
+        desc = "Passive Ability: If you take more than 8 damage within the last 5s, Unholy Rage activates — you lose 2 HP/s, but gain +10 damage and +12% speed. Deactivates if HP drops below 10.",
         buffs = { armor = 15, damage = 2 },
         armlet = {
             no_damage_window = 5,   -- сколько секунд без урона — Armlet спит
@@ -798,8 +999,7 @@ regen_flat = 3,
     name = "Sabatons of Mordiggian",
     slot = "boots",
 
-    desc = "+30 armor, +4 damage. Active: Unholy Rage — lose 3 HP/s, gain +12 damage and +20% speed. Toggle cooldown: 2 seconds. Deactivates at 5 HP.",
-
+    desc = "Switchable Active Ability: Unholy Rage — lose 3 HP/s, gain +12 damage and +20% speed. Toggle cooldown: 2 seconds. Deactivates at 5 HP.",
     buffs = {
         speed = 12,
         armor = 30,
@@ -828,7 +1028,7 @@ regen_flat = 3,
 	    ["philosophers_stone"] = {
         name = "Philosopher's Stone",
         slot = "accessory",
-        desc = "-20 damage, +16 mana. Grants 1 gold per second while equipped.",
+        desc = "",
 		buffs = { mana = 16 },
         damage_penalty = 20,      -- штраф к урону (вычитается)
         gold_per_second = 1,      -- пассивный доход золота
@@ -838,12 +1038,12 @@ regen_flat = 3,
 	    ["radiance"] = {
         name = "Radiance",
         slot = "weapon",
-        desc = "+8 damage, +15% evasion. Burns nearby enemies for 8 damage every 1.5s (200 radius).",
+        desc = "Passive Ability: Burns nearby enemies for 12 damage every 1s (250 radius).",
         buffs = { damage = 8 },
 		evasion = 15,
         radiance = {
             radius   = 250,   -- радиус аур
-            damage   = 8,     -- урон за тик
+            damage   = 12,    -- урон за тик
             interval = 1,   -- сек между тиками
         },
         rarity = "legendary",
@@ -853,7 +1053,7 @@ regen_flat = 3,
 		    ["butterfly"] = {
         name = "Butterfly",
         slot = "weapon",
-        desc = "+10 damage, +35% evasion, +20 armor, +10% speed.",
+        desc = "",
         buffs = { damage = 10, armor = 20, speed = 10, },
 		evasion = 35,
         rarity = "legendary",
@@ -863,7 +1063,7 @@ regen_flat = 3,
     ["manta_style"] = {
         name = "Manta Style",
         slot = "weapon",
-        desc = "+4 damage, +6% speed, +4 mana. Active: spawns 2 illusions for 10s and grants 0.15s invulnerability. 25s cooldown.",
+        desc = "Active Ability: Spawns 2 illusions for 10s and grants 0.15s invulnerability. 25s cooldown.",
         buffs = { damage = 4, speed = 6, mana = 4 },
         active = {
             cooldown      = 25,
@@ -879,7 +1079,7 @@ regen_flat = 3,
 	    ["skull_basher"] = {
         name = "Skull Basher",
         slot = "weapon",
-        desc = "+15 HP, +4 damage. 15% chance to stun enemies for 1.2s on hits above 18 damage.",
+        desc = "Passive Ability: Hits dealing more than 18 damage have a 15% chance to stun enemies for 1.2s.",
         buffs = { health = 15, damage = 4 },
         bash = {
             chance    = 0.15,
@@ -891,7 +1091,7 @@ regen_flat = 3,
     ["abyssal_blade"] = {
         name = "Abyssal Blade",
         slot = "weapon",
-        desc = "+25 HP, +6 damage. 15% chance to stun for 1.2s on hits above 18 damage. Active: guaranteed stun on the player you're looking at (range 100). 40s cooldown.",
+        desc = "Passive Ability: Hits dealing more than 18 damage have a 15% chance to stun for 1.2s. Active Ability: Guarantees a stun on the player you're looking at (range 100). 40s cooldown.",
         buffs = { health = 25, damage = 6 },
         bash = {
             chance    = 0.15,
@@ -917,7 +1117,7 @@ regen_flat = 3,
     ["linken_sphere"] = {
         name  = "Linken Sphere",
         slot  = "amulet",
-        desc  = "+10 HP, +15 armor, +4 mana. Passive: every 12s, blocks a single targeted active item cast on the owner. The attacker still pays mana and full cooldown.",
+        desc = "Passive Ability: Every 12s, blocks a single targeted active item cast on the owner.",
         buffs = { health = 10, armor = 15, mana = 4 },
         linken = {
             cooldown = 12,
@@ -934,7 +1134,7 @@ regen_flat = 3,
     ["weighted_dice"] = {
         name  = "Weighted Dice",
         slot  = "accessory",
-        desc  = "+2 damage. Passive: whenever you gain 10 or more gold at once, 50% chance to gain an extra +2 gold.",
+        desc = "Passive Ability: Whenever you gain 10 or more gold at once, you have a 50% chance to gain an extra 2 gold.",
         buffs = { damage = 2 },
         weighted_dice = {
             min_gold  = 10,
@@ -947,21 +1147,39 @@ regen_flat = 3,
     ["morbid_mask"] = {
         name = "Morbid Mask",
         slot = "helmet",
-        desc = "Lifesteal: 10% of all damage above 10 is returned as HP.",
+        desc = "",
         buffs = {},
         lifesteal = {
-            percent    = 0.10,
+            percent    = 0.08,
             minDamage  = 10,
         },
         rarity = "rare",
     },
+    ["vladmirs_offering"] = {
+        name = "Vladmir's Offering",
+        slot = "helmet",
+        desc = "Aura (1200 radius): Grants nearby allies +2 physical damage, 12% physical lifesteal, +1 armor regeneration/sec (up to 10 armor), and +1 mana every 8 seconds. Aura bonuses also affect the owner. Only the strongest Vladmir/Ristul aura applies.",
+        buffs = {},
+        aura = { tier = 1, radius = 1200, damage = 2, lifesteal = 0.12, mana_regen_per_sec = 0.125, armor_regen = 1, armor_cap = 10 },
+        rarity = "epic",
+        crafted = true,
+    },
+    ["ristuls_devotion"] = {
+        name = "Ristul's Devotion",
+        slot = "helmet",
+        desc = "Aura (1200 radius): Grants nearby allies +3 physical damage, 12% physical lifesteal, 12% spell lifesteal, +1 armor regeneration/sec (up to 10 armor), and +1 mana every 8 seconds. Aura bonuses also affect the owner. Only the strongest Vladmir/Ristul aura applies.",
+        buffs = {},
+        aura = { tier = 2, radius = 1200, damage = 3, lifesteal = 0.12, spell_lifesteal = 0.12, mana_regen_per_sec = 0.125, armor_regen = 1, armor_cap = 10 },
+        rarity = "legendary",
+        crafted = true,
+    },
     ["satanic"] = {
         name = "Satanic",
         slot = "helmet",
-        desc = "+20 HP. Lifesteal: 25% of all damage above 10 is returned as HP. Active: ×4 lifesteal for 3s. 30s cooldown.",
-        buffs = { health = 20 },
+        desc = "Active Ability: Grants ×4 lifesteal for 3s. 30s cooldown.",
+        buffs = { health = 25 },
         lifesteal = {
-            percent    = 0.25,
+            percent    = 0.24,
             minDamage  = 10,
         },
         active = {
@@ -976,28 +1194,28 @@ regen_flat = 3,
     },
 	    -- =========================================================
     -- ORB OF BLIGHT
-    --   +8% к урону Artifacts-оружия (аналог Desolator, но слабее).
-    --   С Desolator не стакается — берётся ЛУЧШИЙ (см. GetArtifactsBonus).
+    --   +7% к физическому урону из любого источника.
+    --   С другими такими бонусами не стакается — берётся ЛУЧШИЙ.
     -- =========================================================
     ["orb_of_blight"] = {
         name  = "Orb of Blight",
         slot  = "amulet",
-        desc  = "Increases all damage dealt by Artifacts weapons by 7%.",
+        desc = "Passive Ability: Increases physical damage dealt from all sources by 7%.",
         buffs = {},
-        artifacts_bonus = 0.07,
+        physical_damage_bonus = 0.07,
         rarity = "rare",
     },
 
     -- =========================================================
     -- ORB OF DESTRUCTION
-    --   Нейтральный. +10% к урону Artifacts + 2 damage.
+    --   Нейтральный. +10% к физическому урону + 2 damage.
     -- =========================================================
     ["orb_of_destruction"] = {
         name  = "Orb of Destruction",
         slot  = "amulet",
-        desc  = "+2 damage. Increases all damage dealt by Artifacts weapons by 10%.",
+        desc = "Passive Ability: Increases physical damage dealt from all sources by 10%.",
         buffs = { damage = 2 },
-        artifacts_bonus = 0.10,
+        physical_damage_bonus = 0.10,
         rarity = "rare",
         neutral = true,
     },
@@ -1005,14 +1223,14 @@ regen_flat = 3,
     -- =========================================================
     -- ORB OF CORROSION
     --   Крафт: Orb of Blight + Orb of Frost + 25g.
-    --   Совмещает эффекты обоих (8% artifacts + frost slow).
+    --   Совмещает эффекты обоих (8% physical damage + frost slow).
     -- =========================================================
     ["orb_of_corrosion"] = {
         name  = "Orb of Corrosion",
         slot  = "amulet",
-        desc  = "+10 HP. Increases all damage dealt by Artifacts weapons by 8%. Passive: every 6s, an attack above 8 damage slows the target by 12% for 3s.",
+        desc = "Passive Ability: Increases physical damage dealt from all sources by 8%. Passive Ability: every 6s, an attack above 8 damage slows the target by 12% for 3s.",
         buffs = { health = 10 },
-        artifacts_bonus = 0.08,
+        physical_damage_bonus = 0.08,
         frost_slow = {
             interval        = 6,
             slow_percent    = 12,
@@ -1026,16 +1244,16 @@ regen_flat = 3,
 	    ["desolator"] = {
         name = "Desolator",
         slot = "weapon",
-        desc = "+5 damage. Increases all damage dealt by Artifacts weapons by 20%.",
-        buffs = { damage = 5 },
-        artifacts_bonus = 0.20,   -- +20% к урону оружием с SubCategory = "Artifacts"
+        desc = "Passive Ability: Increases physical damage dealt from all sources by 20%.",
+        buffs = { damage = 6 },
+        physical_damage_bonus = 0.20, -- +20% к физическому урону из любого источника
         rarity = "epic",
 		        crafted = true,
     },
 	    ["shadow_blade"] = {
         name = "Shadow Blade",
         slot = "weapon",
-        desc = "+4 damage, +6% speed. Active: invisibility for 6s (24s cd). LMB/RMB/Reload breaks it. First Artifacts hit from invis deals +6 bonus damage.",
+        desc = "Active Ability: Become invisible for 6s (24s cooldown). LMB, RMB or Reload breaks invisibility. The first Artifacts hit from invisibility deals +6 bonus damage.",
         buffs = { damage = 4, speed = 4 },
         active = {
             cooldown        = 24,
@@ -1050,7 +1268,7 @@ regen_flat = 3,
     ["silver_edge"] = {
         name = "Silver Edge",
         slot = "weapon",
-        desc = "+6 damage, +8% speed. Active: invisibility for 6s (18s cd). LMB/RMB/Reload breaks it. First Artifacts hit from invis deals +10 bonus damage.",
+        desc = "Active Ability: Become invisible for 6s (18s cooldown). LMB, RMB or Reload breaks invisibility. The first Artifacts hit from invisibility deals +10 bonus damage.",
         buffs = { damage = 6, speed = 6 },
         active = {
             cooldown        = 18,
@@ -1068,7 +1286,7 @@ regen_flat = 3,
     ["blade_mail"] = {
         name = "Blade Mail",
         slot = "chest",
-        desc = "+20 armor. Active: reflects 50% of damage taken back to attackers for 4s. 30s cooldown.",
+        desc = "Active Ability: Reflects 50% of damage taken back to attackers for 4s. 30s cooldown.",
         buffs = { armor = 20 },
         active = {
             cooldown = 30,
@@ -1082,7 +1300,7 @@ regen_flat = 3,
     ["buckler"] = {
         name = "Buckler",
         slot = "offhand",
-        desc = "+10 armor. If armor drops below 10, passively generates +1 armor per second (up to 10).",
+        desc = "",
         buffs = { armor = 10 },
         regen_armor_flat = 1,
         regen_armor_threshold = 10,
@@ -1091,7 +1309,7 @@ regen_flat = 3,
     ["diffusal_blade"] = {
         name = "Diffusal Blade",
         slot = "offhand",
-        desc = "+2 damage, +8 max mana. Passive: Attacks >16 damage burn 2 mana and deal 2 damage per mana burned. Active: Slows target for 2s (range 350). 12s cooldown.",
+        desc = "Passive Ability: Attacks dealing more than 16 damage burn 2 mana and deal 2 damage per mana burned. Active Ability: Slows the target for 2s (range 350). 12s cooldown.",
         buffs = { damage = 2, mana = 8 },
         mana_burn = 2,
         mana_burn_dmg = 2,
@@ -1108,14 +1326,14 @@ regen_flat = 3,
     ["oblivion_staff"] = {
         name = "Oblivion Staff",
         slot = "weapon",
-        desc = "+2 damage, +12 max mana, +15 health.",
+        desc = "",
         buffs = { damage = 2, mana = 12, health = 15 },
         rarity = "rare",
     },
     ["javelin"] = {
         name = "Javelin",
         slot = "offhand",
-        desc = "+2 damage. 50% chance for a True Strike. Passive: Attacks >10 damage have a 30% chance to deal +8 bonus damage. ",
+        desc = "Passive Ability: 30% chance for a True Strike. Passive Ability: attacks dealing more than 10 damage have a 30% chance to deal +8 bonus damage.",
         buffs = { damage = 2 },
         proc_chance = 0.30,
 		true_strike = 0.30, 
@@ -1126,7 +1344,7 @@ regen_flat = 3,
     ["assault_cuirass"] = {
         name = "Assault Cuirass",
         slot = "chest",
-        desc = "+30 armor, +3 damage. If armor drops below 20, passively generates +2 armor per second (up to 20). Aura: allies gain +1 armor per second (up to 20).",
+        desc = "Passive Ability: Grants an armor regeneration aura to nearby allies.",
         buffs = { damage = 3, armor = 30 },
         regen_armor_flat = 2,
         regen_armor_threshold = 20,
@@ -1137,7 +1355,7 @@ regen_flat = 3,
     ["disperser"] = {
         name = "Disperser",
         slot = "offhand",
-        desc = "+4 damage, +16 max mana. Passive: Attacks >16 damage burn 4 mana and deal 3 damage per mana burned. Active: Slows target for 3s and speeds self (range 350). 12s cooldown.",
+        desc = "Passive Ability: Attacks dealing more than 16 damage burn 4 mana and deal 3 damage per mana burned. Active Ability: Slows the target for 3s and speeds you up (range 350). 12s cooldown.",
         buffs = { damage = 4, mana = 16 },
         mana_burn = 4,
         mana_burn_dmg = 3,
@@ -1156,14 +1374,15 @@ regen_flat = 3,
     ["rod_of_atos"] = {
         name = "Rod of Atos",
         slot = "weapon",
-        desc = "+3 damage, +16 max mana, +25 health. Active: Root target for 1.8s (range 600). 20s cooldown.",
+        desc = "Active Ability: Launches a fast homing projectile that roots the target for 1.8s on impact (range 900). 20s cooldown.",
         buffs = { damage = 3, mana = 16, health = 25 },
         active = {
             cooldown = 20,
-            range = 600,
-			mana_cost = 8,
+            range = 900,
+            mana_cost = 8,
             duration = 1.8,
-            sound = "dota/Items_rod_of_atos.ogg", -- заменено
+            root_projectile = true,
+            sound = "dota/Items_rod_of_atos.ogg",
         },
         rarity = "epic",
         crafted = true,
@@ -1171,11 +1390,11 @@ regen_flat = 3,
 	    ["gleipnir"] = {
         name = "Gleipnir",
         slot = "weapon",
-        desc = "+5 damage, +20 max mana, +25 health, +15 armor. Active: Root enemies for 2s. If aimed at an enemy hero, roots them and allies within 100 units. If aimed at the ground, roots all enemies within 100 units of the impact point (range 650). 20s cooldown.",
+        desc = "Active Ability: Launches fast homing projectiles that root enemies for 2s on impact. If aimed at an enemy hero, targets them and allies within 100 units; if aimed at the ground, targets enemies within 100 units of the impact point (range 900). 20s cooldown.",
         buffs = { damage = 5, mana = 20, health = 25, armor = 15 },
         active = {
             cooldown = 20,
-            range = 650,
+            range = 900,
             duration = 2.0,
             gleipnir_aoe = true, -- Маркер для серверной логики
             mana_cost = 8,
@@ -1187,7 +1406,7 @@ regen_flat = 3,
     ["orchid_malevolence"] = {
         name = "Orchid Malevolence",
         slot = "weapon",
-        desc = "+6 damage, +16 max mana, +15 health. Active: Applies a 5s debuff (range 500) — when target takes >8 damage, they take +4 bonus damage.",
+        desc = "Active Ability: Applies a 5s debuff (range 500) — when the target takes more than 8 damage, they take +4 bonus damage.",
         buffs = { damage = 6, mana = 16, health = 15 },
         active = {
             cooldown = 20,
@@ -1204,7 +1423,7 @@ regen_flat = 3,
     ["bloodthorn"] = {
         name = "Bloodthorn",
         slot = "weapon",
-        desc = "+6 damage, +20 max mana, +20 health. Passive: Attacks >10 damage have a 30% chance to deal +8 bonus damage. 50% chance for a True Strike. Active: Applies a 5s debuff (range 500) — when target takes >8 damage, they take +8 bonus damage + target can't evade attacks.",
+        desc = "Passive Ability: Attacks dealing more than 10 damage have a 30% chance to deal +8 bonus damage. 50% chance for a True Strike. Active Ability: Applies a 5s debuff (range 500) — when the target takes more than 8 damage, they take +8 bonus damage and cannot evade attacks.",
         buffs = { damage = 6, mana = 20, health = 20 },
         proc_chance = 0.30,
 		 true_strike = 0.50,
@@ -1225,10 +1444,10 @@ regen_flat = 3,
 	    ["voodoo_mask"] = {
         name = "Voodoo Mask",
         slot = "helmet",
-        desc = "+5 HP. Spell Lifesteal: 10% of all non-Artifact damage above 10 is returned as HP.",
+        desc = "",
         buffs = { health = 5 },
         spell_lifesteal = {
-            percent    = 0.10,
+            percent    = 0.08,
             minDamage  = 10,
         },
         rarity = "rare",
@@ -1236,10 +1455,10 @@ regen_flat = 3,
         ["bloodstone"] = {
         name = "Bloodstone",
         slot = "amulet",
-        desc = "+30 HP. Spell Lifesteal: 25% of all non-Artifact damage above 10 is returned as HP. Active: x4 spell lifesteal for 4s. 30s cooldown.",
+        desc = "Active Ability: Grants ×4 spell lifesteal for 4s. 30s cooldown.",
         buffs = { health = 30 },
         spell_lifesteal = {
-            percent    = 0.25,
+            percent    = 0.24,
             minDamage  = 10,
         },
         active = {
@@ -1408,6 +1627,12 @@ EQUIPMENT.RARITY_COLORS = {
 -- МАГАЗИН: цены предметов
 -- =========================================================
 EQUIPMENT.ShopPrices = {
+    ["dagon"] = 300,
+	["dagon_2"] = 450,
+	["dagon_3"] = 600,
+	["dagon_4"] = 750,
+	["dagon_5"] = 900,
+    ["gleipnir"] = 450,
 	["arcane_boots"] = 100,
 	 ["arcane_ring"]       = 50,
     ["mekansm"]           = 150,
@@ -1435,9 +1660,12 @@ EQUIPMENT.ShopPrices = {
 	    ["orb_of_blight"]  = 100,
 
 	    ["wind_lace"]      = 50,
+    ["black_king_bar"] = 350,
     ["octarine_core"] = 400,
     ["hand_of_midas"] = 250,
     ["ghost_scepter"] = 200,
+    ["ethereal_blade"] = 450,
+    ["nullifier"] = 400,
     ["blink_dagger"]   = 250,
     ["euls_scepter_of_divinity"] = 250,
     ["wind_waker"] = 450,
@@ -1471,6 +1699,8 @@ EQUIPMENT.ShopPrices = {
 						["orb_of_corrosion"]   = 125, 
 							["linken_sphere"]   = 300, 
     ["ring_of_basilius"]  = 75,
+    ["vladmirs_offering"] = 400, -- Morbid Mask 150 + Ring of Basilius 75 + Buckler 100 + recipe 75
+    ["ristuls_devotion"] = 575, -- Vladmir's Offering 400 + Voodoo Mask 100 + recipe 75
     ["essence_ring"]      = 125,
     ["giants_ring"]       = 175,
 	    ["armlet_of_mordiggian"] = 200,

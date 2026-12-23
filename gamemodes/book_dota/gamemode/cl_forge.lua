@@ -1,12 +1,13 @@
 EQUIPMENT = EQUIPMENT or {}
 BOOK_DOTA = BOOK_DOTA or {}
 
-surface.CreateFont("Forge_Title", { font = "Segoe UI", size = 26, weight = 900 })
+surface.CreateFont("Forge_Title", { font = "Segoe UI", size = 30, weight = 900 })
 surface.CreateFont("Forge_Head",  { font = "Segoe UI", size = 17, weight = 800 })
 surface.CreateFont("Forge_Body",  { font = "Segoe UI", size = 15, weight = 500 })
 surface.CreateFont("Forge_Small", { font = "Segoe UI", size = 13, weight = 700 })
 surface.CreateFont("Forge_Tip",   { font = "Segoe UI", size = 14, weight = 600 })
-surface.CreateFont("Forge_TipHd", { font = "Segoe UI", size = 16, weight = 900 })
+surface.CreateFont("Forge_TipHd", { font = "Segoe UI", size = 18, weight = 900 })
+surface.CreateFont("Forge_Stat",  { font = "Segoe UI", size = 14, weight = 700 })
 
 local forgeFrame = nil
 local FORGE_DATA = { gold = 0, recipes = {} }
@@ -110,6 +111,102 @@ local function DrawItemIcon(x, y, w, h, class, fallbackCol, fallbackText)
     return false
 end
 
+local function FormatPercent(value)
+    return string.format("%g%%", (tonumber(value) or 0) * 100)
+end
+
+-- Собираем характеристики экипировки из её определения.
+-- В кузне отображаются только параметры экипировки, без данных SWEP.
+local function GetEquipmentStatLines(def)
+    if not istable(def) then return {} end
+
+    local lines = {}
+    local buffs = def.buffs or {}
+    local buffNames = {
+        health = "Health",
+        armor = "Armor",
+        damage = "Attack damage",
+        speed = "Movement speed",
+        mana = "Max mana",
+    }
+
+    for key, label in pairs(buffNames) do
+        local value = tonumber(buffs[key]) or 0
+        if value ~= 0 then
+            local suffix = (key == "speed") and "%" or ""
+            lines[#lines + 1] = string.format("%s: %+g%s", label, value, suffix)
+        end
+    end
+
+    local function add(label, value, suffix)
+        value = tonumber(value)
+        if value and value ~= 0 then
+            lines[#lines + 1] = string.format("%s: %g%s", label, value, suffix or "")
+        end
+    end
+
+    add("Health regeneration", def.regen, "% max HP/sec")
+    add("Health regeneration", def.regen_flat, " HP/sec")
+    if istable(def.tranquil) then
+        add("Health regeneration (after 6s without damage)", def.tranquil.regen_hp_per_sec, " HP/sec")
+    end
+    add("Armor regeneration", def.regen_armor_flat, " armor/sec")
+    add("Armor regeneration cap", def.regen_armor_threshold, " armor")
+    if def.aura_armor_regen and def.aura_armor_regen > 0 then
+        add("Ally armor regeneration aura", def.aura_armor_regen, " armor/sec")
+        add("Ally armor regeneration cap", def.aura_armor_regen_threshold or def.regen_armor_threshold, " armor")
+    end
+    add("Mana regeneration", def.mana_regen_per_sec, " mana/sec")
+    if istable(def.aura) then
+        add("Aura physical damage", def.aura.damage, "")
+        add("Aura physical lifesteal", (def.aura.lifesteal or 0) * 100, "%")
+        add("Aura spell lifesteal", (def.aura.spell_lifesteal or 0) * 100, "%")
+        add("Aura mana regeneration", def.aura.mana_regen_per_sec, " mana/sec")
+        add("Aura armor regeneration", def.aura.armor_regen, " armor/sec")
+        add("Aura armor regeneration cap", def.aura.armor_cap, " armor")
+        add("Aura radius", def.aura.radius, "")
+    end
+    add("Evasion", def.evasion, "%")
+    add("Teleport cooldown reduction", def.teleport_cd_reduction, " sec")
+    add("Bonus damage to creeps", def.creep_bonus, "")
+
+    if istable(def.lifesteal) then
+        add("Lifesteal", (def.lifesteal.percent or 0) * 100, "%")
+    end
+    if istable(def.spell_lifesteal) then
+        add("Spell lifesteal", (def.spell_lifesteal.percent or 0) * 100, "%")
+    end
+    if istable(def.damage_block) then
+        add("Damage block", def.damage_block.amount, " damage")
+        add("Block chance", (def.damage_block.chance or 0) * 100, "%")
+    end
+    if def.mana_burn then
+        add("Mana burn", def.mana_burn, " mana")
+    end
+    if def.gold_per_second then
+        add("Bonus gold", def.gold_per_second, " gold/sec")
+    end
+
+    local active = def.active
+    if istable(active) then
+        local activeParts = {}
+        if active.cooldown then activeParts[#activeParts + 1] = tostring(active.cooldown) .. "s cooldown" end
+        if active.duration then activeParts[#activeParts + 1] = tostring(active.duration) .. "s duration" end
+        if active.mana_cost then activeParts[#activeParts + 1] = tostring(active.mana_cost) .. " mana" end
+        if active.range then activeParts[#activeParts + 1] = tostring(active.range) .. " range" end
+        if #activeParts > 0 then
+            lines[#lines + 1] = "Active: " .. table.concat(activeParts, "  •  ")
+        else
+            lines[#lines + 1] = "Active ability"
+        end
+    end
+
+    if def.neutral then lines[#lines + 1] = "Neutral item" end
+    if def.crafted then lines[#lines + 1] = "Crafted equipment" end
+
+    return lines
+end
+
 local function CloseForge()
     if IsValid(forgeFrame) then forgeFrame:Remove() end
     forgeFrame = nil
@@ -128,8 +225,8 @@ end
 local function ShowItemTip(payload)
     HideTip()
 
-    local w = 300
-    local h = 130
+    local w = 380
+    local h = 230
 
     local f = vgui.Create("DPanel")
     tipFrame = f
@@ -179,9 +276,19 @@ local function ShowItemTip(payload)
         surface.SetDrawColor(THEME.cornerTop)
         surface.DrawRect(8, 54, w2 - 16, 1)
 
-        -- Описание
-        draw.DrawText(payload.desc or "", "Forge_Tip",
-            8, 60, THEME.dim, TEXT_ALIGN_LEFT)
+        -- Пустое описание не занимает место: характеристики поднимаются выше.
+        local description = string.Trim(tostring(payload.desc or ""))
+        if description ~= "" then
+            draw.DrawText(description, "Forge_Tip",
+                8, 60, THEME.value, TEXT_ALIGN_LEFT)
+        end
+
+        local statY = description ~= "" and 116 or 60
+        for _, line in ipairs(payload.stats or {}) do
+            draw.SimpleText(line, "Forge_Stat", 8, statY, THEME.value, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+            statY = statY + 17
+            if statY > h2 - 18 then break end
+        end
     end
 end
 
@@ -192,8 +299,8 @@ local function BuildRecipeRow(parent, recipe)
     local resultDef = EQUIPMENT.Definitions and EQUIPMENT.Definitions[recipe.result]
     local rarityCol = RARITY[recipe.rarity or "common"] or THEME.value
 
-    local ROW_H = 124           -- было 108
-    local ICON_SIZE = 84        -- было 68
+    local ROW_H = 244
+    local ICON_SIZE = 104
     local PAD = 10              -- было 8
 
     local row = vgui.Create("DPanel", parent)
@@ -234,6 +341,7 @@ local function BuildRecipeRow(parent, recipe)
             rarity = recipe.rarity,
             slot   = resultDef and resultDef.slot or "",
             desc   = recipe.desc or "",
+            stats  = GetEquipmentStatLines(resultDef),
         })
     end
     iconPanel.OnCursorExited = function()
@@ -249,11 +357,26 @@ local function BuildRecipeRow(parent, recipe)
     name:SetText(recipe.name .. "  (" .. (recipe.rarity or "common") .. ")")
     name:SetWrap(false)
 
+    local slotLabel = vgui.Create("DLabel", row)
+    slotLabel:SetFont("Forge_Small")
+    slotLabel:SetTextColor(THEME.dim)
+    slotLabel:SetText(string.upper((resultDef and resultDef.slot) or "EQUIPMENT") .. "  •  " .. string.upper(recipe.rarity or "common"))
+
+    local recipeDescription = string.Trim(tostring(recipe.desc or ""))
+    local hasDescription = recipeDescription ~= ""
+
     local desc = vgui.Create("DLabel", row)
     desc:SetFont("Equip_Small")
-    desc:SetTextColor(THEME.dim)
+    desc:SetTextColor(THEME.value)
     desc:SetWrap(true)
-    desc:SetText(recipe.desc or "")
+    desc:SetText(recipeDescription)
+    desc:SetVisible(hasDescription)
+
+    local statsLabel = vgui.Create("DLabel", row)
+    statsLabel:SetFont("Forge_Stat")
+    statsLabel:SetTextColor(THEME.value)
+    statsLabel:SetWrap(true)
+    statsLabel:SetText(table.concat(GetEquipmentStatLines(resultDef), "\n"))
 
     -- =========================================================
     -- Ингредиенты + тултипы
@@ -310,12 +433,10 @@ local function BuildRecipeRow(parent, recipe)
                 name   = ing.name or ing.class,
                 rarity = (ingDef and ingDef.rarity) or "common",
                 slot   = (ingDef and ingDef.slot) or "",
-                desc   = string.format(
-                    "Have: %d / %d\n%s",
-                    ing.have or 0,
-                    ing.need or 1,
-                    (ingDef and ingDef.desc) or ""
-                ),
+                desc   = "Owned: " .. tostring(ing.have or 0) .. " / " .. tostring(ing.need or 1)
+                    .. ((ingDef and string.Trim(tostring(ingDef.desc or "")) ~= "")
+                        and ("\n" .. string.Trim(tostring(ingDef.desc))) or ""),
+                stats  = GetEquipmentStatLines(ingDef),
             })
         end
         ingPanel.OnCursorExited = function()
@@ -387,16 +508,25 @@ local function BuildRecipeRow(parent, recipe)
         local textRight = btnX - 12
         local textW = math.max(textRight - leftX, 10)
 
-        name:SetPos(leftX, 8)
+        name:SetPos(leftX, 7)
         name:SetSize(textW, 26)
 
-        desc:SetPos(leftX, 34)
-        desc:SetSize(textW, 44)
+        slotLabel:SetPos(leftX, 31)
+        slotLabel:SetSize(textW, 18)
+
+        local statsY = hasDescription and 92 or 50
+        if hasDescription then
+            desc:SetPos(leftX, 50)
+            desc:SetSize(textW, 40)
+        end
+
+        statsLabel:SetPos(leftX, statsY)
+        statsLabel:SetSize(textW, 76)
 
         -- Ингредиенты
         local blockW = ING_ICON + 6 + 60
         local gap = ING_GAP
-        local iy = 86
+        local iy = hasDescription and 176 or 134
         local ix = leftX
         for _, ingPanel in ipairs(ingPanels) do
             if ix + blockW > textRight then
@@ -660,7 +790,7 @@ net.Receive("BookDota_Forge_Data", function()
 
     local f = vgui.Create("DFrame")
     forgeFrame = f
-    f:SetSize(math.min(960, ScrW() * 0.8), math.min(760, ScrH() * 0.9))
+    f:SetSize(math.min(1320, ScrW() * 0.94), math.min(880, ScrH() * 0.94))
     f:Center()
     f:SetTitle("")
     f:ShowCloseButton(false)

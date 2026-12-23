@@ -31,6 +31,59 @@ end
 -- =========================================================
 -- СБОР ВСЕХ SWEP ИЗ АДДОНА
 -- =========================================================
+local SHOP_TAG_RULES = {
+    { id = "Charged Attack", words = { "charge", "charged", "charging" } },
+    { id = "Swing Attack", words = { "swing", "slash", "slashes", "sweeping", "sweep" } },
+    { id = "AoE Attack", words = { "aoe", "area", "radius", "explosion", "explosive", "nearby enemies", "multiple enemies" } },
+    { id = "Mobility", words = { "mobility", "dash", "blink", "teleport", "leap", "jump", "movement speed", "move quickly" } },
+    { id = "Damage", words = { "damage", "attack", "strike", "critical", "crit", "bleed", "burn", "poison" } },
+    { id = "Survivability", words = { "heal", "healing", "health", "armor", "shield", "resist", "invulnerab", "damage reduction", "evasion" } },
+    { id = "Crowd Control", words = { "stun", "slow", "freeze", "root", "pull", "knockback", "knock back", "silence", "immobil" } },
+    { id = "Summoning", words = { "summon", "summoning", "turret", "minion", "creature", "companion" } },
+    { id = "Ranged Attack", words = { "projectile", "ranged", "throw", "shoot", "bullet", "missile", "arrow" } },
+    { id = "Support", words = { "ally", "allies", "team", "support", "mana restore", "buff", "aura" } },
+    { id = "Utility", words = { "utility", "vision", "reveal", "dispel", "steal", "resource", "gather" } },
+}
+
+local function BuildShopWeaponTags(wep)
+    local tags, seen = {}, {}
+    local function AddTag(tag)
+        if not isstring(tag) or tag == "" then return end
+        if seen[string.lower(tag)] then return end
+        seen[string.lower(tag)] = true
+        tags[#tags + 1] = tag
+    end
+
+    -- Ручные теги полностью заменяют автоопределение.
+    -- Пример в файле SWEP:
+    -- SWEP.ShopTags = { "Damage", "Mobility", "AoE Attack" }
+    if istable(wep.ShopTags) then
+        for _, tag in ipairs(wep.ShopTags) do AddTag(tag) end
+        if #tags > 0 then
+            return tags
+        end
+    end
+
+    -- Если ручные теги не заданы (или список пустой), используем автоопределение.
+    local text = string.lower(table.concat({
+        tostring(wep.Purpose or ""),
+        tostring(wep.Instructions or wep.Instruction or ""),
+        tostring(wep.PrintName or ""),
+        tostring(wep.SubCategory or ""),
+    }, " "))
+
+    for _, rule in ipairs(SHOP_TAG_RULES) do
+        for _, word in ipairs(rule.words) do
+            if string.find(text, word, 1, true) then
+                AddTag(rule.id)
+                break
+            end
+        end
+    end
+
+    return tags
+end
+
 function BOOK_DOTA:GetShopWeapons(shopCategories)
     local list = {}
 
@@ -72,6 +125,8 @@ function BOOK_DOTA:GetShopWeapons(shopCategories)
             price = BOOK_DOTA:GetWeaponPrice(classname),
             model = wep.WorldModel or "",
             purpose = wep.Purpose or "",
+            instruction = wep.Instructions or wep.Instruction or "",
+            tags = BuildShopWeaponTags(wep),
         }
     end
 
@@ -192,6 +247,25 @@ function BOOK_DOTA:CanBuy(ply, wep)
     return true
 end
 -- =========================================================
+-- =========================================================
+-- ПОДСЧЁТ SWEP В ИНВЕНТАРЕ
+-- =========================================================
+function BOOK_DOTA:GetWeaponInventoryCount(ply)
+    if not IsValid(ply) then return 0 end
+
+    local count = 0
+    for _, wep in ipairs(ply:GetWeapons()) do
+        if not IsValid(wep) then continue end
+        local class = wep:GetClass()
+        if class ~= "weapon_book_throwing_kniver"
+            and class ~= "weapon_book_arcane_sword" then
+            count = count + 1
+        end
+    end
+
+    return count
+end
+
 function BOOK_DOTA:OpenShop(ply)
     if not IsValid(ply) then return end
     local data = BOOK_DOTA.State.players[ply:SteamID64()]
@@ -228,6 +302,10 @@ function BOOK_DOTA:OpenShop(ply)
             { id = "socket_cell", class = "book_dota_gem_tool_socket_cell", name = "Gem Socket Cell", desc = "Permanently adds one extra gem socket to one item. One use per item.", price = 200 },
         },
         equipment = BOOK_DOTA:GetEquipmentShopList(ply),
+        equipmentInventoryCount = #(ply.EquipInventory or {}),
+        equipmentInventoryMax = 10,
+        weaponInventoryCount = BOOK_DOTA:GetWeaponInventoryCount(ply),
+        weaponInventoryMax = BOOK_DOTA.CONFIG.MAX_WEAPONS or 6,
     })
 net.Send(ply)
 end
@@ -347,6 +425,8 @@ net.Receive("BookDota_ShopGold_Request", function(_, ply)
     local gold = math.Clamp(math.floor(tonumber(BOOK_DOTA:GetPlayerGold(ply)) or 0), 0, 65535)
     net.Start("BookDota_ShopGold_Sync")
         net.WriteUInt(gold, 16)
+        net.WriteUInt(math.Clamp(#(ply.EquipInventory or {}), 0, 255), 8)
+        net.WriteUInt(math.Clamp(BOOK_DOTA:GetWeaponInventoryCount(ply), 0, 255), 8)
     net.Send(ply)
 end)
 
@@ -379,6 +459,39 @@ function BOOK_DOTA:GetEquipmentShopList(ply)
             continue                       -- есть рецепт и не компонент → только кузня
         end
         if EQUIPMENT.CanRoleBuy(data.role, def.slot) then
+        local stats = table.Copy(def.buffs or {})
+        if isnumber(def.evasion) then stats.evasion = def.evasion end
+        if isnumber(def.regen) then stats.regen = def.regen end
+        if isnumber(def.regen_flat) then stats.regen_flat = def.regen_flat end
+        if isnumber(def.regen_armor_flat) then stats.regen_armor_flat = def.regen_armor_flat end
+        if isnumber(def.regen_armor_threshold) then stats.regen_armor_threshold = def.regen_armor_threshold end
+        if isnumber(def.aura_armor_regen) then stats.aura_armor_regen = def.aura_armor_regen end
+        if isnumber(def.aura_armor_regen) then
+            stats.aura_armor_regen = def.aura_armor_regen
+            stats.aura_armor_regen_threshold = def.aura_armor_regen_threshold or def.regen_armor_threshold
+        end
+        if istable(def.tranquil) and isnumber(def.tranquil.regen_hp_per_sec) then
+            stats.conditional_regen_hp_per_sec = def.tranquil.regen_hp_per_sec
+        end
+        if istable(def.lifesteal) and isnumber(def.lifesteal.percent) then
+            stats.lifesteal_percent = def.lifesteal.percent
+        end
+        if istable(def.spell_lifesteal) and isnumber(def.spell_lifesteal.percent) then
+            stats.spell_lifesteal_percent = def.spell_lifesteal.percent
+        end
+        if istable(def.aura) then
+            stats.aura_damage = def.aura.damage
+            stats.aura_lifesteal_percent = def.aura.lifesteal
+            stats.aura_spell_lifesteal_percent = def.aura.spell_lifesteal
+            stats.aura_mana_regen_per_sec = def.aura.mana_regen_per_sec
+            stats.aura_armor_regen = def.aura.armor_regen
+            stats.aura_armor_cap = def.aura.armor_cap
+        end
+        if isnumber(def.mana_regen_per_sec) then stats.mana_regen_per_sec = def.mana_regen_per_sec end
+        if isnumber(def.cooldown_reduction) then stats.cooldown_reduction = def.cooldown_reduction end
+        if isnumber(def.teleport_cooldown_reduction_percent) then
+            stats.teleport_cooldown_reduction_percent = def.teleport_cooldown_reduction_percent
+        end
         list[#list + 1] = {
             class = classname,
             name = def.name,
@@ -386,6 +499,7 @@ function BOOK_DOTA:GetEquipmentShopList(ply)
             rarity = def.rarity,
             price = EQUIPMENT.ShopPrices[classname] or 100,
             desc = def.desc,
+            stats = stats,
         }
     end
 end

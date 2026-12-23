@@ -83,6 +83,7 @@ end
         dmg:SetAttacker(IsValid(owner) and owner or self)
         dmg:SetInflictor(self)
         dmg:SetDamageType(DMG_SLASH)
+        BOOK_DOTA.SetDamageType(dmg, BOOK_DOTA.DAMAGE_TYPES.PHYSICAL)
         dmg:SetDamagePosition(hitPos or self:GetPos())
         dmg:SetDamageForce(self.Direction * self.Speed * 0.1)
         target:TakeDamageInfo(dmg)

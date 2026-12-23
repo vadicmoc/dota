@@ -1144,9 +1144,26 @@ hook.Add("HUDPaint", "BookDota_ActiveItemHUD", function()
     if manaCost > 0 then
         local currentMana = ply:GetAmmoCount("book_mana")
         local hasMana = currentMana >= manaCost
-        local manaCol = hasMana and Color(100, 200, 255, 240) or Color(255, 80, 80, 240)
-        draw.SimpleTextOutlined(manaCost, "BookDota_ActiveSmall", ax + BOX - 4, ay + 4,
-            manaCol, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP, 1, Color(0, 0, 0, 200))
+        local manaCol = hasMana and Color(100, 200, 255, 245) or Color(255, 80, 80, 245)
+
+        -- Стоимость маны отдельной плашкой над иконкой активного предмета.
+        local manaText = tostring(manaCost)
+        surface.SetFont("Equip_Small")
+        local textW, textH = surface.GetTextSize(manaText)
+        local badgeW = textW + 12
+        local badgeH = textH + 4
+        local badgeX = cx - badgeW / 2
+        local badgeY = ay - badgeH - 5
+
+        draw.RoundedBox(3, badgeX - 1, badgeY - 1, badgeW + 2, badgeH + 2,
+            Color(0, 0, 0, 210))
+        draw.RoundedBox(2, badgeX, badgeY, badgeW, badgeH,
+            Color(12, 18, 24, 245))
+        surface.SetDrawColor(manaCol.r, manaCol.g, manaCol.b, 230)
+        surface.DrawOutlinedRect(badgeX, badgeY, badgeW, badgeH, 1)
+        draw.SimpleTextOutlined(manaText, "Equip_Small",
+            cx, badgeY + badgeH / 2, manaCol,
+            TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, Color(0, 0, 0, 230))
     end
 
     if left > 0 then
@@ -1274,6 +1291,85 @@ end)
 
 
 -- =========================================================
+-- ACTIVE AURAS HUD
+-- Shows only aura effects that currently apply to the local player.
+-- =========================================================
+local ActiveAuraHUD = {}
+
+net.Receive("Equip_ActiveAuras", function()
+    ActiveAuraHUD = net.ReadTable() or {}
+end)
+
+local ACTIVE_AURA_INFO = {
+    assault_cuirass = { name = "Assault Cuirass", icon = "dota/assault_cuirass.png", color = Color(190, 205, 220) },
+    vladmirs_offering = { name = "Vladmir's Offering", icon = "dota/vladmirs_offering.png", color = Color(190, 65, 65) },
+    ristuls_devotion = { name = "Ristul's Devotion", icon = "dota/ristuls_devotion.png", color = Color(190, 75, 220) },
+    radiance = { name = "Radiance", icon = "dota/radiance.png", color = Color(255, 175, 55) },
+    fountain_regen = { name = "Fountain Regeneration", icon = "icon16/heart.png", color = Color(100, 220, 130) },
+    outpost_regen = { name = "Outpost Regeneration", icon = "icon16/flag_blue.png", color = Color(100, 180, 255) },
+}
+local ActiveAuraMaterials = {}
+
+local function GetActiveAuraMaterial(path)
+    if ActiveAuraMaterials[path] ~= nil then return ActiveAuraMaterials[path] or nil end
+    local mat = Material(path, "smooth mips")
+    if not mat or mat:IsError() then
+        ActiveAuraMaterials[path] = false
+        return nil
+    end
+    ActiveAuraMaterials[path] = mat
+    return mat
+end
+
+hook.Add("HUDPaint", "BookDota_ActiveAurasHUD", function()
+    local ply = LocalPlayer()
+    if not IsValid(ply) or not ply:Alive() or ply:GetNWBool("InLobby", false) then return end
+    local team = ply:Team()
+    if team ~= 2 and team ~= 3 then return end
+
+    local order = {
+        "assault_cuirass",
+        "vladmirs_offering",
+        "ristuls_devotion",
+        "fountain_regen",
+        "outpost_regen",
+        "radiance",
+    }
+    local x, y = 22, ScrH() * 0.30
+    local iconSize, rowH, panelW = 30, 36, 240
+    local count = 0
+    for _, id in ipairs(order) do
+        if ActiveAuraHUD[id] then count = count + 1 end
+    end
+    if count == 0 then return end
+
+    for _, id in ipairs(order) do
+        if not ActiveAuraHUD[id] then continue end
+        local info = ACTIVE_AURA_INFO[id]
+        if not info then continue end
+
+        draw.RoundedBox(3, x, y, panelW, rowH, Color(8, 10, 13, 205))
+        surface.SetDrawColor(info.color.r, info.color.g, info.color.b, 230)
+        surface.DrawOutlinedRect(x, y, panelW, rowH, 1)
+
+        local mat = GetActiveAuraMaterial(info.icon)
+        if mat then
+            surface.SetMaterial(mat)
+            surface.SetDrawColor(255, 255, 255, 255)
+            surface.DrawTexturedRect(x + 3, y + 3, iconSize, iconSize)
+        else
+            draw.SimpleText(string.sub(info.name, 1, 1), "Equip_Item",
+                x + iconSize / 2 + 3, y + rowH / 2, info.color, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        end
+
+        draw.SimpleText(info.name, "Equip_Small",
+            x + iconSize + 10, y + rowH / 2, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+
+        y = y + rowH + 4
+    end
+end)
+
+-- =========================================================
 -- SILENCE HUD: показываем «SILENCED», пока висит Orchid/Bloodthorn
 -- =========================================================
 hook.Add("HUDPaint", "BookDota_SilenceHUD", function()
@@ -1388,3 +1484,274 @@ hook.Add("PostDrawTranslucentRenderables", "BookDota_BlinkSelectionMarker", func
 end)
 
 
+
+
+// =========================================================
+// BLACK KING BAR: visual-only 1.25x scale and golden glow
+// =========================================================
+hook.Add("PrePlayerDraw", "BookDota_BlackKingBarVisual", function(ply)
+    if not IsValid(ply) then return end
+    if not ply:GetNWBool("BookDota_BlackKingBarActive", false) then
+        if ply._BookDotaBKBMatrixApplied then
+            ply:DisableMatrix("RenderMultiply")
+            ply._BookDotaBKBMatrixApplied = nil
+        end
+        return
+    end
+
+    if not ply._BookDotaBKBMatrix then
+        local matrix = Matrix()
+        matrix:Scale(Vector(1.25, 1.25, 1.25))
+        ply._BookDotaBKBMatrix = matrix
+    end
+    if not ply._BookDotaBKBMatrixApplied then
+        ply:EnableMatrix("RenderMultiply", ply._BookDotaBKBMatrix)
+        ply._BookDotaBKBMatrixApplied = true
+    end
+    ply._BookDotaBKBColorApplied = true
+    render.SetColorModulation(1, 0.86, 0.28)
+end)
+
+hook.Add("PostPlayerDraw", "BookDota_BlackKingBarVisualReset", function(ply)
+    if not IsValid(ply) then return end
+    if ply._BookDotaBKBColorApplied then
+        render.SetColorModulation(1, 1, 1)
+        ply._BookDotaBKBColorApplied = nil
+    end
+end)
+
+hook.Add("PreDrawHalos", "BookDota_BlackKingBarGlow", function()
+    local affected = {}
+    for _, ply in ipairs(player.GetAll()) do
+        if IsValid(ply) and ply:GetNWBool("BookDota_BlackKingBarActive", false) then
+            affected[#affected + 1] = ply
+        end
+    end
+    if #affected > 0 then
+        halo.Add(affected, Color(255, 220, 65), 3, 3, 2, true, true)
+    end
+end)
+
+-- =========================================================
+-- NULLIFIER: purple particles around debuffed players.
+-- The server replicates BookDota_NullifierVisual; particles
+-- are created clientside to avoid networking every particle.
+-- =========================================================
+do
+    local nextNullifierParticle = {}
+
+    hook.Add("Think", "BookDota_NullifierPurpleParticles", function()
+        local now = CurTime()
+
+        for _, ply in ipairs(player.GetAll()) do
+            if IsValid(ply) and ply:Alive()
+                and ply:GetNWBool("BookDota_NullifierVisual", false) then
+
+                if (nextNullifierParticle[ply] or 0) <= now then
+                    nextNullifierParticle[ply] = now + 0.08
+
+                    local center = ply:WorldSpaceCenter()
+                    local emitter = ParticleEmitter(center)
+                    if emitter then
+                        for i = 1, 2 do
+                            local pos = center + Vector(
+                                math.Rand(-15, 15),
+                                math.Rand(-15, 15),
+                                math.Rand(-28, 28)
+                            )
+                            local particle = emitter:Add("sprites/light_glow02_add", pos)
+                            if particle then
+                                particle:SetVelocity(Vector(
+                                    math.Rand(-22, 22),
+                                    math.Rand(-22, 22),
+                                    math.Rand(25, 65)
+                                ))
+                                particle:SetDieTime(math.Rand(0.35, 0.65))
+                                particle:SetStartAlpha(210)
+                                particle:SetEndAlpha(0)
+                                particle:SetStartSize(math.Rand(3, 6))
+                                particle:SetEndSize(0)
+                                particle:SetColor(175, 65, 255)
+                                particle:SetRoll(math.Rand(0, 360))
+                                particle:SetRollDelta(math.Rand(-2, 2))
+                                particle:SetAirResistance(25)
+                                particle:SetGravity(Vector(0, 0, 12))
+                            end
+                        end
+                        emitter:Finish()
+                    end
+                end
+            else
+                nextNullifierParticle[ply] = nil
+            end
+        end
+    end)
+end
+
+
+-- =========================================================
+-- GHOST SCEPTER / ETHEREAL BLADE: green particles around
+-- players affected by Ghost Form. Both items share the same
+-- replicated state, so this also covers Ethereal Blade hits.
+-- =========================================================
+do
+    local nextGhostParticle = {}
+
+    hook.Add("Think", "BookDota_GhostFormGreenParticles", function()
+        local now = CurTime()
+
+        for _, ply in ipairs(player.GetAll()) do
+            if IsValid(ply) and ply:Alive()
+                and ply:GetNWBool("BookDota_GhostScepterActive", false) then
+
+                if (nextGhostParticle[ply] or 0) <= now then
+                    nextGhostParticle[ply] = now + 0.08
+
+                    local center = ply:WorldSpaceCenter()
+                    local emitter = ParticleEmitter(center)
+                    if emitter then
+                        for i = 1, 2 do
+                            local pos = center + Vector(
+                                math.Rand(-15, 15),
+                                math.Rand(-15, 15),
+                                math.Rand(-28, 28)
+                            )
+                            local particle = emitter:Add("sprites/light_glow02_add", pos)
+                            if particle then
+                                particle:SetVelocity(Vector(
+                                    math.Rand(-22, 22),
+                                    math.Rand(-22, 22),
+                                    math.Rand(25, 65)
+                                ))
+                                particle:SetDieTime(math.Rand(0.35, 0.65))
+                                particle:SetStartAlpha(210)
+                                particle:SetEndAlpha(0)
+                                particle:SetStartSize(math.Rand(3, 6))
+                                particle:SetEndSize(0)
+                                particle:SetColor(65, 255, 95)
+                                particle:SetRoll(math.Rand(0, 360))
+                                particle:SetRollDelta(math.Rand(-2, 2))
+                                particle:SetAirResistance(25)
+                                particle:SetGravity(Vector(0, 0, 12))
+                            end
+                        end
+                        emitter:Finish()
+                    end
+                end
+            else
+                nextGhostParticle[ply] = nil
+            end
+        end
+    end)
+end
+
+
+
+-- =========================================================
+-- DAGON: randomized, continuously writhing yellow-orange-red beams.
+-- Every cast gets its own set of ray shapes and animation parameters.
+-- =========================================================
+do
+    local dagonBeams = {}
+    local dagonBeamMaterial = Material("cable/redlaser")
+    local DAGON_BEAM_LIFETIME = 0.32
+
+    net.Receive("BookDota_DagonBeam", function()
+        local startPos = net.ReadVector()
+        local endPos = net.ReadVector()
+        local level = math.Clamp(net.ReadUInt(3), 1, 5)
+        local rayCount = level
+        local rays = {}
+
+        for ray = 1, rayCount do
+            -- Slightly randomized fan spread; each ray also gets a unique
+            -- curve, vibration frequency and animation phase per cast.
+            local baseSpread = (ray - (rayCount + 1) / 2) * 5
+            rays[ray] = {
+                spread = baseSpread + math.Rand(-3.5, 3.5),
+                phase = math.Rand(0, math.pi * 2),
+                phase2 = math.Rand(0, math.pi * 2),
+                waveFreq = math.Rand(3.5, 7.5),
+                detailFreq = math.Rand(8, 15),
+                amplitude = math.Rand(5, 13),
+                detailAmplitude = math.Rand(2, 5),
+                shakeAmplitude = math.Rand(1.5, 4.5),
+                shakeSpeed = math.Rand(18, 30),
+                animSpeed = math.Rand(5, 10),
+                verticalBias = math.Rand(-2.5, 2.5),
+            }
+        end
+
+        dagonBeams[#dagonBeams + 1] = {
+            startPos = startPos,
+            endPos = endPos,
+            rays = rays,
+            dieTime = CurTime() + DAGON_BEAM_LIFETIME,
+        }
+    end)
+
+    hook.Add("PostDrawTranslucentRenderables", "BookDota_DagonBeamVisual", function()
+        local now = CurTime()
+        render.SetMaterial(dagonBeamMaterial)
+
+        for i = #dagonBeams, 1, -1 do
+            local beam = dagonBeams[i]
+            if now >= beam.dieTime then
+                table.remove(dagonBeams, i)
+                continue
+            end
+
+            local delta = beam.endPos - beam.startPos
+            local length = delta:Length()
+            if length <= 1 then
+                table.remove(dagonBeams, i)
+                continue
+            end
+
+            local direction = delta / length
+            local reference = math.abs(direction.z) > 0.92
+                and Vector(0, 1, 0) or Vector(0, 0, 1)
+            local side = direction:Cross(reference):GetNormalized()
+            local up = direction:Cross(side):GetNormalized()
+            local segments = 24
+            local fade = math.Clamp((beam.dieTime - now) / DAGON_BEAM_LIFETIME, 0, 1)
+
+            for rayIndex, ray in ipairs(beam.rays) do
+                local function BeamPoint(t)
+                    -- Large irregular bends form the main crooked path.
+                    local mainWave = math.sin(t * math.pi * ray.waveFreq
+                        + ray.phase + now * ray.animSpeed) * ray.amplitude
+                    local detailWave = math.sin(t * math.pi * ray.detailFreq
+                        + ray.phase2 - now * ray.animSpeed * 1.7) * ray.detailAmplitude
+
+                    -- Higher-frequency motion makes the beam visibly shake
+                    -- and writhe instead of keeping a static lightning shape.
+                    local shake = math.sin(t * math.pi * 19
+                        + now * ray.shakeSpeed + ray.phase2) * ray.shakeAmplitude
+                    local verticalWave = math.sin(t * math.pi * (ray.waveFreq + 2)
+                        - ray.phase + now * ray.animSpeed * 1.3) * ray.amplitude * 0.45
+
+                    local sideOffset = mainWave + detailWave + shake + ray.spread
+                    local upOffset = verticalWave + ray.verticalBias
+                        + math.cos(t * math.pi * 13 + ray.phase + now * ray.shakeSpeed * 0.7)
+                            * ray.shakeAmplitude * 0.65
+
+                    return beam.startPos + delta * t
+                        + side * sideOffset + up * upOffset
+                end
+
+                for segment = 0, segments - 1 do
+                    local t1 = segment / segments
+                    local t2 = (segment + 1) / segments
+                    local p1 = BeamPoint(t1)
+                    local p2 = BeamPoint(t2)
+
+                    local outerWidth = 12 + rayIndex * 0.4
+                    render.DrawBeam(p1, p2, outerWidth, 0, 1, Color(220, 35, 10, 165 * fade))
+                    render.DrawBeam(p1, p2, 7, 0, 1, Color(255, 115, 15, 230 * fade))
+                    render.DrawBeam(p1, p2, 2.8, 0, 1, Color(255, 235, 95, 255 * fade))
+                end
+            end
+        end
+    end)
+end

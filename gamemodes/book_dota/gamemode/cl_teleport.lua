@@ -426,9 +426,12 @@ end)
 -- =========================================================
 -- TELEPORT DESTINATION HOLOGRAMS
 -- Blue translucent copy of the channeling player, visible to everyone.
+-- Material and color are applied to the clientside model itself.
+-- Avoid global render overrides: they can leak into sky/world rendering.
 -- =========================================================
 local teleportGhosts = {}
-local ghostMaterial = Material("models/debug/debugwhite")
+local GHOST_MATERIAL = "models/debug/debugwhite"
+local GHOST_COLOR = Color(31, 184, 255, 87)
 
 local function RemoveTeleportGhost(casterIndex)
     local ghost = teleportGhosts[casterIndex]
@@ -461,6 +464,10 @@ net.Receive("BookDota_Teleport_Ghost", function()
 
     ghostModel:SetNoDraw(true)
     ghostModel:SetSkin(caster:GetSkin() or 0)
+    ghostModel:SetMaterial(GHOST_MATERIAL)
+    ghostModel:SetColor(GHOST_COLOR)
+    ghostModel:SetRenderMode(RENDERMODE_TRANSALPHA)
+
     for _, bodygroup in ipairs(caster:GetBodyGroups() or {}) do
         ghostModel:SetBodygroup(bodygroup.id, caster:GetBodygroup(bodygroup.id))
     end
@@ -485,26 +492,20 @@ hook.Add("PostDrawTranslucentRenderables", "BookDota_Teleport_GhostRender", func
 
         local target = ghost.targetIndex > 0 and Entity(ghost.targetIndex) or nil
         local basePos = IsValid(target) and target:GetPos() or ghost.targetPos
-        local topZ = 48
+        if not isvector(basePos) then
+            RemoveTeleportGhost(casterIndex)
+            continue
+        end
 
+        local topZ = 48
         if IsValid(target) and target.OBBMaxs then
             topZ = math.max(target:OBBMaxs().z, 24) + 10
         end
 
-        local pos = basePos + Vector(0, 0, topZ)
-        model:SetPos(pos)
+        model:SetPos(basePos + Vector(0, 0, topZ))
         model:SetAngles(Angle(0, caster:EyeAngles().y, 0))
         model:SetupBones()
-
-        render.SuppressEngineLighting(true)
-        render.MaterialOverride(ghostMaterial)
-        render.SetColorModulation(0.12, 0.72, 1)
-        render.SetBlend(0.34)
         model:DrawModel()
-        render.SetBlend(1)
-        render.SetColorModulation(1, 1, 1)
-        render.MaterialOverride(nil)
-        render.SuppressEngineLighting(false)
     end
 end)
 

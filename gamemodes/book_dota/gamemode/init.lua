@@ -283,6 +283,11 @@ if SERVER then
     resource.AddFile("sound/dota/Items_blade_fury.ogg")
     resource.AddFile("sound/dota/Items_arcane_ring.ogg")
     resource.AddFile("sound/dota/Items_abyssal_blade.ogg")
+    -- Custom Nullifier sounds (add these files later).
+    resource.AddFile("sound/dota/nullifier_cast.ogg")
+    resource.AddFile("sound/dota/nullifier_hit.ogg")
+    -- Custom Dagon cast sound (add this file later).
+    resource.AddFile("sound/dota/dagon_cast.ogg")
 
     -- Звуки получения урона/таргета
     resource.AddFile("sound/dota/Items_mek_target01.ogg")

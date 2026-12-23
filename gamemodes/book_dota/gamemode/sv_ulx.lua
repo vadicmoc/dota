@@ -493,6 +493,72 @@ local function TryRegisterULX()
         },
     })
 
+    -- Give equipment to a selected player's inventory, or give and equip it.
+    local equipmentCompletions = {}
+    if EQUIPMENT and EQUIPMENT.Definitions then
+        for classname in pairs(EQUIPMENT.Definitions) do
+            equipmentCompletions[#equipmentCompletions + 1] = classname
+        end
+        table.sort(equipmentCompletions)
+    end
+
+    local function GiveEquipment(calling_ply, target, classname, equipNow)
+        if not IsValid(target) or not target:IsPlayer() then
+            Tell(calling_ply, "Invalid target player.")
+            return
+        end
+        if not EQUIPMENT or not EQUIPMENT.Definitions or not EQUIPMENT.Definitions[classname] then
+            Tell(calling_ply, "Unknown equipment item: " .. tostring(classname))
+            return
+        end
+        if not EQUIPMENT.GiveItem or not EQUIPMENT.GiveItem(target, classname) then
+            Tell(calling_ply, "Could not give " .. classname .. " to " .. target:Nick() .. ".")
+            return
+        end
+
+        if equipNow then
+            if EQUIPMENT.Equip and EQUIPMENT.Equip(target, classname) then
+                local message = "Gave and equipped " .. classname .. " on " .. target:Nick() .. "."
+                Tell(calling_ply, message)
+                if target ~= calling_ply then Tell(target, "An administrator gave and equipped " .. classname .. " on you.") end
+            else
+                local message = "Gave " .. classname .. " to " .. target:Nick() .. "'s inventory, but it could not be equipped."
+                Tell(calling_ply, message)
+                if target ~= calling_ply then Tell(target, "You received " .. classname .. " in your equipment inventory, but it could not be equipped.") end
+            end
+        else
+            local message = "Gave " .. classname .. " to " .. target:Nick() .. "'s equipment inventory."
+            Tell(calling_ply, message)
+            if target ~= calling_ply then Tell(target, "You received " .. classname .. " in your equipment inventory.") end
+        end
+    end
+
+    AddCommand("equipgive", function(calling_ply, target, classname)
+        GiveEquipment(calling_ply, target, classname, false)
+    end, "Gives equipment to a player's equipment inventory.", {
+        { type = ULib.cmds.PlayerArg, hint = "player" },
+        {
+            type = ULib.cmds.StringArg,
+            hint = "equipment",
+            completes = equipmentCompletions,
+            error = "Unknown equipment: %s",
+            ULib.cmds.restrictToCompletes,
+        },
+    })
+
+    AddCommand("equipequip", function(calling_ply, target, classname)
+        GiveEquipment(calling_ply, target, classname, true)
+    end, "Gives equipment to a player and immediately equips it.", {
+        { type = ULib.cmds.PlayerArg, hint = "player" },
+        {
+            type = ULib.cmds.StringArg,
+            hint = "equipment",
+            completes = equipmentCompletions,
+            error = "Unknown equipment: %s",
+            ULib.cmds.restrictToCompletes,
+        },
+    })
+
     -- Принудительно возродить игрока.
     AddCommand("respawn", function(calling_ply, target)
         if not IsValid(target) then
@@ -739,6 +805,45 @@ local function TryRegisterULX()
         net.Send(calling_ply)
     end, "Opens the game configuration and map autogeneration editor.")
     gameEditorCommand:defaultAccess(ULib.ACCESS_ADMIN)
+
+
+    -- Toggle WTF mode for one player: infinite mana and no active-item cooldowns.
+    AddCommand("wtf", function(calling_ply, target, state)
+        if not IsValid(target) or not target:IsPlayer() then
+            Tell(calling_ply, "Invalid target player.")
+            return
+        end
+
+        state = string.lower(string.Trim(tostring(state or "")))
+        local enabled = state == "on"
+        if not enabled and state ~= "off" then
+            Tell(calling_ply, "Use: ulx dota_wtf <player> <on/off>.")
+            return
+        end
+
+        target._BookDotaWTF = enabled
+        target:SetNWBool("BookDota_WTF", enabled)
+
+        if enabled then
+            local maxMana = target:GetNWInt("BookDota_MaxMana", 0)
+            target:SetAmmo(math.max(maxMana, target:GetAmmoCount("book_mana")), "book_mana")
+        end
+
+        local status = enabled and "enabled" or "disabled"
+        Tell(calling_ply, "WTF mode " .. status .. " for " .. target:Nick() .. ".")
+        if target ~= calling_ply then
+            Tell(target, "WTF mode has been " .. status .. " by an administrator.")
+        end
+    end, "Toggles infinite mana and removes active-item cooldowns for a player.", {
+        { type = ULib.cmds.PlayerArg, hint = "player" },
+        {
+            type = ULib.cmds.StringArg,
+            hint = "on/off",
+            completes = { "on", "off" },
+            error = "Use on or off.",
+            ULib.cmds.restrictToCompletes,
+        },
+    })
 
     -- Toggle the global Dark Moon environment.
     local darkMoonCommand = ulx.command(CATEGORY, "ulx darkmoon", function(calling_ply)
