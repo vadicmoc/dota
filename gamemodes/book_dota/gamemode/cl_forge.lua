@@ -157,6 +157,15 @@ local function GetEquipmentStatLines(def)
         add("Ally armor regeneration cap", def.aura_armor_regen_threshold or def.regen_armor_threshold, " armor")
     end
     add("Mana regeneration", def.mana_regen_per_sec, " mana/sec")
+    if istable(def.aura) then
+        add("Aura physical damage", def.aura.damage, "")
+        add("Aura physical lifesteal", (def.aura.lifesteal or 0) * 100, "%")
+        add("Aura spell lifesteal", (def.aura.spell_lifesteal or 0) * 100, "%")
+        add("Aura mana regeneration", def.aura.mana_regen_per_sec, " mana/sec")
+        add("Aura armor regeneration", def.aura.armor_regen, " armor/sec")
+        add("Aura armor regeneration cap", def.aura.armor_cap, " armor")
+        add("Aura radius", def.aura.radius, "")
+    end
     add("Evasion", def.evasion, "%")
     add("Teleport cooldown reduction", def.teleport_cd_reduction, " sec")
     add("Bonus damage to creeps", def.creep_bonus, "")
