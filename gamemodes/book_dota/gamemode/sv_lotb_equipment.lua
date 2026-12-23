@@ -3607,13 +3607,16 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
     -- 3) SHADOW BLADE / SILVER EDGE: бонус из невидимости
     --    Работает с ЛЮБЫМ оружием — экипировка даёт невидимость,
     --    а бонус применяется к первому удару.
-    if isPhysicalDamage and attacker._ShadowBladeUntil and not attacker._ShadowBladeBroken then
+    if attacker._ShadowBladeUntil and not attacker._ShadowBladeBroken then
         local bonusDmg = attacker._ShadowBladeBonus or 0
 
-
-
         if bonusDmg > 0 then
-            finalDamage = finalDamage + bonusDmg
+            -- The ambush bonus is added only to physical damage.
+            if isPhysicalDamage then
+                finalDamage = finalDamage + bonusDmg
+            end
+
+            -- Any outgoing hit still breaks invisibility and consumes the bonus.
             attacker._ShadowBladeBonus = nil
             BreakShadowBlade(attacker, "ambush")
 
