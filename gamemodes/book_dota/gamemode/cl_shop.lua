@@ -587,7 +587,7 @@ end
             { key = "aura_damage", label = "Aura physical damage", suffix = "" },
             { key = "aura_lifesteal_percent", label = "Aura physical lifesteal", suffix = "%", scale = 100 },
             { key = "aura_spell_lifesteal_percent", label = "Aura spell lifesteal", suffix = "%", scale = 100 },
-            { key = "aura_mana_regen_per_sec", label = "Aura mana regeneration", suffix: " mana/s" },
+            { key = "aura_mana_regen_per_sec", label = "Aura mana regeneration", suffix = " mana/s" },
             { key = "aura_armor_regen", label = "Aura armor regeneration", suffix = " armor/s" },
             { key = "aura_armor_cap", label = "Aura armor regeneration cap", suffix = " armor" },
             { key = "mana_regen_per_sec", label = "Mana regeneration", suffix = "/s" },
