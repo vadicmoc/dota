@@ -1291,6 +1291,76 @@ end)
 
 
 -- =========================================================
+-- ACTIVE AURAS HUD
+-- Shows only aura effects that currently apply to the local player.
+-- =========================================================
+local ActiveAuraHUD = {}
+
+net.Receive("Equip_ActiveAuras", function()
+    ActiveAuraHUD = net.ReadTable() or {}
+end)
+
+local ACTIVE_AURA_INFO = {
+    assault_cuirass = { name = "Assault Cuirass", icon = "dota/assault_cuirass.png", color = Color(190, 205, 220) },
+    vladmirs_offering = { name = "Vladmir's Offering", icon = "dota/vladmirs_offering.png", color = Color(190, 65, 65) },
+    ristuls_devotion = { name = "Ristul's Devotion", icon = "dota/ristuls_devotion.png", color = Color(190, 75, 220) },
+    radiance = { name = "Radiance", icon = "dota/radiance.png", color = Color(255, 175, 55) },
+}
+local ActiveAuraMaterials = {}
+
+local function GetActiveAuraMaterial(path)
+    if ActiveAuraMaterials[path] ~= nil then return ActiveAuraMaterials[path] or nil end
+    local mat = Material(path, "smooth mips")
+    if not mat or mat:IsError() then
+        ActiveAuraMaterials[path] = false
+        return nil
+    end
+    ActiveAuraMaterials[path] = mat
+    return mat
+end
+
+hook.Add("HUDPaint", "BookDota_ActiveAurasHUD", function()
+    local ply = LocalPlayer()
+    if not IsValid(ply) or not ply:Alive() or ply:GetNWBool("InLobby", false) then return end
+    local team = ply:Team()
+    if team ~= 2 and team ~= 3 then return end
+
+    local order = { "assault_cuirass", "vladmirs_offering", "ristuls_devotion", "radiance" }
+    local x, y = 22, ScrH() * 0.30
+    local iconSize, rowH, panelW = 30, 36, 210
+    local count = 0
+    for _, id in ipairs(order) do
+        if ActiveAuraHUD[id] then count = count + 1 end
+    end
+    if count == 0 then return end
+
+    for _, id in ipairs(order) do
+        if not ActiveAuraHUD[id] then continue end
+        local info = ACTIVE_AURA_INFO[id]
+        if not info then continue end
+
+        draw.RoundedBox(3, x, y, panelW, rowH, Color(8, 10, 13, 205))
+        surface.SetDrawColor(info.color.r, info.color.g, info.color.b, 230)
+        surface.DrawOutlinedRect(x, y, panelW, rowH, 1)
+
+        local mat = GetActiveAuraMaterial(info.icon)
+        if mat then
+            surface.SetMaterial(mat)
+            surface.SetDrawColor(255, 255, 255, 255)
+            surface.DrawTexturedRect(x + 3, y + 3, iconSize, iconSize)
+        else
+            draw.SimpleText(string.sub(info.name, 1, 1), "Equip_Item",
+                x + iconSize / 2 + 3, y + rowH / 2, info.color, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        end
+
+        draw.SimpleText(info.name, "Equip_Small",
+            x + iconSize + 10, y + rowH / 2, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+
+        y = y + rowH + 4
+    end
+end)
+
+-- =========================================================
 -- SILENCE HUD: показываем «SILENCED», пока висит Orchid/Bloodthorn
 -- =========================================================
 hook.Add("HUDPaint", "BookDota_SilenceHUD", function()
