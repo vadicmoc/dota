@@ -479,6 +479,14 @@ function BOOK_DOTA:GetEquipmentShopList(ply)
         if istable(def.spell_lifesteal) and isnumber(def.spell_lifesteal.percent) then
             stats.spell_lifesteal_percent = def.spell_lifesteal.percent
         end
+        if istable(def.aura) then
+            stats.aura_damage = def.aura.damage
+            stats.aura_lifesteal_percent = def.aura.lifesteal
+            stats.aura_spell_lifesteal_percent = def.aura.spell_lifesteal
+            stats.aura_mana_regen_per_sec = def.aura.mana_regen_per_sec
+            stats.aura_armor_regen = def.aura.armor_regen
+            stats.aura_armor_cap = def.aura.armor_cap
+        end
         if isnumber(def.mana_regen_per_sec) then stats.mana_regen_per_sec = def.mana_regen_per_sec end
         if isnumber(def.cooldown_reduction) then stats.cooldown_reduction = def.cooldown_reduction end
         if isnumber(def.teleport_cooldown_reduction_percent) then
