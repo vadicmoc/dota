@@ -44,7 +44,7 @@ local menuShowUntil = 0
 -- =========================================================
 local function RebuildSlotWeapons(ply)
     slotWeapons = {}
-    for slot = 1, table.Count(SLOT_CATEGORIES) do
+    for slot = 1, #SLOT_CATEGORIES do
         slotWeapons[slot] = {}
     end
 
@@ -55,9 +55,10 @@ local function RebuildSlotWeapons(ply)
         if not stored then continue end
         if stored.Category ~= "Library of the Banished" then continue end
 
-        local sub = stored.SubCategory or "Misc"
+        local sub = tostring(stored.SubCategory or "")
 
-        for slot, cats in pairs(SLOT_CATEGORIES) do
+        local assigned = false
+        for slot, cats in ipairs(SLOT_CATEGORIES) do
             local matched = false
             if type(cats) == "table" then
                 for _, cat in ipairs(cats) do
@@ -73,8 +74,14 @@ local function RebuildSlotWeapons(ply)
             if matched then
                 slotWeapons[slot] = slotWeapons[slot] or {}
                 table.insert(slotWeapons[slot], wep)
+                assigned = true
                 break
             end
+        end
+
+        -- Отсутствующая или неизвестная категория — Other.
+        if not assigned then
+            table.insert(slotWeapons[6], wep)
         end
     end
 end
@@ -82,7 +89,7 @@ end
 -- =========================================================
 local function BuildFlatList()
     local flat = {}
-    for slot = 1, table.Count(SLOT_CATEGORIES) do
+    for slot = 1, #SLOT_CATEGORIES do
         local list = slotWeapons[slot] or {}
         for i, wep in ipairs(list) do
             flat[#flat + 1] = { slot = slot, index = i, wep = wep }
