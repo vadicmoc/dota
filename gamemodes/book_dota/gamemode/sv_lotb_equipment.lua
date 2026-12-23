@@ -3780,6 +3780,9 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
     local damageType = BOOK_DOTA.GetDamageType(dmg)
     local isPhysicalDamage = damageType == BOOK_DOTA.DAMAGE_TYPES.PHYSICAL
     local isMagicalDamage = damageType == BOOK_DOTA.DAMAGE_TYPES.MAGICAL
+    -- Lifesteal is 50% less effective against every BookDota creep.
+    -- This multiplier applies to item, aura, gem and active lifesteal sources.
+    local creepLifestealMultiplier = IsCreepBookDota(target) and 0.5 or 1
 
     if isPhysicalDamage and CanLifestealFrom(target, attacker) then
         local ls = GetLifestealStats(attacker)
@@ -3790,9 +3793,9 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
             if attacker._SatanicActiveUntil and CurTime() < attacker._SatanicActiveUntil then
                 multiplier = attacker._SatanicMultiplier or 4
             end
-            local heal = math.floor(finalDamage * basePercent * multiplier)
+            local heal = math.floor(finalDamage * basePercent * multiplier * creepLifestealMultiplier)
             if gemPercent > 0 and attacker:Health() < attacker:GetMaxHealth() then
-                attacker._GemPhysicalLifestealAccum = (attacker._GemPhysicalLifestealAccum or 0) + finalDamage * gemPercent * multiplier
+                attacker._GemPhysicalLifestealAccum = (attacker._GemPhysicalLifestealAccum or 0) + finalDamage * gemPercent * multiplier * creepLifestealMultiplier
                 local gemHeal = math.floor(attacker._GemPhysicalLifestealAccum)
                 attacker._GemPhysicalLifestealAccum = attacker._GemPhysicalLifestealAccum - gemHeal
                 heal = heal + gemHeal
@@ -3816,7 +3819,7 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
         and CanLifestealFrom(target, attacker)
         and attacker:GetNWFloat("Sanctum_VampirismEnd", 0) > CurTime()
     then
-        local heal = math.floor(finalDamage * 0.25)
+        local heal = math.floor(finalDamage * 0.25 * creepLifestealMultiplier)
         if heal > 0 then
             local maxHp = math.max(attacker:GetMaxHealth(), 1)
             attacker:SetHealth(math.min(attacker:Health() + heal, maxHp))
@@ -3834,9 +3837,9 @@ hook.Add("EntityTakeDamage", "Equip_DamageBonus", function(target, dmg)
                 multiplier = attacker._BloodstoneMultiplier or 4
             end
 
-            local heal = math.floor(finalDamage * basePercent * multiplier)
+            local heal = math.floor(finalDamage * basePercent * multiplier * creepLifestealMultiplier)
             if gemPercent > 0 and attacker:Health() < attacker:GetMaxHealth() then
-                attacker._GemSpellLifestealAccum = (attacker._GemSpellLifestealAccum or 0) + finalDamage * gemPercent * multiplier
+                attacker._GemSpellLifestealAccum = (attacker._GemSpellLifestealAccum or 0) + finalDamage * gemPercent * multiplier * creepLifestealMultiplier
                 local gemHeal = math.floor(attacker._GemSpellLifestealAccum)
                 attacker._GemSpellLifestealAccum = attacker._GemSpellLifestealAccum - gemHeal
                 heal = heal + gemHeal
