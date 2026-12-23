@@ -3982,7 +3982,6 @@ timer.Create("Equip_HeartRegen", 1, 0, function()
         local currentArmor = ply:Armor()
         local regenArmor = 0
         local threshold = 0
-        local hasAC = false
         local auraStats = ply._BookDotaVladmirAura
         local regenPercent = 0
         local regenFlat = 0
@@ -3997,9 +3996,6 @@ timer.Create("Equip_HeartRegen", 1, 0, function()
                 threshold = math.max(threshold, def.regen_armor_threshold)
             end
 
-            if def.aura_armor_regen then
-                hasAC = true
-            end
 
             if def.regen and def.regen > 0 then
                 regenPercent = regenPercent + def.regen
@@ -4009,29 +4005,14 @@ timer.Create("Equip_HeartRegen", 1, 0, function()
             end
         end
 
-        if auraStats and (auraStats.armor_regen or 0) > 0 then
+        -- Assault Cuirass takes priority over Vladmir/Ristul armor regeneration.
+        if auraStats and (auraStats.armor_regen or 0) > 0
+            and not ply._BookDotaAssaultAuraActive then
             regenArmor = regenArmor + auraStats.armor_regen
             threshold = math.max(threshold, auraStats.armor_cap or 10)
         end
         if regenArmor > 0 and currentArmor < threshold then
             ply:SetArmor(math.min(currentArmor + regenArmor, threshold))
-        end
-
-        -- ---------------------------------------------------------
-        -- 2) Аура Assault Cuirass для союзников
-        -- ---------------------------------------------------------
-        if hasAC then
-            -- Пространственный поиск вместо полного перебора всех игроков
-            -- для каждой Assault Cuirass.
-            local auraPos = ply:GetPos()
-            for _, p in ipairs(ents.FindInSphere(auraPos, 600)) do
-                if not IsValid(p) or not p:IsPlayer() or p == ply or not p:Alive() then continue end
-                if p:Team() ~= ply:Team() then continue end
-                local armor = p:Armor()
-                if armor < 20 then
-                    p:SetArmor(math.min(armor + 1, 20))
-                end
-            end
         end
 
         -- ---------------------------------------------------------
@@ -4682,6 +4663,39 @@ hook.Add("EntityTakeDamage", "Equip_DamageBlock", function(target, dmg)
     eff:SetScale(1)
     eff:SetColor(180)
     util.Effect("cball_explode", eff, true, true)
+end)
+
+-- Vladmir's Offering / Ristul's Devotion: strongest allied aura wins.
+-- Assault Cuirass armor aura: multiple cuirasses never stack.
+-- It also takes priority over Vladmir/Ristul armor regeneration only.
+timer.Create("Equip_AssaultCuirassAura", 1, 0, function()
+    local affected = {}
+    for _, owner in ipairs(player.GetAll()) do
+        if not IsValid(owner) or not owner:Alive() then continue end
+        local hasCuirass = false
+        for _, classname in pairs(owner.Equipped or {}) do
+            local def = EQUIPMENT.Definitions[classname]
+            if def and def.aura_armor_regen then
+                hasCuirass = true
+                break
+            end
+        end
+        if not hasCuirass then continue end
+
+        for _, ally in ipairs(ents.FindInSphere(owner:GetPos(), 600)) do
+            if not IsValid(ally) or not ally:IsPlayer() or ally == owner or not ally:Alive() then continue end
+            if ally:Team() ~= owner:Team() then continue end
+            affected[ally] = true
+        end
+    end
+
+    for _, ply in ipairs(player.GetAll()) do
+        if not IsValid(ply) then continue end
+        ply._BookDotaAssaultAuraActive = affected[ply] or false
+        if ply._BookDotaAssaultAuraActive and ply:Alive() and ply:Armor() < 20 then
+            ply:SetArmor(math.min(ply:Armor() + 1, 20))
+        end
+    end
 end)
 
 -- Vladmir's Offering / Ristul's Devotion: strongest allied aura wins.
