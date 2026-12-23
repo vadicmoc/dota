@@ -247,6 +247,25 @@ function BOOK_DOTA:CanBuy(ply, wep)
     return true
 end
 -- =========================================================
+-- =========================================================
+-- ПОДСЧЁТ SWEP В ИНВЕНТАРЕ
+-- =========================================================
+function BOOK_DOTA:GetWeaponInventoryCount(ply)
+    if not IsValid(ply) then return 0 end
+
+    local count = 0
+    for _, wep in ipairs(ply:GetWeapons()) do
+        if not IsValid(wep) then continue end
+        local class = wep:GetClass()
+        if class ~= "weapon_book_throwing_kniver"
+            and class ~= "weapon_book_arcane_sword" then
+            count = count + 1
+        end
+    end
+
+    return count
+end
+
 function BOOK_DOTA:OpenShop(ply)
     if not IsValid(ply) then return end
     local data = BOOK_DOTA.State.players[ply:SteamID64()]
@@ -285,6 +304,8 @@ function BOOK_DOTA:OpenShop(ply)
         equipment = BOOK_DOTA:GetEquipmentShopList(ply),
         equipmentInventoryCount = #(ply.EquipInventory or {}),
         equipmentInventoryMax = 10,
+        weaponInventoryCount = BOOK_DOTA:GetWeaponInventoryCount(ply),
+        weaponInventoryMax = BOOK_DOTA.CONFIG.MAX_WEAPONS or 6,
     })
 net.Send(ply)
 end
@@ -405,6 +426,7 @@ net.Receive("BookDota_ShopGold_Request", function(_, ply)
     net.Start("BookDota_ShopGold_Sync")
         net.WriteUInt(gold, 16)
         net.WriteUInt(math.Clamp(#(ply.EquipInventory or {}), 0, 255), 8)
+        net.WriteUInt(math.Clamp(BOOK_DOTA:GetWeaponInventoryCount(ply), 0, 255), 8)
     net.Send(ply)
 end)
 
