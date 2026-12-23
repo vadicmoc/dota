@@ -959,6 +959,11 @@ function ENT:Die(dmg)
     self._dying = true
 
     local attacker = dmg and dmg:GetAttacker() or nil
+
+    -- Notify addons about the final creep kill before this entity is removed.
+    -- DotA creeps zero out engine damage in BookDota_CreepDamage and die via
+    -- this custom method, so ordinary EntityTakeDamage kill checks miss them.
+    hook.Run("LOTB_BingeCreepKilled", attacker, self, dmg)
     if IsValid(attacker) and attacker:IsPlayer() then
         if BOOK_DOTA and BOOK_DOTA.TryPickaxeCreepReward then
             BOOK_DOTA.TryPickaxeCreepReward(attacker, self)
