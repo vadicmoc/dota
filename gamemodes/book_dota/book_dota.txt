@@ -56,7 +56,7 @@
         "name"      "bookdota_start_gold"
         "text"      "Base Starting Gold"
         "type"      "Numeric"
-        "default"   "150"
+        "default"   "75"
     }
     7
     {
