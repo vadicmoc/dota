@@ -72,9 +72,12 @@ local function SetEquipmentStatus(ply, id, name, duration, color)
     ply._BookDotaStatusTokens = ply._BookDotaStatusTokens or {}
     local token = {}
     ply._BookDotaStatusTokens[id] = token
-    ApplyBookEffect(ply, "dota_" .. id, name, math.max(tonumber(duration) or 0.1, 0.1),
+    -- nil, 0 and negative durations represent a permanent status.
+    -- The effect is removed explicitly when the corresponding state ends.
+    duration = tonumber(duration) or 0
+    ApplyBookEffect(ply, "dota_" .. id, name, duration,
         color or Color(100, 170, 255, 255))
-    if duration and duration > 0 then
+    if duration > 0 then
         timer.Simple(duration + 0.2, function()
             if not IsValid(ply) or not ply._BookDotaStatusTokens
                 or ply._BookDotaStatusTokens[id] ~= token then return end
