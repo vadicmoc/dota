@@ -624,7 +624,7 @@ EQUIPMENT.Definitions = {
     ["ring_of_basilius"] = {
         name = "Ring of Basilius",
         slot = "ring",
-        desc = "",
+        desc = "Passive: Restores 1 mana every 8 seconds.",
         buffs = { mana = 2, health = 5 },
         mana_regen_per_sec = 0.125,
         rarity = "uncommon",
