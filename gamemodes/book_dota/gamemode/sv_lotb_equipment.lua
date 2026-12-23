@@ -4732,9 +4732,35 @@ local function GetActiveAuraList(ply, players)
         end
     end
 
+    -- Fountain: allied players inside HealRadius receive HP and mana.
+    local targetTeam = ply:Team()
+    if targetTeam == 2 or targetTeam == 3 then
+        for _, fountain in ipairs(ents.FindByClass("thaum_fountain")) do
+            if not IsValid(fountain) or not fountain.GetTeamId then continue end
+            if fountain:GetTeamId() ~= targetTeam then continue end
+            if fountain.Health and fountain:Health() <= 0 then continue end
+            local radius = tonumber(fountain.HealRadius) or 305
+            if fountain:GetPos():DistToSqr(ply:GetPos()) <= radius * radius then
+                active.fountain_regen = true
+                break
+            end
+        end
+
+        -- Captured outposts restore HP to their own team's nearby players.
+        for _, outpost in ipairs(ents.FindByClass("thaum_avanpost")) do
+            if not IsValid(outpost) or not outpost.GetTeamId then continue end
+            if outpost:GetTeamId() ~= targetTeam then continue end
+            if outpost.Health and outpost:Health() <= 0 then continue end
+            local radius = tonumber(outpost.HealRadius) or 250
+            if outpost:GetPos():DistToSqr(ply:GetPos()) <= radius * radius then
+                active.outpost_regen = true
+                break
+            end
+        end
+    end
+
     -- Radiance is shown to an enemy hero only while inside an equipped
     -- enemy Radiance owner's actual damage radius.
-    local targetTeam = ply:Team()
     if targetTeam == 2 or targetTeam == 3 then
         for _, owner in ipairs(players) do
             if owner == ply or not IsValid(owner) or not owner:Alive() then continue end
