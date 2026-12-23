@@ -226,13 +226,17 @@ local function GetBackpackCount(ply)
     return count
 end
 
-    local maxWeapons = (BOOK_DOTA.CONFIG and BOOK_DOTA.CONFIG.MAX_WEAPONS) or 6
+    local maxWeapons = tonumber(data.weaponInventoryMax)
+        or ((BOOK_DOTA.CONFIG and BOOK_DOTA.CONFIG.MAX_WEAPONS) or 6)
+    frame._BookDotaWeaponBackpackMax = maxWeapons
+    frame._BookDotaWeaponBackpackCount = math.max(0, math.floor(tonumber(data.weaponInventoryCount) or 0))
 
     local backpackLabel = vgui.Create("DLabel", frame)
     backpackLabel:SetPos(frame:GetWide() - 470, 76)
     backpackLabel:SetSize(220, 24)
     backpackLabel:SetFont("Equip_Label")
     backpackLabel:SetContentAlignment(6)
+    frame._BookDotaWeaponBackpackLabel = backpackLabel
 
     local equipmentBackpackLabel = vgui.Create("DLabel", frame)
     equipmentBackpackLabel:SetPos(frame:GetWide() - 235, 76)
@@ -249,7 +253,8 @@ end
         local ply = LocalPlayer()
 
         if IsValid(backpackLabel) then
-            local count = GetBackpackCount(ply)
+            local count = frame._BookDotaWeaponBackpackCount
+            if count == nil then count = GetBackpackCount(ply) end
             local col
             if count >= maxWeapons then
                 col = THEME.bad
@@ -915,6 +920,7 @@ end)
 net.Receive("BookDota_ShopGold_Sync", function()
     local gold = net.ReadUInt(16)
     local equipmentCount = net.ReadUInt(8)
+    local weaponCount = net.ReadUInt(8)
     if not IsValid(shopFrame) then return end
 
     -- Обновляем золото и заполненность обоих инвентарей без пересоздания магазина.
@@ -924,6 +930,17 @@ net.Receive("BookDota_ShopGold_Sync", function()
         label:SetText("Gold: " .. value)
     end
     shopFrame._BookDotaCurrentGold = value
+
+    local weaponLabel = shopFrame._BookDotaWeaponBackpackLabel
+    local weaponMax = shopFrame._BookDotaWeaponBackpackMax or 6
+    local currentWeaponCount = math.max(0, math.floor(tonumber(weaponCount) or 0))
+    shopFrame._BookDotaWeaponBackpackCount = currentWeaponCount
+    if IsValid(weaponLabel) then
+        local col = currentWeaponCount >= weaponMax and THEME.bad
+            or (currentWeaponCount >= weaponMax - 1 and Color(255, 200, 120) or THEME.dim)
+        weaponLabel:SetText("WEAPONS: " .. currentWeaponCount .. " / " .. weaponMax)
+        weaponLabel:SetTextColor(col)
+    end
 
     local equipmentLabel = shopFrame._BookDotaEquipmentBackpackLabel
     local equipmentMax = shopFrame._BookDotaEquipmentBackpackMax or 10
