@@ -1,5 +1,6 @@
 EQUIPMENT = EQUIPMENT or {}
 
+util.AddNetworkString("Equip_ActiveAuras")
 util.AddNetworkString("Equip_SyncFull")
 util.AddNetworkString("Equip_RequestEquip")
 util.AddNetworkString("Equip_RequestUnequip")
@@ -3929,23 +3930,7 @@ end)
 -- =========================================================
 -- КОМАНДЫ
 -- =========================================================
-concommand.Add("equip_give", function(ply, cmd, args)
-    local classname = args[1]
-    if not classname then
-        MsgC(Color(255, 255, 0), "[Equip] Usage: equip_give <classname>\n")
-        local list = {}
-        for k in pairs(EQUIPMENT.Definitions) do list[#list+1] = k end
-        MsgC(Color(200, 200, 200), "Items: " .. table.concat(list, ", ") .. "\n")
-        return
-    end
-    if not EQUIPMENT.Definitions[classname] then
-        MsgC(Color(255, 100, 100), "[Equip] Unknown item: " .. classname .. "\n")
-        return
-    end
-    if not IsValid(ply) then return end
-    EQUIPMENT.GiveItem(ply, classname)
-    MsgC(Color(0, 255, 0), "[Equip] Gave " .. classname .. "\n")
-end)
+-- equip_give has been replaced by target-selectable ULX commands.
 
 concommand.Add("equip_spawn", function(ply, cmd, args)
     local classname = args[1]
@@ -4728,6 +4713,66 @@ timer.Create("Equip_VladmirAuras", 0.25, 0, function()
         if IsValid(ply) then ply._BookDotaVladmirAura = bestFor[ply] end
     end
 end)
+
+-- Synchronize only the passive auras that currently affect each player.
+-- Vladmir is omitted when Ristul fully replaces it; Assault Cuirass remains
+-- visible alongside either aura because it only overrides armor regeneration.
+local function GetActiveAuraList(ply, players)
+    local active = {}
+    if ply._BookDotaAssaultAuraActive then
+        active.assault_cuirass = true
+    end
+
+    local vladmirAura = ply._BookDotaVladmirAura
+    if vladmirAura then
+        if (vladmirAura.tier or 0) >= 2 then
+            active.ristuls_devotion = true
+        else
+            active.vladmirs_offering = true
+        end
+    end
+
+    -- Radiance is shown to an enemy hero only while inside an equipped
+    -- enemy Radiance owner's actual damage radius.
+    local targetTeam = ply:Team()
+    if targetTeam == 2 or targetTeam == 3 then
+        for _, owner in ipairs(players) do
+            if owner == ply or not IsValid(owner) or not owner:Alive() then continue end
+            local ownerTeam = owner:Team()
+            if (ownerTeam ~= 2 and ownerTeam ~= 3) or ownerTeam == targetTeam then continue end
+            local radiance = GetRadianceStats(owner)
+            if not radiance then continue end
+            local radius = tonumber(radiance.radius) or 200
+            if owner:GetPos():DistToSqr(ply:GetPos()) <= radius * radius then
+                active.radiance = true
+                break
+            end
+        end
+    end
+
+    return active
+end
+
+timer.Create("Equip_ActiveAuraHUDSync", 0.25, 0, function()
+    local players = player.GetAll()
+    for _, ply in ipairs(players) do
+        if not IsValid(ply) then continue end
+        local active = ply:Alive() and GetActiveAuraList(ply, players) or {}
+        local keys = {}
+        for id, enabled in pairs(active) do
+            if enabled then keys[#keys + 1] = id end
+        end
+        table.sort(keys)
+        local signature = table.concat(keys, "|")
+        if signature == (ply._BookDotaActiveAuraSignature or "") then continue end
+        ply._BookDotaActiveAuraSignature = signature
+
+        net.Start("Equip_ActiveAuras")
+            net.WriteTable(active)
+        net.Send(ply)
+    end
+end)
+
 
 -- =========================================================
 -- Ring of Basilius / team auras: mana regeneration
